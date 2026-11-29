@@ -24,6 +24,11 @@
     "dev": {
       "dependsOn": ["^build"],
       "cache": false,
+      "persistent": true,
+      "with": ["@api-starter-kit/backend#automation:worker"]
+    },
+    "automation:worker": {
+      "cache": false,
       "persistent": true
     },
     "bot": {

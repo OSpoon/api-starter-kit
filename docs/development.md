@@ -26,7 +26,12 @@ pnpm bot:dingtalk
 pnpm --dir apps/backend automation:worker
 ```
 
-计划任务需在独立终端运行 `automation:worker`；`pnpm dev` 不会启动它。
+`pnpm dev` 会同时启动 backend、frontend 和定时助手 worker。单独运行 backend 时，可在另一个终端启动 worker：
+
+```bash
+pnpm --dir apps/backend automation:worker
+```
+
 `automation:worker` 通过 Nodemon 监听 backend 的 `app` 和 `commands`，代码变化后会重启 worker。
 通过 `pnpm docker` 启动应用、助手 Web 或 IM Bot 服务组时，会同时启动定时助手 worker。
 
