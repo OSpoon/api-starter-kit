@@ -24,7 +24,19 @@ RUN --mount=type=cache,id=api-starter-kit-pnpm-store,target=/pnpm/store \
 
 FROM deps AS backend-build
 COPY . .
-RUN pnpm --filter ./apps/backend exec node ace build --package-manager=pnpm
+RUN NODE_ENV=production \
+  PORT=13333 \
+  HOST=127.0.0.1 \
+  LOG_LEVEL=info \
+  APP_KEY=0123456789abcdef0123456789abcdef \
+  APP_URL=http://127.0.0.1:13333 \
+  SESSION_DRIVER=memory \
+  DB_HOST=127.0.0.1 \
+  DB_PORT=5432 \
+  DB_USER=build \
+  DB_PASSWORD=build \
+  DB_DATABASE=build \
+  pnpm --filter ./apps/backend exec node ace build --package-manager=pnpm
 
 FROM deps AS backend-deps
 RUN pnpm deploy --legacy --filter=./apps/backend --prod --ignore-scripts /tmp/backend-runtime

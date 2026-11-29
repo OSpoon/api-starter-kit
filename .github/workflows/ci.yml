@@ -79,6 +79,19 @@ jobs:
 
       - name: Build
         run: pnpm --filter . build
+        env:
+          NODE_ENV: production
+          PORT: 13333
+          HOST: 127.0.0.1
+          LOG_LEVEL: info
+          APP_KEY: 0123456789abcdef0123456789abcdef
+          APP_URL: http://127.0.0.1:13333
+          SESSION_DRIVER: memory
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_USER: build
+          DB_PASSWORD: build
+          DB_DATABASE: build
 
   frontend:
     name: Frontend (format, typecheck, lint, test, build)
