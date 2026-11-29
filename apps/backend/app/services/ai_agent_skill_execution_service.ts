@@ -5,17 +5,11 @@ import { tmpdir } from 'node:os'
 import { extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import app from '@adonisjs/core/services/app'
 import { SandboxManager } from '@anthropic-ai/sandbox-runtime'
 
-import env from '#start/env'
+import { getPiAgentPath } from '#ai/agent/pi/paths'
 
 const maxOutputBytes = 64 * 1024
-const timeoutMs = 30_000
-const maxContextBytes = 64 * 1024
-const maxSkillFiles = 256
-const maxSkillSourceBytes = 5 * 1024 * 1024
-const maxSkillFileBytes = 1024 * 1024
 const supportedScriptExtensions = new Set(['.js', '.mjs', '.cjs', '.py', '.sh', '.bash'])
 const runnerPath = '/opt/homebrew/bin:/opt/local/bin:/usr/local/bin:/usr/bin:/bin'
 const seccompHelperPath =
@@ -54,15 +48,12 @@ function quoteShellArgument(value: string) {
 }
 
 function getSkillsRoot() {
-  const workspace = resolve(env.get('AI_AGENT_SKILLS_DIR') ?? app.makePath('storage'))
-  return join(workspace, '.agents', 'skills')
+  return getPiAgentPath('skills', '.agents', 'skills')
 }
 
 async function validateSkillSources(skillDirectory: string) {
   const pending = [skillDirectory]
   const scripts: string[] = []
-  let fileCount = 0
-  let totalBytes = 0
 
   while (pending.length) {
     const directory = pending.pop()!
@@ -77,12 +68,7 @@ async function validateSkillSources(skillDirectory: string) {
         continue
       }
 
-      const fileStat = await lstat(path)
-      if (++fileCount > maxSkillFiles || fileStat.size > maxSkillFileBytes) {
-        throw new Error('技能脚本数量或大小超过执行限制')
-      }
-      totalBytes += fileStat.size
-      if (totalBytes > maxSkillSourceBytes) throw new Error('技能脚本总大小超过执行限制')
+      await lstat(path)
       scripts.push(relative(skillDirectory, path).split(sep).join('/'))
     }
   }
@@ -112,16 +98,25 @@ async function getPythonPath() {
 function createBoundedOutput() {
   const chunks: Buffer[] = []
   let size = 0
+  let truncated = false
   return {
     append(chunk: Buffer) {
       const remaining = maxOutputBytes - size
-      if (remaining <= 0) return
+      if (remaining <= 0) {
+        truncated = true
+        return
+      }
       const boundedChunk = chunk.subarray(0, remaining)
       chunks.push(boundedChunk)
       size += boundedChunk.length
+      if (boundedChunk.length < chunk.length) truncated = true
     },
     toString() {
-      return Buffer.concat(chunks).toString('utf8')
+      const content = Buffer.concat(chunks).toString('utf8')
+      return truncated ? `${content}\n[输出已截断：每个流最多保留 64 KiB]` : content
+    },
+    get truncated() {
+      return truncated
     },
   }
 }
@@ -135,9 +130,10 @@ function runSandboxProcess(input: {
 }) {
   return new Promise<{
     exitCode: number | null
-    timedOut: boolean
     stdout: string
     stderr: string
+    stdoutTruncated: boolean
+    stderrTruncated: boolean
   }>((resolveResult, reject) => {
     const child = spawn(input.argv[0]!, input.argv.slice(1), {
       cwd: input.skillDirectory,
@@ -153,9 +149,7 @@ function runSandboxProcess(input: {
     })
     const stdout = createBoundedOutput()
     const stderr = createBoundedOutput()
-    let timedOut = false
     let errorMessage = ''
-    let timeout: NodeJS.Timeout | undefined
 
     const signalProcessGroup = (signal: NodeJS.Signals) => {
       // shortcut: process groups miss scripts that deliberately start a new session; use cgroups if that threat becomes in scope.
@@ -179,7 +173,6 @@ function runSandboxProcess(input: {
       errorMessage = error.message
     })
     child.on('close', (code) => {
-      if (timeout) clearTimeout(timeout)
       input.signal?.removeEventListener('abort', abort)
       terminateProcessGroup()
       if (input.signal?.aborted) {
@@ -188,17 +181,14 @@ function runSandboxProcess(input: {
       }
       resolveResult({
         exitCode: code,
-        timedOut,
         stdout: stdout.toString(),
         stderr: stderr.toString() || errorMessage,
+        stdoutTruncated: stdout.truncated,
+        stderrTruncated: stderr.truncated,
       })
     })
 
     input.signal?.addEventListener('abort', abort, { once: true })
-    timeout = setTimeout(() => {
-      timedOut = true
-      terminateProcessGroup()
-    }, timeoutMs)
   })
 }
 
@@ -211,9 +201,6 @@ export async function executeAiAgentSkillScript(input: {
   signal?: AbortSignal
 }) {
   const contextJson = JSON.stringify(input.context)
-  if (Buffer.byteLength(contextJson) > maxContextBytes) {
-    throw new Error('技能运行时上下文过大')
-  }
   if (input.signal?.aborted) throw new DOMException('AI request was cancelled', 'AbortError')
 
   const skillDirectory = await resolve(input.skillDirectory)

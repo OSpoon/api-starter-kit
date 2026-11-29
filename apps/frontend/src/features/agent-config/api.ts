@@ -23,11 +23,11 @@ export interface LlmConfiguration {
 
 export interface UpdateLlmConfigurationInput {
   chatApiKey?: string
-  chatBaseUrl: string
+  chatBaseUrl: string | null
   chatModel: string
   chatContextWindow: number
   chatMaxTokens: number
-  chatReasoningLevel: 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+  chatReasoningLevel: LlmConfiguration['chat']['reasoningLevel']
   asrApiKey?: string
   asrBaseUrl: string
   asrModel: string
@@ -99,16 +99,45 @@ export interface AgentSkill {
   updatedAt: string
 }
 
+export interface AgentPiExtensionPackage {
+  source: string
+  name: string
+  version: string
+  installedVersion: string | null
+  installed: boolean
+  updatedAt: string | null
+}
+
 export interface AgentMcpTool {
   name: string
+  title?: string
   description: string
   inputSchema: Record<string, unknown>
+  outputSchema?: Record<string, unknown>
+  annotations?: {
+    title?: string
+    readOnlyHint?: boolean
+    destructiveHint?: boolean
+    idempotentHint?: boolean
+    openWorldHint?: boolean
+    [key: string]: unknown
+  }
+  execution?: { taskSupport?: 'forbidden' | 'optional' | 'required'; [key: string]: unknown }
+  meta?: Record<string, unknown>
   readOnlyHint: boolean
+}
+
+export interface AgentMcpCapabilities {
+  tools: boolean
+  resources: boolean
+  prompts: boolean
 }
 
 export interface AgentMcpServer {
   id: string
   name: string
+  description: string | null
+  timeout: number | null
   type: 'stdio' | 'http'
   command: string | null
   args: string[]
@@ -120,27 +149,11 @@ export interface AgentMcpServer {
   updatedAt: string
 }
 
-export type AgentMcpProcessConfiguration =
-  | {
-      type?: 'stdio'
-      command: string
-      args: string[]
-      cwd?: string | null
-      env?: Record<string, string>
-      inheritEnv?: boolean
-      stderr?: 'pipe' | 'inherit'
-      maxMessageBytes?: number
-      maxStderrBytes?: number
-      closeTimeoutMs?: number
-    }
-  | {
-      type: 'http'
-      url: string
-      headers?: Record<string, string>
-      openGetStream?: boolean
-      maxMessageBytes?: number
-      reconnect?: { initialDelayMs?: number; maxDelayMs?: number; maxRetries?: number }
-    }
+export type AgentMcpProcessConfiguration = Record<string, unknown> &
+  (
+    | { type?: 'stdio'; command: string; args?: string[] }
+    | { type?: 'http' | 'streamable-http'; url: string }
+  )
 
 export interface AgentMcpConfigurationDocument {
   mcpServers: Record<string, AgentMcpProcessConfiguration>
@@ -194,6 +207,28 @@ export function listAgentSkills(token: string | null, page: number) {
   return getModulePage<AgentSkill>(token, 'skills', page)
 }
 
+export function listAgentPiExtensions(token: string | null, page: number) {
+  return getModulePage<AgentPiExtensionPackage>(token, 'extensions', page)
+}
+
+export async function installAgentPiExtension(token: string | null, source: string) {
+  return readItem(
+    await apiRequest<ApiEnvelope<{ source: string; name: string; version: string }>>(
+      '/api/v1/system/agent-config/extensions',
+      { method: 'POST', token, body: JSON.stringify({ source }) }
+    )
+  )
+}
+
+export async function removeAgentPiExtension(token: string | null, source: string) {
+  return readItem(
+    await apiRequest<ApiEnvelope<{ source: string; name: string; version: string; removed: true }>>(
+      '/api/v1/system/agent-config/extensions',
+      { method: 'DELETE', token, body: JSON.stringify({ source }) }
+    )
+  )
+}
+
 export function listAgentMcpServers(token: string | null, page: number) {
   return getModulePage<AgentMcpServer>(token, 'mcp-servers', page)
 }
@@ -230,10 +265,16 @@ export async function updateAgentMcpServer(token: string | null, id: string, ena
 
 export async function discoverAgentMcpTools(token: string | null, id: string) {
   return readItem(
-    await apiRequest<ApiEnvelope<{ tools: AgentMcpTool[]; server: AgentMcpServer }>>(
-      `/api/v1/system/agent-config/mcp-servers/${encodeURIComponent(id)}/discover`,
-      { method: 'POST', token }
-    )
+    await apiRequest<
+      ApiEnvelope<{
+        tools: AgentMcpTool[]
+        capabilities: AgentMcpCapabilities
+        server: AgentMcpServer
+      }>
+    >(`/api/v1/system/agent-config/mcp-servers/${encodeURIComponent(id)}/discover`, {
+      method: 'POST',
+      token,
+    })
   )
 }
 

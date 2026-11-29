@@ -14,9 +14,10 @@ services:
       MIGRATE: 'true'
       NODE_ENV: production
       DB_HOST: postgres
-      AI_AGENT_SKILLS_DIR: /data/assistant-skills
+      PI_AGENT_HOME: /data/pi
     volumes:
-      - assistant-skills:/data/assistant-skills
+      - ${PI_AGENT_DIR:-../apps/backend/config/pi}:/data/pi:rw
+      - assistant-skills:/data/pi/skills
       - media-images:/app/storage/media
     ports:
       - '${BACKEND_PORT:-13333}:13333'
@@ -39,9 +40,10 @@ services:
     environment:
       NODE_ENV: production
       DB_HOST: postgres
-      AI_AGENT_SKILLS_DIR: /data/assistant-skills
+      PI_AGENT_HOME: /data/pi
     volumes:
-      - assistant-skills:/data/assistant-skills
+      - ${PI_AGENT_DIR:-../apps/backend/config/pi}:/data/pi:rw
+      - assistant-skills:/data/pi/skills
     restart: unless-stopped
     depends_on:
       backend:

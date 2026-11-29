@@ -41,11 +41,7 @@ const deleteOpen = ref(false)
 
 const schema = toTypedSchema(
   z.object({
-    source: z
-      .string()
-      .trim()
-      .min(1, t('agent_config.skills_source_required'))
-      .max(2048, t('agent_config.skills_source_max')),
+    source: z.string().trim().min(1, t('agent_config.skills_source_required')),
   })
 )
 const form = useForm({ validationSchema: schema, initialValues: { source: '' } })

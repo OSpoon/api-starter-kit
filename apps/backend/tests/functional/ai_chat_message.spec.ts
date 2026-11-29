@@ -84,9 +84,10 @@ test.group('AI chat messages', (group) => {
 
     try {
       assert.deepEqual(serializeAiChatMessage(attachment).pdf, { name: 'test.pdf' })
-      assert.deepEqual(await listAiChatPdfAttachments(conversation.id, user.id), [
-        { attachmentId: attachment.id, name: 'test.pdf' },
-      ])
+      assert.deepEqual(await listAiChatPdfAttachments(conversation.id, user.id), {
+        items: [{ attachmentId: attachment.id, name: 'test.pdf' }],
+        nextOffset: null,
+      })
       await assert.rejects(() =>
         readAiChatPdf({ ...scope, conversationId: conversation.id + 1 }, attachment.id, 0)
       )

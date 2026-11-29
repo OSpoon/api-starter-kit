@@ -271,7 +271,7 @@ export default class AiAutomationsController {
       required: ['name', 'prompt', 'schedule', 'webhookUrl'],
       properties: {
         name: { type: 'string', minLength: 1, maxLength: 120 },
-        prompt: { type: 'string', minLength: 1, maxLength: 8_000 },
+        prompt: { type: 'string', minLength: 1 },
         schedule: {
           type: 'object',
           required: ['cron'],
@@ -354,7 +354,7 @@ export default class AiAutomationsController {
       required: ['name', 'prompt', 'schedule', 'enabled'],
       properties: {
         name: { type: 'string', minLength: 1, maxLength: 120 },
-        prompt: { type: 'string', minLength: 1, maxLength: 8_000 },
+        prompt: { type: 'string', minLength: 1 },
         schedule: {
           type: 'object',
           required: ['cron'],

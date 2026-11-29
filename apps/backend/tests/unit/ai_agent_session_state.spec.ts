@@ -20,7 +20,7 @@ test.group('agent session state', () => {
     )
   })
 
-  test('upserts a bounded tool result and redacts sensitive output', ({ assert }) => {
+  test('upserts a complete tool result and redacts sensitive output', ({ assert }) => {
     const state = upsertAgentToolResult(
       [
         {
@@ -47,16 +47,16 @@ test.group('agent session state', () => {
       { type: 'text', text: '{"password":"[redacted]","available":82}' },
     ])
 
+    const largeOutput = 'x'.repeat(20_010)
     const oversized = upsertAgentToolResult(null, {
       assistantMessageId: 12,
       toolCallId: 'call-2',
       toolName: 'large_result',
-      text: 'x'.repeat(20_010),
+      text: largeOutput,
       isError: false,
     }).messages[0]
-    const truncatedText = oversized.content[0] as { type: 'text'; text: string }
-    assert.isTrue(truncatedText.text.endsWith('[结果已截断]'))
-    assert.isAtMost(truncatedText.text.length, 20_020)
+    const storedText = oversized.content[0] as { type: 'text'; text: string }
+    assert.equal(storedText.text, largeOutput)
   })
 
   test('removes the latest user message and final draft while retaining tool results', ({

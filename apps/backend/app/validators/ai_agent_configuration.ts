@@ -2,7 +2,17 @@ import '@adonisjs/core/providers/vinejs_provider'
 
 import vine from '@vinejs/vine'
 
+import { parsePinnedAiAgentPiExtensionSource } from '#ai/agent/pi/package_source'
 import { builtInAiAgentToolNames } from '#ai/core/ai_agent_tool_catalog'
+
+const validPiExtensionPackageSource = vine.createRule((value: unknown, _options, field) => {
+  if (typeof value !== 'string') return
+  try {
+    parsePinnedAiAgentPiExtensionSource(value)
+  } catch (error) {
+    field.report(error instanceof Error ? error.message : 'Pi 扩展包源无效', 'invalidSource', field)
+  }
+})
 
 export const updateAiAgentConfigurationValidator = vine.compile(
   vine.object({
@@ -45,7 +55,6 @@ const validMcpHeaders = vine.createRule((value: unknown, _options, field) => {
   const headers = Object.entries(value)
   const seen = new Set<string>()
   if (
-    JSON.stringify(value).length > 200_000 ||
     headers.some(([name]) => {
       const normalizedName = name.toLowerCase()
       if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name) || seen.has(normalizedName)) return true
@@ -57,94 +66,57 @@ const validMcpHeaders = vine.createRule((value: unknown, _options, field) => {
   }
 })
 
-const validMcpEnvironment = vine.createRule((value: unknown, _options, field) => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return
-  if (JSON.stringify(value).length > 200_000) {
-    field.report('MCP 环境变量配置过大', 'mcpEnvironmentTooLarge', field)
-  }
-})
+const mcpHeaders = vine.record(vine.string().regex(/^[^\0\r\n]*$/)).use(validMcpHeaders())
 
-const mcpHeaders = vine
-  .record(
-    vine
-      .string()
-      .maxLength(10_000)
-      .regex(/^[^\0\r\n]*$/)
-  )
-  .maxLength(50)
-  .use(validMcpHeaders())
-
-const mcpMessageBytes = () =>
-  vine
-    .number()
-    .withoutDecimals()
-    .min(1)
-    .max(64 * 1024 * 1024)
-    .optional()
+const mcpMessageBytes = () => vine.number().withoutDecimals().min(1).optional()
+const mcpCommonConfiguration = {
+  description: vine.string().optional(),
+  enabled: vine.boolean().optional(),
+  timeout: vine.number().min(0.001).optional(),
+}
 const mcpReconnectConfiguration = vine.object({
-  initialDelayMs: vine.number().withoutDecimals().min(0).max(30_000).optional(),
-  maxDelayMs: vine.number().withoutDecimals().min(0).max(120_000).optional(),
-  maxRetries: vine.number().withoutDecimals().min(0).max(20).optional(),
+  initialDelayMs: vine.number().withoutDecimals().min(0).optional(),
+  maxDelayMs: vine.number().withoutDecimals().min(0).optional(),
+  maxRetries: vine.number().withoutDecimals().min(0).optional(),
 })
 
 const stdioMcpServerConfiguration = vine.object({
   type: vine.enum(['stdio'] as const).optional(),
+  ...mcpCommonConfiguration,
   command: vine
     .string()
     .trim()
     .minLength(1)
-    .maxLength(2000)
     .regex(/^(?:\/.+|[A-Za-z0-9][A-Za-z0-9._+-]*)$/),
-  args: vine
-    .array(
-      vine
-        .string()
-        .maxLength(4000)
-        .regex(/^[^\0]*$/)
-    )
-    .maxLength(100)
-    .optional(),
+  args: vine.array(vine.string().regex(/^[^\0]*$/)).optional(),
   cwd: vine
     .string()
     .trim()
-    .maxLength(2000)
     .regex(/^\/.*$/)
     .optional()
     .nullable(),
   env: vine
-    .record(
-      vine
-        .string()
-        .maxLength(4000)
-        .regex(/^[^\0]*$/)
-    )
-    .maxLength(100)
+    .record(vine.string().regex(/^[^\0]*$/))
     .validateKeys((keys, field) => {
-      if (!keys.every((key) => /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(key))) {
+      if (!keys.every((key) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key))) {
         field.report('MCP 环境变量名称无效', 'invalidEnvironmentKeys', field)
       }
     })
-    .use(validMcpEnvironment())
     .optional(),
   inheritEnv: vine.boolean().optional(),
   stderr: vine.enum(['pipe', 'inherit'] as const).optional(),
   maxMessageBytes: mcpMessageBytes(),
-  maxStderrBytes: vine
-    .number()
-    .withoutDecimals()
-    .min(1)
-    .max(1024 * 1024)
-    .optional(),
-  closeTimeoutMs: vine.number().withoutDecimals().min(0).max(60_000).optional(),
+  maxStderrBytes: vine.number().withoutDecimals().min(1).optional(),
+  closeTimeoutMs: vine.number().withoutDecimals().min(0).optional(),
 })
 
 const httpMcpServerConfiguration = vine.object({
-  type: vine.enum(['http'] as const),
+  type: vine.enum(['http', 'streamable-http'] as const).optional(),
+  ...mcpCommonConfiguration,
   url: vine
     .string()
     .trim()
     .minLength(1)
-    .maxLength(2048)
     .url({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
     .use(validMcpHttpUrl()),
   headers: mcpHeaders.optional(),
@@ -154,22 +126,21 @@ const httpMcpServerConfiguration = vine.object({
 })
 
 const mcpServerConfiguration = vine.union([
-  vine.union.if((value) => value.type === 'http', httpMcpServerConfiguration),
+  vine.union.if(
+    (value) =>
+      value.type === 'http' || value.type === 'streamable-http' || typeof value.url === 'string',
+    httpMcpServerConfiguration
+  ),
   vine.union.else(stdioMcpServerConfiguration),
 ])
 
 export const updateAiAgentMcpConfigurationValidator = vine.compile(
   vine.object({
-    mcpServers: vine
-      .record(mcpServerConfiguration)
-      .maxLength(100)
-      .validateKeys((keys, field) => {
-        if (
-          !keys.every((key) => key.trim().length > 0 && key.length <= 128 && !/[\\/\0]/.test(key))
-        ) {
-          field.report('MCP 服务名称无效', 'invalidServerNames', field)
-        }
-      }),
+    mcpServers: vine.record(mcpServerConfiguration).validateKeys((keys, field) => {
+      if (!keys.every((key) => key.trim().length > 0 && !/[\\/\0]/.test(key))) {
+        field.report('MCP 服务名称无效', 'invalidServerNames', field)
+      }
+    }),
   })
 )
 
@@ -208,15 +179,18 @@ export const installAiAgentSkillsValidator = vine.compile(
       .string()
       .trim()
       .minLength(1)
-      .maxLength(2048)
       .regex(
         /^(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:@[A-Za-z0-9._/-]+)?|git@[A-Za-z0-9.-]+:[^\s]+\.git|https:\/\/\S+|ssh:\/\/(?:git@)?\S+\.git)$/i
       ),
   })
 )
 
+export const aiAgentPiExtensionPackageSourceValidator = vine.compile(
+  vine.object({ source: vine.string().trim().minLength(1).use(validPiExtensionPackageSource()) })
+)
+
 export const installAiAgentSkillZipValidator = vine.compile(
-  vine.object({ file: vine.file({ size: '10mb', extnames: ['zip'] }) })
+  vine.object({ file: vine.file({ extnames: ['zip'] }) })
 )
 
 export const updateAiAgentSkillValidator = vine.compile(vine.object({ enabled: vine.boolean() }))
@@ -227,7 +201,6 @@ export const aiAgentSkillCodeValidator = vine.compile(
       .string()
       .trim()
       .minLength(1)
-      .maxLength(128)
       .regex(/^(?!\.{1,2}$)[^/\\\0]+$/),
   })
 )

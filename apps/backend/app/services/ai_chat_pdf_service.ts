@@ -32,16 +32,39 @@ export async function createAiChatPdfMessage(
   })
 }
 
-export function listAiChatPdfAttachments(conversationId: number, userId: number) {
-  return db
+export async function listAiChatPdfAttachments(
+  conversationId: number,
+  userId: number,
+  offset = 0,
+  pageSize = 50
+) {
+  const items = await db
     .from('ai_chat_messages as m')
     .innerJoin('ai_chat_conversations as c', 'c.id', 'm.conversation_id')
     .where('c.id', conversationId)
     .where('c.user_id', userId)
     .whereNotNull('m.pdf_name')
     .orderBy('m.id', 'desc')
-    .limit(10)
+    .offset(offset)
+    .limit(pageSize + 1)
     .select('m.id as attachmentId', 'm.pdf_name as name')
+  const hasMore = items.length > pageSize
+  return {
+    items: items.slice(0, pageSize),
+    nextOffset: hasMore ? offset + pageSize : null,
+  }
+}
+
+export async function hasAiChatPdfAttachments(conversationId: number, userId: number) {
+  return Boolean(
+    await db
+      .from('ai_chat_messages as m')
+      .innerJoin('ai_chat_conversations as c', 'c.id', 'm.conversation_id')
+      .where('c.id', conversationId)
+      .where('c.user_id', userId)
+      .whereNotNull('m.pdf_name')
+      .first()
+  )
 }
 
 function ownedPdf(conversationId: number, userId: number, attachmentId: number) {

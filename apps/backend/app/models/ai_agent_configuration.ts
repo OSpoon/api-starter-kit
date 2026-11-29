@@ -4,6 +4,8 @@ import { DateTime } from 'luxon'
 export type AiAgentMcpServerConfiguration = {
   id: string
   transport?: 'stdio' | 'http'
+  description?: string
+  timeout?: number
   command?: string
   args?: string[]
   cwd?: string | null

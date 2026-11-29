@@ -1,7 +1,11 @@
+import {
+  redactAiAgentSensitiveText,
+  redactAiAgentSensitiveValue,
+} from '#ai/core/ai_agent_sensitive_data'
+
 import type { AgentContentPart, AgentSessionMessage, AgentSessionState } from './agent.js'
 
 type ChatMessage = { id: number; role: 'user' | 'assistant'; content: string }
-const maxToolResultChars = 20_000
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -25,34 +29,11 @@ function isSessionMessage(value: unknown): value is AgentSessionMessage {
   return typeof value.content === 'string' || Array.isArray(value.content)
 }
 
-function redactSensitiveText(value: string) {
-  return value
-    .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
-    .replace(
-      /\b(password|secret|token|authorization|api[\s_-]?key|cookie|webhook)(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,
-      '$1$2[redacted]'
-    )
-}
-
-function redactSensitiveFields(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(redactSensitiveFields)
-  if (typeof value === 'string') return redactSensitiveText(value)
-  if (!isRecord(value)) return value
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
-      key,
-      /password|secret|token|api.?key|credential|authorization|webhook/i.test(key)
-        ? '[redacted]'
-        : redactSensitiveFields(item),
-    ])
-  )
-}
-
 function redactToolText(value: string) {
   try {
-    return JSON.stringify(redactSensitiveFields(JSON.parse(value)))
+    return JSON.stringify(redactAiAgentSensitiveValue(JSON.parse(value)))
   } catch {
-    return redactSensitiveText(value)
+    return redactAiAgentSensitiveText(value)
   }
 }
 
@@ -61,13 +42,13 @@ function copySafeMessage(message: AgentSessionMessage): AgentSessionMessage {
   if (copy.role === 'assistant' && Array.isArray(copy.content)) {
     copy.content = copy.content
       .filter((part) => !isRecord(part) || part.type !== 'thinking')
-      .map((part) => redactSensitiveFields(part)) as AgentContentPart[]
+      .map((part) => redactAiAgentSensitiveValue(part)) as AgentContentPart[]
   } else if (copy.role === 'toolResult' && Array.isArray(copy.content)) {
     copy.content = copy.content.map((part) => {
       if (isRecord(part) && part.type === 'text' && typeof part.text === 'string') {
         return { ...part, text: redactToolText(part.text) }
       }
-      return redactSensitiveFields(part)
+      return redactAiAgentSensitiveValue(part)
     }) as AgentContentPart[]
   } else if (copy.role === 'user' && Array.isArray(copy.content)) {
     copy.content = copy.content.filter((part) => !isRecord(part) || part.type !== 'image')
@@ -108,15 +89,11 @@ export function upsertAgentToolResult(
   }
 ) {
   const state = restoreAgentSessionState(value)
-  const text =
-    input.text.length > maxToolResultChars
-      ? `${input.text.slice(0, maxToolResultChars)}\n[结果已截断]`
-      : input.text
   const result = copySafeMessage({
     role: 'toolResult',
     toolCallId: input.toolCallId,
     toolName: input.toolName,
-    content: [{ type: 'text', text }],
+    content: [{ type: 'text', text: input.text }],
     isError: input.isError,
     timestamp: Date.now(),
     sourceMessageId: input.assistantMessageId,

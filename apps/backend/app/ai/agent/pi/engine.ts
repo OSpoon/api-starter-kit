@@ -29,6 +29,7 @@ import {
   trimPiContextToTokenBudget,
   truncateTextToTokenBudget,
 } from './context_compaction.js'
+import { createPiSdkSession } from './extensions.js'
 import { createAiPrivacySession } from './privacy_boundary.js'
 import { createPiModels } from './provider.js'
 import { toPiToolParameters } from './tool_parameters.js'
@@ -91,7 +92,11 @@ function normalizeUsage(value: unknown): AgentUsage {
   }
 }
 
-function toPiMessages(messages: AgentRunOptions['messages'], providerId: string): PiAgentMessage[] {
+function toPiMessages(
+  messages: AgentRunOptions['messages'],
+  providerId: string,
+  api: string
+): PiAgentMessage[] {
   return messages.flatMap((message): PiAgentMessage[] => {
     if (message.role === 'system') return []
     if (message.role === 'user') {
@@ -113,7 +118,7 @@ function toPiMessages(messages: AgentRunOptions['messages'], providerId: string)
       {
         role: 'assistant',
         content: [{ type: 'text', text: message.content }],
-        api: 'openai-completions',
+        api,
         provider: providerId,
         model: 'history',
         usage: normalizeUsage(undefined),
@@ -295,7 +300,7 @@ export const piAgentEngine: AgentEngine = {
               ],
             }
           }) as PiAgentMessage[])
-      : toPiMessages(input.messages, input.model.providerId)
+      : toPiMessages(input.messages, input.model.providerId, input.model.api)
     const summaryOptions = input.summary ?? {
       enabled: false,
       maxInputTokens: 0,
@@ -458,8 +463,52 @@ export const piAgentEngine: AgentEngine = {
         }
       },
     })
+    const applicationBeforeToolCall = agent.beforeToolCall
+    const applicationAfterToolCall = agent.afterToolCall
+    const piSession = await createPiSdkSession({
+      loadExtensions: input.loadPiExtensions,
+      cwd: process.cwd(),
+      systemPrompt: input.systemPrompt,
+      agent,
+      modelRuntime: models,
+      messages: agent.state.messages,
+    })
+    const extensionBeforeToolCall = agent.beforeToolCall
+    agent.beforeToolCall = async (context, signal) => {
+      const extensionResult = await extensionBeforeToolCall?.(context, signal)
+      if (extensionResult?.block) return extensionResult
+      const applicationResult = await applicationBeforeToolCall?.(context, signal)
+      if (!extensionResult) return applicationResult
+      return {
+        ...extensionResult,
+        ...applicationResult,
+        terminate: extensionResult.terminate === true || applicationResult?.terminate === true,
+      }
+    }
+
+    const extensionAfterToolCall = agent.afterToolCall
+    agent.afterToolCall = async (context, signal) => {
+      const extensionResult = await extensionAfterToolCall?.(context, signal)
+      const applicationResult = await applicationAfterToolCall?.(context, signal)
+      if (!extensionResult) return applicationResult
+      return {
+        ...extensionResult,
+        ...applicationResult,
+        isError: extensionResult.isError ?? applicationResult?.isError,
+        terminate: extensionResult.terminate === true || applicationResult?.terminate === true,
+      }
+    }
     hasQueuedMessages = () => agent.hasQueuedMessages()
-    agent.subscribe((event) => emitPiEvent(event, emit, () => events.end()))
+    let pendingSourceMessageId: number | undefined
+    agent.subscribe((event) => {
+      if (event.type === 'message_start' && event.message.role === 'user') {
+        if (pendingSourceMessageId !== undefined) {
+          ;(event.message as PiAgentMessage).sourceMessageId = pendingSourceMessageId
+          pendingSourceMessageId = undefined
+        }
+      }
+      emitPiEvent(event, emit, () => events.end())
+    })
 
     const session: AgentSession = {
       events,
@@ -482,17 +531,19 @@ export const piAgentEngine: AgentEngine = {
         maxTokens: model.maxTokens,
       },
       prompt: async (content, sourceMessageId, image) => {
-        await agent.prompt({
-          role: 'user',
-          content: image
-            ? [
-                { type: 'text', text: content },
-                { type: 'image', data: image.data, mimeType: image.mimeType },
-              ]
-            : content,
-          timestamp: Date.now(),
-          ...(sourceMessageId !== undefined ? { sourceMessageId } : {}),
-        })
+        try {
+          pendingSourceMessageId = sourceMessageId
+          await piSession.prompt(content, {
+            source: 'rpc',
+            expandPromptTemplates: false,
+            ...(image
+              ? { images: [{ type: 'image' as const, data: image.data, mimeType: image.mimeType }] }
+              : {}),
+          })
+        } finally {
+          pendingSourceMessageId = undefined
+          piSession.dispose()
+        }
       },
       hasQueuedMessages: () => agent.hasQueuedMessages(),
       getSessionState: () => ({

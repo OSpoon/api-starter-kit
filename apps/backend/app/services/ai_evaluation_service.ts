@@ -20,20 +20,20 @@ export function redactEvaluationText(value: string) {
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[已脱敏邮箱]')
     .replace(/(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)/g, '[已脱敏手机号]')
     .replace(/((?:api[_-]?key|access[_-]?token|token|password)\s*[:=]\s*)[^\s,;]+/gi, '$1[已脱敏]')
-    .slice(0, 8_000)
 }
 
 export function sanitizeAiEvaluationMockOutputs(
   value: Record<string, unknown>
 ): Record<string, unknown> {
   const sanitize = (item: unknown): unknown => {
-    if (typeof item === 'string') return redactEvaluationText(item).slice(0, 2_000)
-    if (Array.isArray(item)) return item.slice(0, 50).map(sanitize)
+    if (typeof item === 'string') return redactEvaluationText(item)
+    if (Array.isArray(item)) return item.map(sanitize)
     if (item && typeof item === 'object') {
       return Object.fromEntries(
-        Object.entries(item as Record<string, unknown>)
-          .slice(0, 50)
-          .map(([key, nested]) => [key.slice(0, 100), sanitize(nested)])
+        Object.entries(item as Record<string, unknown>).map(([key, nested]) => [
+          key,
+          sanitize(nested),
+        ])
       )
     }
     return item

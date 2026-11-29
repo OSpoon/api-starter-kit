@@ -10,7 +10,7 @@ export function createSearchKnowledgeCatalogTool(
   support: AiAgentToolSupport
 ) {
   return createAiAgentTool(
-    async ({ query }) => {
+    async ({ query, limit }) => {
       const startedAt = performance.now()
       const publicOnly = input.capabilityMode === 'knowledge-only'
       try {
@@ -18,6 +18,7 @@ export function createSearchKnowledgeCatalogTool(
         const sources = await searchKnowledgeCatalog({
           userId: input.userId,
           query,
+          limit,
           publicOnly,
         })
         await recordKnowledgeSearchAudit({
@@ -60,8 +61,11 @@ export function createSearchKnowledgeCatalogTool(
     {
       name: 'search_knowledge_catalog',
       description:
-        'First stage of document knowledge retrieval. Search the knowledge-source catalog available to this Agent and return at most 12 candidate documents without document excerpts. You must call this before search_knowledge; use the returned documentId values to choose the narrow document scope for the second stage.',
-      schema: z.object({ query: z.string().trim().min(2).max(1000) }),
+        'First stage of document knowledge retrieval. Search the knowledge-source catalog available to this Agent and return candidate documents without document excerpts. You must call this before search_knowledge; use the returned documentId values to choose the document scope for the second stage. Set limit when a broader result set is needed; the default is 12 and there is no application-defined maximum.',
+      schema: z.object({
+        query: z.string().trim().min(1),
+        limit: z.number().int().positive().optional(),
+      }),
       executionMode: 'sequential',
     }
   )

@@ -24,8 +24,7 @@ test.group('AI chat terminal tool response', () => {
     assert.equal(
       getTerminalToolAssistantContent(
         { kind: 'action_error', message: '该 API Key 已被吊销，请改用删除操作' },
-        'revoke_api_key',
-        true
+        'revoke_api_key'
       ),
       '操作未完成：该 API Key 已被吊销，请改用删除操作'
     )

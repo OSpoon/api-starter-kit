@@ -60,9 +60,7 @@ test.group('AI agent runtime policy', () => {
     )
   })
 
-  test('continues after recoverable read errors and stops on denied or exhausted reads', ({
-    assert,
-  }) => {
+  test('continues after recoverable read errors and stops when access is denied', ({ assert }) => {
     assert.isFalse(
       shouldStopAgentAfterTurn({
         stopReason: 'stop',
@@ -84,11 +82,8 @@ test.group('AI agent runtime policy', () => {
         hasQueuedMessages: false,
       })
     )
-    assert.isTrue(
-      shouldStopAgentAfterTurn(
-        { stopReason: 'stop', toolResults: [], hasQueuedMessages: false },
-        true
-      )
+    assert.isFalse(
+      shouldStopAgentAfterTurn({ stopReason: 'stop', toolResults: [], hasQueuedMessages: false })
     )
   })
 })

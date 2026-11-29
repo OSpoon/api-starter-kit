@@ -1,30 +1,22 @@
 import {
   type ApiKeyAuth,
-  type AuthContext,
   type AuthResult,
-  createModels,
   createProvider,
+  InMemoryCredentialStore,
+  lazyApi,
   type Model,
 } from '@earendil-works/pi-ai'
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy'
+import { ModelRuntime } from '@earendil-works/pi-coding-agent'
 
 import type { AgentModelConfig } from '../agent.js'
 import { type AiPrivacySession, withAiPrivacyBoundary } from './privacy_boundary.js'
 
 export async function createPiModels(config: AgentModelConfig, privacy: AiPrivacySession) {
-  const hostname = URL.canParse(config.baseUrl)
-    ? new URL(config.baseUrl).hostname.toLowerCase()
-    : ''
-  const isQwenCompatibleEndpoint =
-    hostname === 'qianwenaiapi.com' || hostname.endsWith('.qianwenaiapi.com')
-  const isGeminiCompatibleEndpoint =
-    hostname === 'generativelanguage.googleapis.com' ||
-    hostname === 'aiplatform.googleapis.com' ||
-    hostname.endsWith('.aiplatform.googleapis.com')
   const model: Model<'openai-completions'> = {
     id: config.modelId,
     name: config.modelId,
-    api: 'openai-completions',
+    api: config.api,
     provider: config.providerId,
     baseUrl: config.baseUrl,
     reasoning: config.reasoning,
@@ -32,22 +24,11 @@ export async function createPiModels(config: AgentModelConfig, privacy: AiPrivac
     cost: config.cost,
     contextWindow: config.contextWindow,
     maxTokens: config.maxTokens,
-    ...(isQwenCompatibleEndpoint || isGeminiCompatibleEndpoint
-      ? {
-          compat: {
-            ...(isGeminiCompatibleEndpoint ? { supportsStore: false } : {}),
-            ...(isQwenCompatibleEndpoint ? { supportsDeveloperRole: false } : {}),
-          },
-          ...(isGeminiCompatibleEndpoint
-            ? { thinkingLevelMap: { minimal: 'low', xhigh: 'high', max: 'high' } }
-            : {}),
-        }
-      : {}),
   }
   const auth: ApiKeyAuth = {
     name: 'AI OpenAI-compatible API key',
     async resolve(input): Promise<AuthResult | undefined> {
-      const key = input.credential?.key ?? config.apiKey
+      const key = input.credential?.key ?? config.apiKey ?? 'no-key'
       if (!key && !config.baseUrl) return undefined
       return {
         auth: {
@@ -57,24 +38,21 @@ export async function createPiModels(config: AgentModelConfig, privacy: AiPrivac
       }
     },
   }
-  const authContext: AuthContext = {
-    async env() {
-      return undefined
-    },
-    async fileExists() {
-      return false
-    },
-  }
-  const models = createModels({ authContext })
-  models.setProvider(
+  const runtime = await ModelRuntime.create({
+    credentials: new InMemoryCredentialStore(),
+    modelsPath: null,
+    refreshOnCreate: false,
+  })
+  const api = lazyApi(async () => withAiPrivacyBoundary(openAICompletionsApi(), privacy))
+  runtime.registerNativeProvider(
     createProvider({
       id: config.providerId,
-      name: 'API Starter OpenAI-compatible provider',
+      name: config.providerId,
       baseUrl: config.baseUrl,
       auth: { apiKey: auth },
       models: [model],
-      api: withAiPrivacyBoundary(openAICompletionsApi(), privacy),
+      api,
     })
   )
-  return models
+  return runtime
 }

@@ -48,7 +48,7 @@ const formSchema = computed(() =>
   toTypedSchema(
     z.object({
       summary: z.string().trim().max(2_000).optional(),
-      topics: z.string().trim().max(1_000).optional(),
+      topics: z.string().trim().optional(),
       enabled: z.boolean(),
     })
   )

@@ -87,7 +87,7 @@ pnpm test:agent-workflows
 
 ## 技能管理路径
 
-在隔离环境通过 Git 安装入口，用 GitHub 仓库简称、GitHub URL 和 Git remote URL 安装技能，检查 CLI 将文件放入 `AI_AGENT_SKILLS_DIR/.agents/skills`，新技能默认停用。该入口应拒绝 ZIP、归档链接和本地路径；ZIP 文件通过下方的单技能 ZIP 上传入口验证。启用后确认新对话能列出并加载 `SKILL.md`，停用后不能再加载。Git 安装的技能通过 `skills remove` 同步更新 lock 文件；ZIP 安装的技能应从管理页移除。重启容器后已安装技能和启用状态应保留。路径遍历、符号链接越界和超出读取大小限制均应被拒绝。
+在隔离环境通过 Git 安装入口，用 GitHub 仓库简称、GitHub URL 和 Git remote URL 安装技能，检查 CLI 将文件放入 `PI_AGENT_HOME/skills/.agents/skills`，新技能默认停用。该入口应拒绝 ZIP、归档链接和本地路径；ZIP 文件通过下方的单技能 ZIP 上传入口验证。启用后确认新对话能列出并加载 `SKILL.md`，停用后不能再加载。Git 安装的技能通过 `skills remove` 同步更新 lock 文件；ZIP 安装的技能应从管理页移除。重启容器后已安装技能和启用状态应保留。路径遍历、符号链接越界和超出读取大小限制均应被拒绝。
 
 上传包含 `SKILL.md` 和 `references/guide.md` 的单技能 ZIP，确认安装后默认停用。启用后在新对话中让助手按相对路径读取文档，再从技能管理页移除并确认无法继续加载。重复上传应返回 409；路径越界、符号链接和超出解包限制的 ZIP 应返回 422。
 

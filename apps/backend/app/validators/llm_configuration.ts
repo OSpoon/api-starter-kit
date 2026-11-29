@@ -25,9 +25,9 @@ export const updateLlmConfigurationValidator = vine.compile(
         .maxLength(500)
         .optional()
         .nullable(),
-      chatModel: vine.string().trim().minLength(1).maxLength(160),
-      chatContextWindow: vine.number().decimal(0).min(1024).max(2_000_000),
-      chatMaxTokens: vine.number().decimal(0).min(1).max(1_000_000),
+      chatModel: vine.string().trim().minLength(1).maxLength(255),
+      chatContextWindow: vine.number().decimal(0).min(1).max(Number.MAX_SAFE_INTEGER),
+      chatMaxTokens: vine.number().decimal(0).min(1).max(Number.MAX_SAFE_INTEGER),
       chatReasoningLevel: vine.enum(aiAgentThinkingLevels).optional(),
       asrApiKey: vine.string().trim().maxLength(500).optional().nullable(),
       asrBaseUrl: vine

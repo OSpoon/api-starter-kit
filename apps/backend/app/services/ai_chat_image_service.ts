@@ -1,10 +1,8 @@
-export const MAX_AI_CHAT_IMAGE_BYTES = 2 * 1024 * 1024
+export const MAX_AI_CHAT_IMAGE_BYTES = 20 * 1024 * 1024
 
 export class AiChatImageValidationError extends Error {
   constructor(readonly code: 'too_large' | 'invalid_format') {
-    super(
-      code === 'too_large' ? 'AI chat image exceeds the size limit' : 'Unsupported AI chat image'
-    )
+    super(code === 'too_large' ? 'AI chat image exceeds 20 MB' : 'Unsupported AI chat image')
     this.name = 'AiChatImageValidationError'
   }
 }
@@ -46,6 +44,6 @@ export async function readAiChatImageStream(stream: AsyncIterable<Uint8Array> | 
 export function getAiChatImageValidationMessage(error: unknown) {
   if (!(error instanceof AiChatImageValidationError)) return null
   return error.code === 'too_large'
-    ? '图片不能超过 2 MB，请压缩后重试。'
+    ? '图片不能超过 20 MB，请压缩后重试。'
     : '图片格式无效，请使用 JPEG、PNG 或 WebP 图片。'
 }

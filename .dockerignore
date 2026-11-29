@@ -10,6 +10,7 @@ node_modules
 .codebuddy
 apps/backend/tmp
 apps/backend/storage
+apps/backend/config/pi
 apps/backend/.env
 apps/frontend/.env
 apps/assistant-web/.env

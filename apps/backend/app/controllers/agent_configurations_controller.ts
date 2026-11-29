@@ -26,7 +26,12 @@ import {
   serializeAiAgentMcpServer,
   updateAiAgentMcpServer,
 } from '#services/ai_agent_mcp_configuration_service'
-import { discoverAiAgentMcpServerTools } from '#services/ai_agent_mcp_service'
+import { discoverAiAgentMcpServer } from '#services/ai_agent_mcp_service'
+import {
+  installAiAgentPiExtensionPackage,
+  listAiAgentPiExtensionPackages,
+  removeAiAgentPiExtensionPackage,
+} from '#services/ai_agent_pi_extension_service'
 import {
   installAiAgentSkills,
   installAiAgentSkillZip,
@@ -45,6 +50,7 @@ import {
 import { clampLimit } from '#support/pagination'
 import {
   aiAgentMcpServerIdValidator,
+  aiAgentPiExtensionPackageSourceValidator,
   aiAgentSkillCodeValidator,
   installAiAgentSkillsValidator,
   installAiAgentSkillZipValidator,
@@ -96,11 +102,26 @@ const skillSchema: ApiSchema = {
   },
 }
 
+const piExtensionPackageSchema: ApiSchema = {
+  type: 'object',
+  required: ['source', 'name', 'version', 'installedVersion', 'installed', 'updatedAt'],
+  properties: {
+    source: { type: 'string' },
+    name: { type: 'string' },
+    version: { type: 'string' },
+    installedVersion: { type: 'string', nullable: true },
+    installed: { type: 'boolean' },
+    updatedAt: { type: 'string', format: 'date-time', nullable: true },
+  },
+}
+
 const mcpServerSchema: ApiSchema = {
   type: 'object',
   required: [
     'id',
     'name',
+    'description',
+    'timeout',
     'type',
     'command',
     'args',
@@ -114,6 +135,8 @@ const mcpServerSchema: ApiSchema = {
   properties: {
     id: { type: 'string' },
     name: { type: 'string' },
+    description: { type: 'string', nullable: true },
+    timeout: { type: 'number', nullable: true, minimum: 0 },
     type: { type: 'string', enum: ['stdio', 'http'] },
     command: { type: 'string', nullable: true },
     args: { type: 'array', items: { type: 'string' } },
@@ -245,6 +268,93 @@ export default class AgentConfigurationsController {
     return serialize({ items: result.items, meta: result.meta })
   }
 
+  @ApiOperation({ summary: '分页获取已安装的 Pi 扩展包' })
+  @ApiQuery({ name: 'page', required: false, schema: { type: 'integer', minimum: 1 } })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    schema: { type: 'integer', minimum: 1, maximum: 100 },
+  })
+  @ApiResponse({
+    status: 200,
+    description: '返回已配置的精确版本 npm 扩展包及磁盘安装状态',
+    schema: paginatedDataEnvelope(piExtensionPackageSchema),
+  })
+  async extensions({ request, serialize }: HttpContext) {
+    const pagination = await paginationSearchQueryValidator.validate(request.qs())
+    const result = await listAiAgentPiExtensionPackages(
+      pagination.page ?? 1,
+      clampLimit(pagination.limit, 20, 100)
+    )
+    return serialize({ items: result.items, meta: result.meta })
+  }
+
+  @ApiOperation({
+    summary: '安装或更新 Pi 扩展包',
+    description:
+      '复用 Pi 包管理器安装指定 npm 精确版本；相同 npm 包名会替换为新版本。扩展代码会在 Agent 进程内运行。',
+  })
+  @ApiBody({ type: () => aiAgentPiExtensionPackageSourceValidator, required: true })
+  @ApiResponse({
+    status: 200,
+    description: 'Pi 包管理器已安装并记录该扩展包',
+    schema: dataEnvelope({
+      type: 'object',
+      required: ['source', 'name', 'version'],
+      properties: {
+        source: { type: 'string' },
+        name: { type: 'string' },
+        version: { type: 'string' },
+      },
+    }),
+  })
+  @ApiResponse({ status: 422, description: '扩展包源无效', schema: errorResponseSchema })
+  @ApiResponse({ status: 502, description: '扩展包安装失败', schema: errorResponseSchema })
+  async installExtension(ctx: HttpContext) {
+    const { source } = await aiAgentPiExtensionPackageSourceValidator.validate(ctx.request.body())
+    const installed = await installAiAgentPiExtensionPackage(source)
+    await recordAuditEvent(ctx, {
+      actorUserId: ctx.auth.getUserOrFail().id,
+      action: 'agent.pi_extension_installed',
+      targetType: 'pi_extension_package',
+      targetId: installed.name,
+      metadata: { version: installed.version },
+    })
+    return ctx.serialize(installed)
+  }
+
+  @ApiOperation({ summary: '移除 Pi 扩展包' })
+  @ApiBody({ type: () => aiAgentPiExtensionPackageSourceValidator, required: true })
+  @ApiResponse({
+    status: 200,
+    description: 'Pi 扩展包已从配置和安装目录移除',
+    schema: dataEnvelope({
+      type: 'object',
+      required: ['source', 'name', 'version', 'removed'],
+      properties: {
+        source: { type: 'string' },
+        name: { type: 'string' },
+        version: { type: 'string' },
+        removed: { type: 'boolean', enum: [true] },
+      },
+    }),
+  })
+  @ApiResponse({ status: 404, description: '扩展包不存在', schema: errorResponseSchema })
+  @ApiResponse({ status: 422, description: '扩展包源无效', schema: errorResponseSchema })
+  @ApiResponse({ status: 502, description: '扩展包移除失败', schema: errorResponseSchema })
+  async removeExtension(ctx: HttpContext) {
+    const { source } = await aiAgentPiExtensionPackageSourceValidator.validate(ctx.request.body())
+    const removed = await removeAiAgentPiExtensionPackage(source)
+    await recordAuditEvent(ctx, {
+      actorUserId: ctx.auth.getUserOrFail().id,
+      action: 'agent.pi_extension_removed',
+      targetType: 'pi_extension_package',
+      targetId: removed.name,
+      metadata: { version: removed.version },
+    })
+    return ctx.serialize({ ...removed, removed: true })
+  }
+
   @ApiOperation({ summary: '通过 skills CLI 安装 Agent 技能' })
   @ApiBody({ type: () => installAiAgentSkillsValidator, required: true })
   @ApiResponse({
@@ -283,7 +393,9 @@ export default class AgentConfigurationsController {
     schema: {
       type: 'object',
       required: ['file'],
-      properties: { file: { type: 'string', format: 'binary' } },
+      properties: {
+        file: { type: 'string', format: 'binary', description: '单次请求体最大 20 MB。' },
+      },
     },
   })
   @ApiResponse({
@@ -406,38 +518,36 @@ export default class AgentConfigurationsController {
                 required: ['type', 'command', 'args', 'cwd'],
                 properties: {
                   type: { type: 'string', enum: ['stdio'] },
+                  description: { type: 'string' },
+                  enabled: { type: 'boolean' },
+                  timeout: { type: 'number', minimum: 0, exclusiveMinimum: true },
                   command: { type: 'string' },
                   args: { type: 'array', items: { type: 'string' } },
                   cwd: { type: 'string', nullable: true },
                   inheritEnv: { type: 'boolean' },
                   stderr: { type: 'string', enum: ['pipe', 'inherit'] },
-                  maxMessageBytes: {
-                    type: 'integer',
-                    minimum: 1,
-                    maximum: 67_108_864,
-                  },
-                  maxStderrBytes: { type: 'integer', minimum: 1, maximum: 1_048_576 },
-                  closeTimeoutMs: { type: 'integer', minimum: 0, maximum: 60_000 },
+                  maxMessageBytes: { type: 'integer', minimum: 1 },
+                  maxStderrBytes: { type: 'integer', minimum: 1 },
+                  closeTimeoutMs: { type: 'integer', minimum: 0 },
                 },
               },
               {
                 type: 'object',
                 required: ['type', 'url'],
                 properties: {
-                  type: { type: 'string', enum: ['http'] },
-                  url: { type: 'string', format: 'uri', maxLength: 2048 },
+                  type: { type: 'string', enum: ['http', 'streamable-http'] },
+                  description: { type: 'string' },
+                  enabled: { type: 'boolean' },
+                  timeout: { type: 'number', minimum: 0, exclusiveMinimum: true },
+                  url: { type: 'string', format: 'uri' },
                   openGetStream: { type: 'boolean' },
-                  maxMessageBytes: {
-                    type: 'integer',
-                    minimum: 1,
-                    maximum: 67_108_864,
-                  },
+                  maxMessageBytes: { type: 'integer', minimum: 1 },
                   reconnect: {
                     type: 'object',
                     properties: {
-                      initialDelayMs: { type: 'integer', minimum: 0, maximum: 30_000 },
-                      maxDelayMs: { type: 'integer', minimum: 0, maximum: 120_000 },
-                      maxRetries: { type: 'integer', minimum: 0, maximum: 20 },
+                      initialDelayMs: { type: 'integer', minimum: 0 },
+                      maxDelayMs: { type: 'integer', minimum: 0 },
+                      maxRetries: { type: 'integer', minimum: 0 },
                     },
                   },
                 },
@@ -455,7 +565,7 @@ export default class AgentConfigurationsController {
   @ApiOperation({
     summary: '替换共享 MCP 服务配置',
     description:
-      '支持 pi-mcp 的 stdio 与 Streamable HTTP 传输选项。env 与 headers 会加密保存且不会回显；省略时保留已保存的对应密钥，传空对象时清除。',
+      '支持 pi-mcp 的 stdio 与 Streamable HTTP 字段，包括 description、enabled 和 timeout。env 与 headers 会加密保存且不会回显；省略时保留已保存的对应密钥，传空对象时清除。',
   })
   @ApiBody({ type: () => updateAiAgentMcpConfigurationValidator, required: true })
   @ApiResponse({
@@ -477,9 +587,12 @@ export default class AgentConfigurationsController {
     const entries = Object.fromEntries(
       Object.entries(payload.mcpServers).map(([name, server]) => [
         name,
-        server.type === 'http'
+        server.type === 'http' || server.type === 'streamable-http' || 'url' in server
           ? {
               type: 'http' as const,
+              description: server.description,
+              enabled: server.enabled,
+              timeout: server.timeout,
               url: server.url,
               headers: server.headers,
               openGetStream: server.openGetStream,
@@ -488,6 +601,9 @@ export default class AgentConfigurationsController {
             }
           : {
               type: 'stdio' as const,
+              description: server.description,
+              enabled: server.enabled,
+              timeout: server.timeout,
               command: server.command,
               args: server.args ?? [],
               cwd: server.cwd,
@@ -536,11 +652,20 @@ export default class AgentConfigurationsController {
   @ApiOperation({ summary: '启动 MCP 服务并读取其工具目录' })
   @ApiResponse({
     status: 200,
-    description: 'MCP 工具名称、说明、参数 schema 和只读声明',
+    description: 'MCP 工具名称、说明、完整参数与返回 schema、annotations、execution 和扩展元数据',
     schema: dataEnvelope({
       type: 'object',
-      required: ['tools', 'server'],
+      required: ['tools', 'capabilities', 'server'],
       properties: {
+        capabilities: {
+          type: 'object',
+          required: ['tools', 'resources', 'prompts'],
+          properties: {
+            tools: { type: 'boolean' },
+            resources: { type: 'boolean' },
+            prompts: { type: 'boolean' },
+          },
+        },
         tools: {
           type: 'array',
           items: {
@@ -548,8 +673,13 @@ export default class AgentConfigurationsController {
             required: ['name', 'description', 'inputSchema', 'readOnlyHint'],
             properties: {
               name: { type: 'string' },
+              title: { type: 'string' },
               description: { type: 'string' },
               inputSchema: { type: 'object', additionalProperties: true },
+              outputSchema: { type: 'object', additionalProperties: true },
+              annotations: { type: 'object', additionalProperties: true },
+              execution: { type: 'object', additionalProperties: true },
+              meta: { type: 'object', additionalProperties: true },
               readOnlyHint: { type: 'boolean' },
             },
           },
@@ -561,14 +691,22 @@ export default class AgentConfigurationsController {
   async discoverMcpTools(ctx: HttpContext) {
     const { id } = await aiAgentMcpServerIdValidator.validate({ id: ctx.request.param('id') })
     const server = await getAiAgentMcpServer(id)
-    const tools = await discoverAiAgentMcpServerTools(server)
+    const discovery = await discoverAiAgentMcpServer(server)
     await recordAuditEvent(ctx, {
       actorUserId: ctx.auth.getUserOrFail().id,
       action: 'agent.mcp_tools_discovered',
       targetType: 'mcp_server',
       targetId: server.id,
-      metadata: { toolCount: tools.length },
+      metadata: {
+        toolCount: discovery.tools.length,
+        resourcesSupported: discovery.capabilities.resources,
+        promptsSupported: discovery.capabilities.prompts,
+      },
     })
-    return ctx.serialize({ tools, server: serializeAiAgentMcpServer(server) })
+    return ctx.serialize({
+      tools: discovery.tools,
+      capabilities: discovery.capabilities,
+      server: serializeAiAgentMcpServer(server),
+    })
   }
 }

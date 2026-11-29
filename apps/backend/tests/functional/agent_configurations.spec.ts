@@ -2,15 +2,18 @@ import { fileURLToPath } from 'node:url'
 
 import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
+import openapi from '@foadonis/openapi/services/main'
 import { test } from '@japa/runner'
 
 import { createConfiguredAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
 import AiAgentConfiguration from '#models/ai_agent_configuration'
+import LlmConfiguration from '#models/llm_configuration'
 import Permission from '#models/permission'
 import Role from '#models/role'
 import User from '#models/user'
 import { generateInitialPassword } from '#security/user_credentials'
 import { loadAiAgentSkill, removeAiAgentSkill } from '#services/ai_agent_skill_service'
+import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
 import { getMineruToken, updateMineruToken } from '#services/mineru_configuration_service'
 
 async function createActor(permissionCodes: string[]) {
@@ -45,6 +48,88 @@ test.group('Agent configuration', (group) => {
       .bearerToken(token)
       .json({ tools: [] })
     denied.assertStatus(403)
+  })
+
+  test('lists Pi extension packages and protects package mutations', async ({ client, assert }) => {
+    const reader = await createActor(['agent-config:read'])
+    const editor = await createActor(['agent-config:read', 'agent-config:update'])
+    const endpoint = '/api/v1/system/agent-config/extensions'
+
+    const listed = await client.get(endpoint).bearerToken(reader)
+    listed.assertStatus(200)
+    assert.isArray((listed.body().data as { items: unknown[] }).items)
+
+    const deniedInstall = await client
+      .post(endpoint)
+      .bearerToken(reader)
+      .json({ source: 'npm:community/package@1.2.3' })
+    deniedInstall.assertStatus(403)
+
+    const invalidInstall = await client
+      .post(endpoint)
+      .bearerToken(editor)
+      .json({ source: 'npm:community/package@latest' })
+    invalidInstall.assertStatus(422)
+
+    const invalidRemove = await client
+      .delete(endpoint)
+      .bearerToken(editor)
+      .json({ source: 'npm:community/package@^1.2.3' })
+    invalidRemove.assertStatus(422)
+  })
+
+  test('documents Pi extension management in the generated OpenAPI contract', async ({
+    assert,
+  }) => {
+    const document = await openapi.buildDocument()
+    const path = document.paths['/api/v1/system/agent-config/extensions']
+
+    assert.isDefined(path?.get)
+    assert.isDefined(path?.post)
+    assert.isDefined(path?.delete)
+    assert.deepEqual(Object.keys(path?.get?.responses ?? {}), ['200'])
+    assert.deepEqual(Object.keys(path?.post?.responses ?? {}).sort(), ['200', '422', '502'])
+    assert.deepEqual(Object.keys(path?.delete?.responses ?? {}).sort(), [
+      '200',
+      '404',
+      '422',
+      '502',
+    ])
+    assert.deepEqual(path?.post?.security, [{ bearerAuth: [] }])
+    assert.deepEqual(path?.delete?.security, [{ bearerAuth: [] }])
+    assert.include(JSON.stringify(path?.get?.parameters), 'page')
+    assert.include(JSON.stringify(path?.get?.parameters), 'limit')
+    assert.include(JSON.stringify(path?.get?.responses['200']), 'installedVersion')
+    assert.include(JSON.stringify(path?.get?.responses['200']), 'currentPage')
+    assert.include(JSON.stringify(path?.post?.requestBody), 'source')
+    assert.include(JSON.stringify(path?.post?.responses['200']), 'version')
+    assert.include(JSON.stringify(path?.delete?.requestBody), 'source')
+    assert.include(JSON.stringify(path?.delete?.responses['200']), 'removed')
+  })
+
+  test('documents the OpenAI chat configuration in the generated OpenAPI contract', async ({
+    assert,
+  }) => {
+    const document = await openapi.buildDocument()
+    const path = document.paths['/api/v1/system/agent-config/llm']
+    const response = JSON.stringify(path?.get?.responses['200'])
+    const request = JSON.stringify(path?.put?.requestBody)
+
+    assert.isDefined(path?.get)
+    assert.isDefined(path?.put)
+    assert.include(response, 'model')
+    assert.include(response, 'apiKeyConfigured')
+    assert.include(response, 'contextWindow')
+    assert.include(response, 'maxTokens')
+    assert.include(response, 'reasoningLevel')
+    assert.notInclude(response, 'supportedApis')
+    assert.notInclude(response, 'providers')
+    assert.include(request, 'chatApiKey')
+    assert.include(request, 'chatModel')
+    assert.include(request, 'chatContextWindow')
+    assert.include(request, 'chatMaxTokens')
+    assert.notInclude(request, 'chatProviders')
+    assert.notInclude(request, 'activeChatProviderId')
   })
 
   test('manages MinerU credentials without disclosing them', async ({ client, assert }) => {
@@ -405,13 +490,17 @@ test.group('Agent configuration', (group) => {
     const token = await createActor(['agent-config:read', 'agent-config:update'])
     const config = await client.get('/api/v1/system/agent-config/llm').bearerToken(token)
     config.assertStatus(200)
-    assert.notProperty(config.body().data, 'requestTimeoutMs')
+    assert.notProperty(
+      (config.body() as unknown as { data: Record<string, unknown> }).data,
+      'requestTimeoutMs'
+    )
 
     const updated = await client.put('/api/v1/system/agent-config/llm').bearerToken(token).json({
       chatBaseUrl: null,
       chatModel: 'test-chat',
       chatContextWindow: 128000,
       chatMaxTokens: 16384,
+      chatReasoningLevel: 'medium',
       asrBaseUrl: null,
       asrModel: 'test-asr',
       embeddingBaseUrl: null,
@@ -419,7 +508,89 @@ test.group('Agent configuration', (group) => {
       embeddingDimensions: 1024,
     })
     updated.assertStatus(200)
-    assert.notProperty(updated.body().data, 'requestTimeoutMs')
+    assert.notProperty(
+      (updated.body() as unknown as { data: Record<string, unknown> }).data,
+      'requestTimeoutMs'
+    )
+  })
+
+  test('stores one OpenAI chat model with an encrypted key', async ({ client, assert }) => {
+    const token = await createActor(['agent-config:read', 'agent-config:update'])
+    const endpoint = '/api/v1/system/agent-config/llm'
+    const secret = 'synthetic-openai-secret'
+    const loaded = await client.get(endpoint).bearerToken(token)
+    loaded.assertStatus(200)
+    const existing = await LlmConfiguration.findOrFail(1)
+    existing.chatContextWindow = 1_000_000
+    existing.chatMaxTokens = 65_536
+    existing.chatReasoningLevel = 'off'
+    await existing.save()
+    const saved = await client
+      .put(endpoint)
+      .bearerToken(token)
+      .json({
+        chatApiKey: secret,
+        chatBaseUrl: 'http://127.0.0.1:8080/v1',
+        chatModel: 'local-chat',
+        chatContextWindow: 3_000_000,
+        chatMaxTokens: 1_100_000,
+        chatReasoningLevel: 'medium',
+        asrBaseUrl: null,
+        asrModel: 'test-asr',
+        embeddingBaseUrl: null,
+        embeddingModel: null,
+        embeddingDimensions: 1024,
+      } as never)
+    saved.assertStatus(200)
+    saved.assertBodyContains({
+      data: {
+        chat: {
+          baseUrl: 'http://127.0.0.1:8080/v1',
+          model: 'local-chat',
+          contextWindow: 3_000_000,
+          maxTokens: 1_100_000,
+          reasoningLevel: 'medium',
+          apiKeyConfigured: true,
+        },
+      },
+    })
+    assert.notProperty(
+      (saved.body() as { data: { chat: Record<string, unknown> } }).data.chat,
+      'api'
+    )
+    assert.notInclude(JSON.stringify(saved.body()), secret)
+
+    const stored = await LlmConfiguration.findOrFail(1)
+    assert.isString(stored.chatApiKey)
+    assert.notEqual(stored.chatApiKey, secret)
+
+    const runtime = await readRuntimeLlmConfiguration()
+    assert.equal(runtime.chat.providerId, 'api-starter-openai')
+    assert.equal(runtime.chat.api, 'openai-completions')
+    assert.equal(runtime.chat.apiKey, secret)
+    assert.equal(runtime.chat.contextWindow, 3_000_000)
+    assert.equal(runtime.chat.maxTokens, 1_100_000)
+    assert.equal(runtime.chat.reasoningLevel, 'medium')
+  })
+
+  test('rejects invalid OpenAI chat model limits', async ({ client }) => {
+    const token = await createActor(['agent-config:update'])
+    const invalid = await client
+      .put('/api/v1/system/agent-config/llm')
+      .bearerToken(token)
+      .json({
+        chatBaseUrl: null,
+        chatModel: 'model',
+        chatContextWindow: 128000,
+        chatMaxTokens: 128000,
+        chatReasoningLevel: 'medium',
+        asrBaseUrl: null,
+        asrModel: 'test-asr',
+        embeddingBaseUrl: null,
+        embeddingModel: null,
+        embeddingDimensions: 1024,
+      } as never)
+    invalid.assertStatus(422)
   })
 
   test('installs a ZIP with bundled resources and enforces management permission', async ({

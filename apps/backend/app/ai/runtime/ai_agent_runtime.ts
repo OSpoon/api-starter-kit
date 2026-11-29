@@ -8,12 +8,7 @@ import type {
 import { piAgentEngine } from '#ai/agent/pi'
 import { getAiAgentSummarizationOptions } from '#ai/core/ai_agent_config'
 import type { AiAgentToolRequestContext } from '#ai/core/ai_agent_tool_context'
-import {
-  isAiAgentReadTool,
-  isAiAgentTerminalToolResult,
-  isRecoverableAiAgentReadToolError,
-  maxConsecutiveAiAgentReadToolFailures,
-} from '#ai/core/ai_agent_tool_errors'
+import { isAiAgentTerminalToolResult } from '#ai/core/ai_agent_tool_errors'
 import type { AiAgentMessage } from '#ai/core/ai_agent_types'
 import type { AiAgentPageContext } from '#ai/policy/ai_agent_prompt_policy'
 import type { AiAgentAvailableSkill } from '#ai/policy/ai_agent_prompt_policy'
@@ -32,17 +27,13 @@ export function getAiAgentEngine(): AgentEngine {
   return piAgentEngine
 }
 
-export function shouldStopAgentAfterTurn(
-  input: {
-    stopReason: string
-    toolResults: Array<{ toolName: string; details?: unknown }>
-    hasQueuedMessages: boolean
-  },
-  readToolFailureLimitReached = false
-) {
+export function shouldStopAgentAfterTurn(input: {
+  stopReason: string
+  toolResults: Array<{ toolName: string; details?: unknown }>
+  hasQueuedMessages: boolean
+}) {
   if (input.stopReason === 'error' || input.stopReason === 'aborted') return true
   if (input.hasQueuedMessages) return false
-  if (readToolFailureLimitReached) return true
   return (
     input.toolResults.length > 0 &&
     input.toolResults.every((result) =>
@@ -67,10 +58,11 @@ export async function getAiAgentModelConfig(): Promise<AgentModelConfig> {
   const baseUrl = config.chat.baseURL ?? 'https://api.openai.com/v1'
   const pricing = await resolveModelsDevPricing(modelId, baseUrl)
   return {
-    providerId: 'api-starter-openai',
+    providerId: config.chat.providerId,
+    api: config.chat.api,
     modelId,
     baseUrl,
-    apiKey: config.chat.apiKey,
+    apiKey: config.chat.apiKey ?? undefined,
     contextWindow: config.chat.contextWindow,
     maxTokens: config.chat.maxTokens,
     reasoning: config.chat.reasoningLevel !== 'off',
@@ -97,7 +89,6 @@ export async function createAiAgentRuntime(
   const lastMessage = input.messages.at(-1)
   const history = lastMessage?.role === 'user' ? input.messages.slice(0, -1) : input.messages
   const summaryOptions = getAiAgentSummarizationOptions()
-  let consecutiveReadToolFailures = 0
   const [availableSkills, model] = await Promise.all([
     input.capabilityMode === 'knowledge-only' ||
     input.capabilityMode === 'automation-readonly' ||
@@ -131,6 +122,7 @@ export async function createAiAgentRuntime(
       }),
     messages: history,
     sessionState: input.agentContext,
+    loadPiExtensions: input.capabilityMode === undefined || input.capabilityMode === 'full',
     ...(lastMessage?.role === 'user'
       ? {
           initialPrompt: lastMessage.content || (lastMessage.image ? aiAgentImageOnlyPrompt : ''),
@@ -156,18 +148,10 @@ export async function createAiAgentRuntime(
     },
     telemetry: { enabled: isAiTelemetryEnabled() },
     shouldStopAfterTurn: ({ stopReason, toolResults, hasQueuedMessages }) =>
-      shouldStopAgentAfterTurn(
-        { stopReason, toolResults, hasQueuedMessages },
-        consecutiveReadToolFailures >= maxConsecutiveAiAgentReadToolFailures
-      ),
+      shouldStopAgentAfterTurn({ stopReason, toolResults, hasQueuedMessages }),
     afterToolCall: ({ toolName, result }) => {
-      const isReadFailure = isRecoverableAiAgentReadToolError(toolName, result.details)
-      if (isReadFailure) consecutiveReadToolFailures += 1
-      else if (isAiAgentReadTool(toolName)) consecutiveReadToolFailures = 0
       return {
-        terminate:
-          isAiAgentTerminalToolResult(toolName, result.details) ||
-          consecutiveReadToolFailures >= maxConsecutiveAiAgentReadToolFailures,
+        terminate: isAiAgentTerminalToolResult(toolName, result.details),
       }
     },
   })

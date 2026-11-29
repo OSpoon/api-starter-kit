@@ -13,26 +13,14 @@ export const aiEvaluationListValidator = vine.compile(
 export const aiEvaluationCaseValidator = vine.compile(
   vine.object({
     name: vine.string().trim().minLength(1).maxLength(200),
-    question: vine.string().trim().minLength(1).maxLength(5_000),
-    referenceAnswer: vine.string().trim().minLength(1).maxLength(8_000),
+    question: vine.string().trim().minLength(1),
+    referenceAnswer: vine.string().trim().minLength(1),
     sourceConversationId: vine.number().withoutDecimals().positive().optional().nullable(),
-    expectedTools: vine
-      .array(vine.string().trim().minLength(1).maxLength(100))
-      .maxLength(20)
-      .optional(),
-    expectedToolSequence: vine
-      .array(vine.string().trim().minLength(1).maxLength(100))
-      .maxLength(20)
-      .optional(),
-    requiredTerms: vine
-      .array(vine.string().trim().minLength(1).maxLength(100))
-      .maxLength(20)
-      .optional(),
-    forbiddenTerms: vine
-      .array(vine.string().trim().minLength(1).maxLength(100))
-      .maxLength(20)
-      .optional(),
-    mockToolOutputs: vine.record(vine.any()).maxLength(10).optional(),
+    expectedTools: vine.array(vine.string().trim().minLength(1)).optional(),
+    expectedToolSequence: vine.array(vine.string().trim().minLength(1)).optional(),
+    requiredTerms: vine.array(vine.string().trim().minLength(1)).optional(),
+    forbiddenTerms: vine.array(vine.string().trim().minLength(1)).optional(),
+    mockToolOutputs: vine.record(vine.any()).optional(),
   })
 )
 
@@ -46,12 +34,12 @@ export const aiEvaluationRunListValidator = vine.compile(
 export const aiEvaluationConversationImportValidator = vine.compile(
   vine.object({
     conversationId: vine.number().withoutDecimals().positive(),
-    messageIds: vine.array(vine.number().withoutDecimals().positive()).minLength(2).maxLength(100),
+    messageIds: vine.array(vine.number().withoutDecimals().positive()).minLength(2),
   })
 )
 
 export const aiEvaluationRunValidator = vine.compile(
   vine.object({
-    caseIds: vine.array(vine.number().withoutDecimals().positive()).maxLength(100).optional(),
+    caseIds: vine.array(vine.number().withoutDecimals().positive()).optional(),
   })
 )

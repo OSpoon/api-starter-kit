@@ -59,7 +59,7 @@ const schema = computed(() =>
   toTypedSchema(
     z.object({
       name: z.string().trim().min(1, t('ai_automations.validation.name')).max(120),
-      prompt: z.string().trim().min(1, t('ai_automations.validation.prompt')).max(8_000),
+      prompt: z.string().trim().min(1, t('ai_automations.validation.prompt')),
       cron: z
         .string()
         .trim()

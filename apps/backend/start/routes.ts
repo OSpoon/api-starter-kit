@@ -400,6 +400,15 @@ router
           .get('agent-config/skills', [AgentConfigurationsController, 'skills'])
           .use(middleware.permission(['agent-config:read']))
         router
+          .get('agent-config/extensions', [AgentConfigurationsController, 'extensions'])
+          .use(middleware.permission(['agent-config:read']))
+        router
+          .post('agent-config/extensions', [AgentConfigurationsController, 'installExtension'])
+          .use(middleware.permission(['agent-config:update']))
+        router
+          .delete('agent-config/extensions', [AgentConfigurationsController, 'removeExtension'])
+          .use(middleware.permission(['agent-config:update']))
+        router
           .post('agent-config/skills', [AgentConfigurationsController, 'installSkills'])
           .use(middleware.permission(['agent-config:update']))
         router

@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
 
+import { AiAgentContextOverflowError } from '#ai/agent/pi/context_compaction'
 import { failUnattachedAgentRunConfirmations } from '#ai/core/ai_agent_confirmation'
 
 const MAX_CONFIRMATION_CLEANUP_ATTEMPTS = 3
@@ -16,6 +17,9 @@ export function shouldPreserveInterruptedRun(error: unknown) {
 
 export function getSafeAiErrorMessage(error: unknown) {
   if (isAbortError(error)) return '已停止生成本次回复。'
+  if (error instanceof AiAgentContextOverflowError) {
+    return '当前输入和本轮必须保留的上下文超出所选模型的上下文窗口。消息和历史记录已完整保存，请选择更大上下文模型或分多条消息发送。'
+  }
   if (
     error instanceof Error &&
     error.message.startsWith('Model output contains an unrecoverable tool call.')

@@ -6,11 +6,11 @@ import { redactEvaluationText } from '#services/ai_evaluation_service'
 test.group('AI evaluation scoring', () => {
   test('scores tool use and explicit rubric checks', ({ assert }) => {
     const result = scoreAiEvaluationAnswer({
-      expectedTools: ['search_logs'],
-      expectedToolSequence: ['search_logs'],
+      expectedTools: ['search_knowledge'],
+      expectedToolSequence: ['search_knowledge'],
       requiredTerms: ['backend', 'warn'],
       forbiddenTerms: ['password'],
-      actualTools: ['search_logs'],
+      actualTools: ['search_knowledge'],
       answer: 'The backend has a warn entry.',
       referenceAnswer: 'The backend has a warn entry.',
     })
@@ -25,7 +25,7 @@ test.group('AI evaluation scoring', () => {
       expectedTools: [],
       requiredTerms: ['backend', 'missing'],
       forbiddenTerms: ['password'],
-      actualTools: ['search_logs'],
+      actualTools: ['search_knowledge'],
       answer: 'backend output mentions password',
       referenceAnswer: 'The system returned normal service details.',
     })

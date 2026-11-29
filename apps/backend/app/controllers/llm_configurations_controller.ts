@@ -15,114 +15,81 @@ import {
 
 import { dataEnvelope, errorResponseSchema } from '../openapi/response_schemas.js'
 
+const llmConfigurationResponseSchema = dataEnvelope({
+  type: 'object',
+  required: ['chat', 'asr', 'embedding', 'updatedAt'],
+  properties: {
+    chat: {
+      type: 'object',
+      required: [
+        'baseUrl',
+        'model',
+        'contextWindow',
+        'maxTokens',
+        'reasoningLevel',
+        'apiKeyConfigured',
+      ],
+      properties: {
+        baseUrl: { type: 'string', nullable: true, format: 'uri' },
+        model: { type: 'string' },
+        contextWindow: { type: 'integer' },
+        maxTokens: { type: 'integer' },
+        reasoningLevel: { type: 'string' },
+        apiKeyConfigured: { type: 'boolean' },
+      },
+    },
+    asr: {
+      type: 'object',
+      required: ['baseUrl', 'model', 'apiKeyConfigured'],
+      properties: {
+        baseUrl: { type: 'string', nullable: true, format: 'uri' },
+        model: { type: 'string' },
+        apiKeyConfigured: { type: 'boolean' },
+      },
+    },
+    embedding: {
+      type: 'object',
+      required: ['baseUrl', 'model', 'dimensions', 'apiKeyConfigured'],
+      properties: {
+        baseUrl: { type: 'string', nullable: true, format: 'uri' },
+        model: { type: 'string' },
+        dimensions: { type: 'integer' },
+        apiKeyConfigured: { type: 'boolean' },
+      },
+    },
+    updatedAt: { type: 'string', nullable: true, format: 'date-time' },
+  },
+})
+
+const unauthorizedResponses = [
+  { status: 401, description: '未认证', schema: errorResponseSchema },
+  { status: 403, description: '无权访问或修改 LLM 配置', schema: errorResponseSchema },
+] as const
+
 @ApiSecurity('bearerAuth')
 export default class LlmConfigurationsController {
-  @ApiOperation({ summary: '获取 LLM 配置与模型限制' })
+  @ApiOperation({ summary: '获取 OpenAI 对话模型及其他 AI 服务配置' })
   @ApiResponse({
     status: 200,
-    description: 'LLM 配置包含推理等级及模型限制；密钥仅返回配置状态',
-    schema: dataEnvelope({
-      type: 'object',
-      required: ['chat', 'asr', 'embedding', 'updatedAt'],
-      properties: {
-        chat: {
-          type: 'object',
-          required: [
-            'baseUrl',
-            'model',
-            'contextWindow',
-            'maxTokens',
-            'reasoningLevel',
-            'apiKeyConfigured',
-          ],
-          properties: {
-            baseUrl: { type: 'string', nullable: true, format: 'uri' },
-            model: { type: 'string' },
-            contextWindow: { type: 'integer' },
-            maxTokens: { type: 'integer' },
-            reasoningLevel: { type: 'string' },
-            apiKeyConfigured: { type: 'boolean' },
-          },
-        },
-        asr: {
-          type: 'object',
-          required: ['baseUrl', 'model', 'apiKeyConfigured'],
-          properties: {
-            baseUrl: { type: 'string', nullable: true, format: 'uri' },
-            model: { type: 'string' },
-            apiKeyConfigured: { type: 'boolean' },
-          },
-        },
-        embedding: {
-          type: 'object',
-          required: ['baseUrl', 'model', 'dimensions', 'apiKeyConfigured'],
-          properties: {
-            baseUrl: { type: 'string', nullable: true, format: 'uri' },
-            model: { type: 'string' },
-            dimensions: { type: 'integer' },
-            apiKeyConfigured: { type: 'boolean' },
-          },
-        },
-        updatedAt: { type: 'string', nullable: true, format: 'date-time' },
-      },
-    }),
+    description: '聊天模型固定使用 OpenAI Chat Completions；密钥仅返回配置状态。',
+    schema: llmConfigurationResponseSchema,
   })
+  @ApiResponse(unauthorizedResponses[0])
+  @ApiResponse(unauthorizedResponses[1])
   async show({ serialize }: HttpContext) {
     return serialize(serializeLlmConfiguration(await getLlmConfiguration()))
   }
 
-  @ApiOperation({ summary: '更新 LLM 配置、推理等级与对话模型限制' })
+  @ApiOperation({ summary: '更新 OpenAI 对话模型及其他 AI 服务配置' })
   @ApiBody({ type: () => updateLlmConfigurationValidator, required: true })
   @ApiResponse({
     status: 200,
-    description: '已更新的 LLM 配置；密钥仅返回配置状态',
-    schema: dataEnvelope({
-      type: 'object',
-      required: ['chat', 'asr', 'embedding', 'updatedAt'],
-      properties: {
-        chat: {
-          type: 'object',
-          required: [
-            'baseUrl',
-            'model',
-            'contextWindow',
-            'maxTokens',
-            'reasoningLevel',
-            'apiKeyConfigured',
-          ],
-          properties: {
-            baseUrl: { type: 'string', nullable: true, format: 'uri' },
-            model: { type: 'string' },
-            contextWindow: { type: 'integer' },
-            maxTokens: { type: 'integer' },
-            reasoningLevel: { type: 'string' },
-            apiKeyConfigured: { type: 'boolean' },
-          },
-        },
-        asr: {
-          type: 'object',
-          required: ['baseUrl', 'model', 'apiKeyConfigured'],
-          properties: {
-            baseUrl: { type: 'string', nullable: true, format: 'uri' },
-            model: { type: 'string' },
-            apiKeyConfigured: { type: 'boolean' },
-          },
-        },
-        embedding: {
-          type: 'object',
-          required: ['baseUrl', 'model', 'dimensions', 'apiKeyConfigured'],
-          properties: {
-            baseUrl: { type: 'string', nullable: true, format: 'uri' },
-            model: { type: 'string' },
-            dimensions: { type: 'integer' },
-            apiKeyConfigured: { type: 'boolean' },
-          },
-        },
-        updatedAt: { type: 'string', nullable: true, format: 'date-time' },
-      },
-    }),
+    description: '已更新的 LLM 配置；密钥仅返回配置状态。',
+    schema: llmConfigurationResponseSchema,
   })
   @ApiResponse({ status: 422, description: 'LLM 配置字段无效', schema: errorResponseSchema })
+  @ApiResponse(unauthorizedResponses[0])
+  @ApiResponse(unauthorizedResponses[1])
   async update(ctx: HttpContext) {
     const { auth, request, serialize } = ctx
     const payload = await request.validateUsing(updateLlmConfigurationValidator)
@@ -134,8 +101,8 @@ export default class LlmConfigurationsController {
       targetId: 1,
       metadata: {
         chatModel: config.chatModel,
-        chatContextWindow: config.chatContextWindow,
-        chatMaxTokens: config.chatMaxTokens,
+        chatContextWindow: Number(config.chatContextWindow),
+        chatMaxTokens: Number(config.chatMaxTokens),
         chatReasoningLevel: config.chatReasoningLevel,
         embeddingModel: config.embeddingModel,
       },

@@ -218,7 +218,7 @@ export default class AiChatController {
         audio: {
           type: 'string',
           format: 'binary',
-          description: '最大 10 MB；支持 webm、ogg、wav、mp3、m4a、mp4、mpeg、mpga。',
+          description: '单次请求体最大 20 MB；支持 webm、ogg、wav、mp3、m4a、mp4、mpeg、mpga。',
         },
       },
     },
@@ -236,12 +236,11 @@ export default class AiChatController {
   async transcribe(ctx: HttpContext) {
     const { request, response, serialize } = ctx
     const file = request.file('audio', {
-      size: '10mb',
       extnames: ['webm', 'ogg', 'wav', 'mp3', 'm4a', 'mp4', 'mpeg', 'mpga'],
     })
     if (!file || !file.isValid || !file.tmpPath) {
       return response.unprocessableEntity({
-        message: file?.errors?.[0]?.message ?? '请上传不超过 10 MB 的有效音频文件',
+        message: file?.errors?.[0]?.message ?? '请上传有效音频文件。单次请求受 20 MB 请求体限制。',
       })
     }
     try {
@@ -477,9 +476,9 @@ export default class AiChatController {
     schema: {
       type: 'object',
       properties: {
-        content: { type: 'string', maxLength: 8000 },
-        image: { type: 'string', format: 'binary' },
-        pdf: { type: 'string', format: 'binary', description: '最大 5 MB' },
+        content: { type: 'string' },
+        image: { type: 'string', format: 'binary', description: '单次请求受 20 MB 请求体限制' },
+        pdf: { type: 'string', format: 'binary', description: '单次请求受 20 MB 请求体限制' },
         pdfMineruConsent: { type: 'boolean', enum: [true] },
         regenerateAssistantMessageId: { type: 'number', minimum: 0, exclusiveMinimum: true },
         contextRoute: { type: 'string', maxLength: 200 },
@@ -498,7 +497,7 @@ export default class AiChatController {
   @ApiOperation({
     summary: '发送 AI 聊天消息',
     description:
-      '保存用户消息，调用 OpenAI 兼容接口，并保存助手回复。支持 JSON 文本请求或包含单张 JPEG、PNG、WebP 图片或用户已授权 MinerU 处理的单份 PDF 的 multipart/form-data 请求。',
+      '完整保存用户消息并调用 OpenAI 兼容接口。支持 JSON 文本请求，或包含一张 JPEG、PNG、WebP 图片，或一份经用户授权交由 MinerU 处理的 PDF 的 multipart/form-data 请求；multipart 请求体最大 20 MB。',
   })
   @ApiResponse({
     status: 200,
@@ -524,17 +523,16 @@ export default class AiChatController {
     const content = payload.content?.trim() ?? ''
     const conversation = await conversationsFor(ctx, user.id).where('id', params.id).firstOrFail()
     const imageFile = request.file('image', {
-      size: '2mb',
       extnames: ['jpg', 'jpeg', 'png', 'webp'],
     })
 
     if (imageFile && (!imageFile.isValid || !imageFile.tmpPath)) {
       return response.unprocessableEntity({
-        message: imageFile.errors[0]?.message ?? '请上传不超过 2 MB 的有效图片',
+        message: imageFile.errors[0]?.message ?? '请上传有效图片。单次请求体最大 20 MB。',
       })
     }
 
-    const pdfFile = request.file('pdf', { size: '5mb', extnames: ['pdf'] })
+    const pdfFile = request.file('pdf', { extnames: ['pdf'] })
     let pdfData: Buffer | undefined
     if (pdfFile) {
       const temporaryPdf = pdfFile.tmpPath
@@ -552,7 +550,7 @@ export default class AiChatController {
           return response.serviceUnavailable({ message: 'PDF 解析服务未配置' })
         }
         if (!pdfFile.isValid || !temporaryPdf) {
-          return response.unprocessableEntity({ message: '请上传不超过 5 MB 的有效 PDF' })
+          return response.unprocessableEntity({ message: '请上传有效 PDF。单次请求体最大 20 MB。' })
         }
         pdfData = await readFile(temporaryPdf)
         if (pdfData.subarray(0, 5).toString('ascii') !== '%PDF-') {

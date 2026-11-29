@@ -1,5 +1,10 @@
+import { randomUUID } from 'node:crypto'
+
 import OpenAI, { toFile } from 'openai'
 
+import type { AgentModelConfig } from '#ai/agent'
+import { createAiPrivacySession } from '#ai/agent/pi/privacy_boundary'
+import { createPiModels } from '#ai/agent/pi/provider'
 import {
   LLM_REQUEST_TIMEOUT_MS,
   readRuntimeLlmConfiguration,
@@ -44,8 +49,32 @@ function createClient(apiKey: string | null, baseURL: string | null) {
 }
 
 async function testChatConnection(config: Awaited<ReturnType<typeof readRuntimeLlmConfiguration>>) {
-  const client = createClient(config.chat.apiKey, config.chat.baseURL)
-  await client.models.list()
+  const baseUrl = config.chat.baseURL ?? 'https://api.openai.com/v1'
+  const modelConfig: AgentModelConfig = {
+    providerId: config.chat.providerId,
+    api: config.chat.api,
+    modelId: config.chat.model,
+    baseUrl,
+    apiKey: config.chat.apiKey ?? undefined,
+    contextWindow: config.chat.contextWindow,
+    maxTokens: config.chat.maxTokens,
+    reasoning: false,
+    reasoningLevel: 'off',
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  }
+  const models = await createPiModels(
+    modelConfig,
+    createAiPrivacySession(`llm-test:${randomUUID()}`)
+  )
+  const model = models.getModel(modelConfig.providerId, modelConfig.modelId)
+  if (!model) throw new Error('Configured chat model is unavailable')
+  const response = await models.completeSimple(
+    model,
+    { messages: [{ role: 'user', content: 'Reply with OK.', timestamp: Date.now() }] },
+    { maxTokens: 16, signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS) }
+  )
+  if (response.stopReason === 'error')
+    throw new Error(response.errorMessage ?? 'Chat request failed')
 }
 
 async function testAsrConnection(config: Awaited<ReturnType<typeof readRuntimeLlmConfiguration>>) {

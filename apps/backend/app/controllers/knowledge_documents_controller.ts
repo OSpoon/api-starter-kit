@@ -74,10 +74,10 @@ const knowledgeDocumentSchema: ApiSchema = {
 }
 
 const knowledgeFormFields = {
-  summary: { type: 'string', maxLength: 2_000 },
-  topics: { type: 'string', description: 'JSON 编码的主题字符串数组，最多 20 项。' },
+  summary: { type: 'string' },
+  topics: { type: 'string', description: 'JSON 编码的主题字符串数组。' },
   enabled: { type: 'boolean' },
-  roleIds: { type: 'string', description: 'JSON 编码的角色 ID 数组，最多 100 项。' },
+  roleIds: { type: 'string', description: 'JSON 编码的角色 ID 数组。' },
 } as const
 
 function parseRoleIds(value: unknown) {
@@ -95,7 +95,10 @@ function parseRoleIds(value: unknown) {
 
 async function validateRoleIds(roleIds: number[]) {
   const uniqueRoleIds = [...new Set(roleIds)]
-  const roles = await Role.query().whereIn('id', uniqueRoleIds)
+  const roles: Role[] = []
+  for (let offset = 0; offset < uniqueRoleIds.length; offset += 1_000) {
+    roles.push(...(await Role.query().whereIn('id', uniqueRoleIds.slice(offset, offset + 1_000))))
+  }
   if (roles.length !== uniqueRoleIds.length) throw new Error('包含不存在的角色')
   return uniqueRoleIds
 }
@@ -109,12 +112,12 @@ function parseEnabled(value: unknown, defaultValue: boolean) {
 
 async function readTextFile(ctx: HttpContext, required: boolean) {
   const file = ctx.request.file('file', {
-    size: '5mb',
+    size: '20mb',
     extnames: ['txt', 'md', 'markdown', 'rst'],
   })
   if (!file && !required) return null
   if (!file || !file.isValid || !file.tmpPath) {
-    throw new Error('请上传不超过 5MB 的 UTF-8 纯文本文件')
+    throw new Error('请上传有效的 UTF-8 纯文本文件，单次请求总大小不超过 20 MB。')
   }
   const rawContent = await readFile(file.tmpPath, 'utf8')
   const content = rawContent.replace(/^\uFEFF/, '').trim()
@@ -131,16 +134,16 @@ function parseTopics(value: unknown) {
 
 async function readTextFiles(ctx: HttpContext) {
   const files = ctx.request.files('files', {
-    size: '5mb',
+    size: '20mb',
     extnames: ['txt', 'md', 'markdown', 'rst'],
   })
   if (!files.length) throw new Error('请至少上传一份纯文本文件')
-  if (files.length > 20) throw new Error('一次最多上传 20 份纯文本文件')
-
   return Promise.all(
     files.map(async (file) => {
       if (!file.isValid || !file.tmpPath) {
-        throw new Error(`文件「${file.clientName}」无效，请上传不超过 5MB 的 UTF-8 纯文本文件`)
+        throw new Error(
+          `文件「${file.clientName}」无效，请检查 UTF-8 内容和 20 MB 单次请求总大小。`
+        )
       }
       const rawContent = await readFile(file.tmpPath, 'utf8')
       const content = rawContent.replace(/^\uFEFF/, '').trim()
@@ -171,7 +174,7 @@ export default class KnowledgeDocumentsController {
     schema: { type: 'integer', minimum: 1 },
   })
   @ApiQuery({ name: 'title', required: false, schema: { type: 'string', maxLength: 200 } })
-  @ApiQuery({ name: 'summary', required: false, schema: { type: 'string', maxLength: 2_000 } })
+  @ApiQuery({ name: 'summary', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'content', required: false, schema: { type: 'string', maxLength: 200 } })
   @ApiResponse({
     status: 200,
@@ -214,7 +217,11 @@ export default class KnowledgeDocumentsController {
       type: 'object',
       required: ['file'],
       properties: {
-        file: { type: 'string', format: 'binary', description: '最大 5 MB 的 UTF-8 纯文本文件。' },
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'UTF-8 纯文本文件；单次请求总大小不超过 20 MB。',
+        },
       },
     },
   })
@@ -225,7 +232,7 @@ export default class KnowledgeDocumentsController {
       type: 'object',
       required: ['summary', 'topics'],
       properties: {
-        summary: { type: 'string', nullable: true, maxLength: 2_000 },
+        summary: { type: 'string', nullable: true },
         topics: {
           type: 'array',
           maxItems: 20,
@@ -266,7 +273,7 @@ export default class KnowledgeDocumentsController {
         file: {
           type: 'string',
           format: 'binary',
-          description: '最大 5 MB 的 UTF-8 纯文本文件；文件名生成标题。',
+          description: 'UTF-8 纯文本文件；单次请求总大小不超过 20 MB，文件名生成标题。',
         },
         ...knowledgeFormFields,
       },
@@ -334,7 +341,7 @@ export default class KnowledgeDocumentsController {
           items: {
             type: 'string',
             format: 'binary',
-            description: '每份最大 5 MB；支持 txt、md、markdown、rst。',
+            description: '支持 txt、md、markdown、rst；单次请求总大小不超过 20 MB。',
           },
         },
         enabled: knowledgeFormFields.enabled,
@@ -451,7 +458,7 @@ export default class KnowledgeDocumentsController {
         file: {
           type: 'string',
           format: 'binary',
-          description: '可选，最大 5 MB 的 UTF-8 纯文本文件。',
+          description: '可选的 UTF-8 纯文本文件；单次请求总大小不超过 20 MB。',
         },
         ...knowledgeFormFields,
       },

@@ -16,9 +16,9 @@ import {
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 
-import app from '@adonisjs/core/services/app'
 import { parse } from 'yaml'
 
+import { getPiAgentPath } from '#ai/agent/pi/paths'
 import type {
   AiAgentSkillCapability,
   AiAgentSkillRuntimeContext,
@@ -28,11 +28,8 @@ import {
   getAiAgentSkillScriptPaths,
 } from '#services/ai_agent_skill_execution_service'
 import { AiAgentSkillZipError, extractAiAgentSkillZip } from '#services/ai_agent_skill_zip'
-import env from '#start/env'
 
 const execFile = promisify(nodeExecFile)
-const skillFileLimit = 128 * 1024
-const skillScriptLimit = 1024 * 1024
 const skillScriptExtensions = new Set(['.js', '.mjs', '.cjs', '.py', '.sh', '.bash'])
 const supportedSkillCapabilities = new Set<AiAgentSkillCapability>(['system-status'])
 
@@ -54,7 +51,7 @@ export class AiAgentSkillNotFoundError extends Error {
   }
 }
 
-function getSkillsWorkspace(workspace = env.get('AI_AGENT_SKILLS_DIR') ?? app.makePath('storage')) {
+function getSkillsWorkspace(workspace = getPiAgentPath('skills')) {
   return resolve(workspace)
 }
 
@@ -92,17 +89,6 @@ async function writeState(workspace: string, state: Record<string, boolean>) {
   }
 }
 
-async function readFileHead(path: string, maxBytes = skillFileLimit) {
-  const handle = await open(path, 'r')
-  try {
-    const buffer = Buffer.alloc(maxBytes)
-    const { bytesRead } = await handle.read(buffer, 0, maxBytes, 0)
-    return buffer.subarray(0, bytesRead).toString('utf8')
-  } finally {
-    await handle.close()
-  }
-}
-
 function parseSkillFrontmatter(content: string) {
   const match = /^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(content)
   if (!match) return {}
@@ -125,7 +111,7 @@ function parseSkillMetadata(content: string, fallbackName: string) {
         : fallbackName,
     description:
       typeof metadata.description === 'string' && metadata.description.trim()
-        ? metadata.description.trim().slice(0, 2000)
+        ? metadata.description.trim()
         : fallbackName,
   }
 }
@@ -165,7 +151,7 @@ async function listSkillDirectories(workspace: string) {
       result.push({
         code: entry.name,
         path,
-        content: await readFileHead(skillFilePath),
+        content: await readFile(skillFilePath, 'utf8'),
         updatedAt: fileStat.mtime,
       })
     } catch {
@@ -227,13 +213,12 @@ export async function listAiAgentSkillScripts(code: string, workspace?: string) 
   return getAiAgentSkillScriptPaths(skillPath)
 }
 
-async function resolveSkillFile(skillPath: string, resourcePath: string, maxBytes: number) {
+async function resolveSkillFile(skillPath: string, resourcePath: string) {
   if (
     !resourcePath.trim() ||
     isAbsolute(resourcePath) ||
     resourcePath.includes('\0') ||
-    resourcePath.includes('\\') ||
-    resourcePath.length > 512
+    resourcePath.includes('\\')
   ) {
     throw new Error('技能资源路径无效')
   }
@@ -256,9 +241,7 @@ async function resolveSkillFile(skillPath: string, resourcePath: string, maxByte
     throw new Error('技能资源路径无效')
   }
   const fileStat = await lstat(realFilePath)
-  if (!fileStat.isFile() || fileStat.size > maxBytes) {
-    throw new Error('技能资源不存在或超过大小限制')
-  }
+  if (!fileStat.isFile()) throw new Error('技能资源不存在')
   return realFilePath
 }
 
@@ -350,7 +333,7 @@ export async function installAiAgentSkillZip(filePath: string, workspace?: strin
           : temporary
       const markdown = join(directory, 'SKILL.md')
       const file = await lstat(markdown).catch(() => undefined)
-      if (!file?.isFile() || file.size > skillFileLimit) {
+      if (!file?.isFile()) {
         throw new AiAgentSkillZipError('ZIP 必须包含一个有效的 SKILL.md')
       }
       const content = await readFile(markdown, 'utf8')
@@ -460,10 +443,7 @@ export async function loadAiAgentSkill(
   workspace?: string
 ) {
   const skillPath = await getEnabledSkillDirectory(code, workspace)
-  const fileLimit = skillScriptExtensions.has(extname(resourcePath).toLowerCase())
-    ? skillScriptLimit
-    : skillFileLimit
-  const filePath = await resolveSkillFile(skillPath, resourcePath, fileLimit)
+  const filePath = await resolveSkillFile(skillPath, resourcePath)
   const fileHandle = await open(filePath, 'r')
   try {
     const realPath = await fileHandle.stat()
@@ -479,7 +459,7 @@ export async function getAiAgentSkillCapabilities(
   workspace?: string
 ): Promise<AiAgentSkillCapability[]> {
   const skillPath = await getEnabledSkillDirectory(code, workspace)
-  const skillMarkdownPath = await resolveSkillFile(skillPath, 'SKILL.md', skillFileLimit)
+  const skillMarkdownPath = await resolveSkillFile(skillPath, 'SKILL.md')
   return getSkillCapabilities(await readFile(skillMarkdownPath, 'utf8'))
 }
 
@@ -492,7 +472,7 @@ export async function runAiAgentSkillCommand(
   context: AiAgentSkillRuntimeContext = {}
 ) {
   const skillPath = await getEnabledSkillDirectory(code, workspace)
-  const skillMarkdownPath = await resolveSkillFile(skillPath, 'SKILL.md', skillFileLimit)
+  const skillMarkdownPath = await resolveSkillFile(skillPath, 'SKILL.md')
   const declaredCapabilities = getSkillCapabilities(
     await readFile(skillMarkdownPath, 'utf8')
   ).sort()
@@ -503,20 +483,13 @@ export async function runAiAgentSkillCommand(
   ) {
     throw new Error('技能运行时能力上下文不匹配')
   }
-  if (args.length > 32 || args.some((arg) => arg.includes('\0') || Buffer.byteLength(arg) > 4096)) {
+  if (args.some((arg) => arg.includes('\0'))) {
     throw new Error('技能脚本参数无效')
-  }
-  if (args.reduce((total, arg) => total + Buffer.byteLength(arg), 0) > 64 * 1024) {
-    throw new Error('技能脚本参数过长')
   }
   const skillRelativeScriptPath = isAbsolute(scriptPath)
     ? relative(skillPath, await realpath(scriptPath))
     : scriptPath
-  const resolvedScript = await resolveSkillFile(
-    skillPath,
-    skillRelativeScriptPath,
-    skillScriptLimit
-  )
+  const resolvedScript = await resolveSkillFile(skillPath, skillRelativeScriptPath)
   const extension = extname(resolvedScript).toLowerCase()
   const runtime =
     extension === '.py'

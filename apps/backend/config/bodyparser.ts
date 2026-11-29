@@ -32,6 +32,9 @@ const bodyParserConfig = defineConfig({
      */
     convertEmptyStringsToNull: true,
 
+    /** Keep text chat requests aligned with the multipart request budget. */
+    limit: '20mb',
+
     /**
      * Content types handled by the JSON parser.
      */

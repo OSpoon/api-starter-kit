@@ -7,12 +7,11 @@ const planSchema = z.object({
   steps: z
     .array(
       z.object({
-        label: z.string().trim().min(1).max(240),
+        label: z.string().trim().min(1),
         state: z.enum(['pending', 'running', 'done']),
       })
     )
-    .min(1)
-    .max(8),
+    .min(1),
 })
 
 export function createAiAgentTaskPlanTool(input: AiAgentToolContext, support: AiAgentToolSupport) {

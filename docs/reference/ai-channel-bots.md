@@ -204,8 +204,8 @@ dingtalk-bot
 三个服务都依赖 backend 和数据库，但分别执行 `node ace wecom:bot`、`node ace feishu:bot`
 和 `node ace dingtalk:bot`。检查服务状态：
 
-技能由 backend 安装和管理，Compose 会将同一个 `assistant-skills` 持久卷挂载到
-backend 和三个 Bot worker，并统一设置 `AI_AGENT_SKILLS_DIR=/data/assistant-skills`。
+技能由 backend 安装和管理。Compose 将同一个 `assistant-skills` 持久卷挂载到
+backend 和三个 Bot worker 的 `PI_AGENT_HOME/skills` 子目录。
 脚本由各 backend/Bot 进程通过 OS sandbox 执行，不需要独立 runner 服务。自行部署独立 worker 时，
 也必须挂载相同的技能目录；Linux 部署还需提供 bubblewrap、socat、ripgrep 和可用的 namespace 支持。
 

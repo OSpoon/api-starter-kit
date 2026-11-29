@@ -4,5 +4,12 @@
     "rootDir": "./",
     "jsx": "react",
     "outDir": "./build"
-  }
+  },
+  "exclude": [
+    "config/inertia/**",
+    "node_modules/**",
+    "build/**",
+    "bower_components/**",
+    "jspm_packages/**"
+  ]
 }

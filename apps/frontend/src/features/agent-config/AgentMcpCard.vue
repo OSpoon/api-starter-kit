@@ -6,13 +6,14 @@ import { toast } from 'vue-sonner'
 
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
-import { Badge } from '@/components/ui/badge'
+import { Badge, badgeToneClass } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import AgentMcpDialog from '@/features/agent-config/AgentMcpDialog.vue'
 import AgentMcpToolsDialog from '@/features/agent-config/AgentMcpToolsDialog.vue'
 import {
+  type AgentMcpCapabilities,
   type AgentMcpConfigurationDocument,
   type AgentMcpServer,
   type AgentMcpTool,
@@ -30,6 +31,7 @@ type McpRuntime = {
   status: McpRuntimeStatus
   toolCount: number
   tools: AgentMcpTool[]
+  capabilities?: AgentMcpCapabilities
   error?: string
 }
 
@@ -66,12 +68,14 @@ async function checkServer(server: AgentMcpServer) {
       status: 'healthy',
       toolCount: result.tools.length,
       tools: result.tools,
+      capabilities: result.capabilities,
     }
   } catch (error) {
     runtime.value[server.id] = {
       status: 'failed',
       toolCount: 0,
       tools: [],
+      capabilities: { tools: false, resources: false, prompts: false },
       error: error instanceof Error ? error.message : t('agent_config.mcp_health_check_failed'),
     }
   }
@@ -84,6 +88,10 @@ async function load(nextPage = page.value) {
     items.value = result.items
     page.value = result.meta.currentPage
     pageCount.value = result.meta.lastPage
+    for (const server of items.value) {
+      if (server.enabled) await checkServer(server)
+      else delete runtime.value[server.id]
+    }
   } catch (error) {
     toast.error(error instanceof Error ? error.message : t('agent_config.mcp_load_failed'))
   } finally {
@@ -120,32 +128,15 @@ async function persistConfiguration(configuration: AgentMcpConfigurationDocument
     currentConfiguration.value = {
       mcpServers: Object.fromEntries(
         Object.entries(configuration.mcpServers).map(([name, server]) => {
-          if (server.type === 'http') {
-            return [
-              name,
-              {
-                type: 'http',
-                url: server.url,
-                openGetStream: server.openGetStream,
-                maxMessageBytes: server.maxMessageBytes,
-                reconnect: server.reconnect,
-              },
-            ]
+          const saved = { ...server }
+          delete saved.env
+          delete saved.headers
+          if (saved.oauth && typeof saved.oauth === 'object' && !Array.isArray(saved.oauth)) {
+            const oauth = { ...(saved.oauth as Record<string, unknown>) }
+            delete oauth.clientSecret
+            saved.oauth = oauth
           }
-          return [
-            name,
-            {
-              type: 'stdio',
-              command: server.command,
-              args: server.args,
-              cwd: server.cwd,
-              inheritEnv: server.inheritEnv,
-              stderr: server.stderr,
-              maxMessageBytes: server.maxMessageBytes,
-              maxStderrBytes: server.maxStderrBytes,
-              closeTimeoutMs: server.closeTimeoutMs,
-            },
-          ]
+          return [name, saved]
         })
       ),
     }
@@ -170,6 +161,8 @@ async function toggleServer(server: AgentMcpServer, enabled: boolean) {
   try {
     const updated = await updateAgentMcpServer(auth.token, server.id, enabled)
     updateServer(updated)
+    if (updated.enabled) await checkServer(updated)
+    else delete runtime.value[updated.id]
     toast.success(t('agent_config.enabled_updated'))
   } catch (error) {
     toast.error(error instanceof Error ? error.message : t('agent_config.mcp_save_failed'))
@@ -191,9 +184,6 @@ function openTools(server: AgentMcpServer) {
 
 async function refreshStatus() {
   await load()
-  for (const server of items.value) {
-    if (server.enabled) await checkServer(server)
-  }
 }
 
 const columns = computed<ColumnDef<AgentMcpServer>[]>(() => [
@@ -244,12 +234,15 @@ const columns = computed<ColumnDef<AgentMcpServer>[]>(() => [
         {
           variant: 'outline',
           title: state?.error,
-          class:
+          class: badgeToneClass(
             status === 'healthy'
-              ? 'border-emerald-600/30 text-emerald-700 dark:text-emerald-400'
+              ? 'success'
               : status === 'failed'
-                ? 'border-destructive/30 text-destructive'
-                : undefined,
+                ? 'danger'
+                : status === 'checking'
+                  ? 'info'
+                  : 'muted'
+          ),
         },
         () => t(`agent_config.${label}`)
       )
@@ -318,7 +311,7 @@ onMounted(() => void load())
         <CardTitle>{{ t('agent_config.mcp_title') }}</CardTitle>
         <CardDescription>{{ t('agent_config.mcp_description') }}</CardDescription>
       </div>
-      <div class="flex shrink-0 gap-2">
+      <div class="flex flex-wrap justify-end gap-2">
         <Button
           variant="outline"
           size="sm"
@@ -360,6 +353,7 @@ onMounted(() => void load())
     v-model:open="toolsOpen"
     :server="selectedServer"
     :tools="selectedRuntime?.tools ?? []"
+    :capabilities="selectedRuntime?.capabilities"
     :error="selectedRuntime?.error"
   />
   <ConfirmDialog

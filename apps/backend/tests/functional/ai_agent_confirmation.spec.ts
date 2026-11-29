@@ -257,9 +257,9 @@ test.group('AI agent confirmations', (group) => {
   })
 
   test('includes the concrete result when the assistant cannot summarize it', ({ assert }) => {
-    const fallback = getConfirmedToolResultFallback('search_logs', '{"items":[{"id":42}]}')
+    const fallback = getConfirmedToolResultFallback('search_knowledge', '{"items":[{"id":42}]}')
 
-    assert.include(fallback, 'search_logs')
+    assert.include(fallback, 'search_knowledge')
     assert.include(fallback, '{"items":[{"id":42}]}')
     assert.include(fallback, '已执行成功')
   })

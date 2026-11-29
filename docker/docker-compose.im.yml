@@ -5,9 +5,10 @@ x-bot-worker: &bot-worker
   environment:
     NODE_ENV: production
     DB_HOST: postgres
-    AI_AGENT_SKILLS_DIR: /data/assistant-skills
+    PI_AGENT_HOME: /data/pi
   volumes:
-    - assistant-skills:/data/assistant-skills
+    - ${PI_AGENT_DIR:-../apps/backend/config/pi}:/data/pi:rw
+    - assistant-skills:/data/pi/skills
   depends_on:
     backend:
       condition: service_healthy

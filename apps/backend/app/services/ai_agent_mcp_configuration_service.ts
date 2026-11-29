@@ -20,6 +20,9 @@ export type AiAgentMcpReconnectConfiguration = {
 export type AiAgentMcpProcessConfiguration =
   | {
       type?: 'stdio'
+      description?: string
+      enabled?: boolean
+      timeout?: number
       command: string
       args: string[]
       cwd?: string | null
@@ -31,7 +34,10 @@ export type AiAgentMcpProcessConfiguration =
       closeTimeoutMs?: number
     }
   | {
-      type: 'http'
+      type?: 'http' | 'streamable-http'
+      description?: string
+      enabled?: boolean
+      timeout?: number
       url: string
       headers?: Record<string, string>
       openGetStream?: boolean
@@ -49,18 +55,21 @@ export class AiAgentMcpServerNotFoundError extends Error {
   }
 }
 
-function assertIntegerOption(value: number | undefined, name: string, min: number, max: number) {
-  if (value !== undefined && (!Number.isInteger(value) || value < min || value > max)) {
+function assertIntegerOption(value: number | undefined, name: string, min: number) {
+  if (value !== undefined && (!Number.isSafeInteger(value) || value < min)) {
     throw new Error(`MCP ${name} 无效`)
   }
 }
 
 export function assertAiAgentMcpConfiguration(input: AiAgentMcpProcessConfiguration) {
-  assertIntegerOption(input.maxMessageBytes, '消息大小限制', 1, 64 * 1024 * 1024)
-  if (input.type === 'http') {
-    assertIntegerOption(input.reconnect?.initialDelayMs, '重连初始延迟', 0, 30_000)
-    assertIntegerOption(input.reconnect?.maxDelayMs, '重连最大延迟', 0, 120_000)
-    assertIntegerOption(input.reconnect?.maxRetries, '重连次数', 0, 20)
+  assertIntegerOption(input.maxMessageBytes, '消息大小限制', 1)
+  if (input.timeout !== undefined && (!Number.isFinite(input.timeout) || input.timeout <= 0)) {
+    throw new Error('MCP 请求超时无效')
+  }
+  if (input.type === 'http' || input.type === 'streamable-http' || 'url' in input) {
+    assertIntegerOption(input.reconnect?.initialDelayMs, '重连初始延迟', 0)
+    assertIntegerOption(input.reconnect?.maxDelayMs, '重连最大延迟', 0)
+    assertIntegerOption(input.reconnect?.maxRetries, '重连次数', 0)
     let url: URL
     try {
       url = new URL(input.url)
@@ -76,19 +85,15 @@ export function assertAiAgentMcpConfiguration(input: AiAgentMcpProcessConfigurat
       url.password ||
       url.hash ||
       input.url.includes('#') ||
-      input.url.length > 2048 ||
       url.href
         .slice(url.protocol.length + 2)
         .split(/[/?#]/, 1)[0]
         .includes('@') ||
-      Object.keys(headers).length > 50 ||
-      JSON.stringify(headers).length > 200_000 ||
       Object.entries(headers).some(([name, value]) => {
         const normalizedName = name.toLowerCase()
         if (
           !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name) ||
           seenHeaders.has(normalizedName) ||
-          value.length > 10_000 ||
           /[\r\n\0]/.test(value)
         ) {
           return true
@@ -101,6 +106,9 @@ export function assertAiAgentMcpConfiguration(input: AiAgentMcpProcessConfigurat
     }
     return {
       type: 'http' as const,
+      description: input.description,
+      enabled: input.enabled,
+      timeout: input.timeout,
       url: url.toString(),
       headers,
       openGetStream: input.openGetStream,
@@ -109,8 +117,8 @@ export function assertAiAgentMcpConfiguration(input: AiAgentMcpProcessConfigurat
     }
   }
 
-  assertIntegerOption(input.maxStderrBytes, '错误输出大小限制', 1, 1024 * 1024)
-  assertIntegerOption(input.closeTimeoutMs, '关闭超时', 0, 60_000)
+  assertIntegerOption(input.maxStderrBytes, '错误输出大小限制', 1)
+  assertIntegerOption(input.closeTimeoutMs, '关闭超时', 0)
   const command = input.command.trim()
   const cwd = input.cwd?.trim() || undefined
   if (
@@ -122,26 +130,22 @@ export function assertAiAgentMcpConfiguration(input: AiAgentMcpProcessConfigurat
   if (cwd && (!isAbsolute(cwd) || cwd.includes('\0'))) {
     throw new Error('MCP 工作目录必须是服务器上的绝对路径')
   }
-  if (input.args.length > 100 || input.args.some((argument) => argument.includes('\0'))) {
-    throw new Error('MCP 参数数量过多或包含无效字符')
+  if (input.args.some((argument) => argument.includes('\0'))) {
+    throw new Error('MCP 参数包含无效字符')
   }
   const environment = input.environment ?? {}
-  const serializedEnvironment = JSON.stringify(environment)
   if (
-    Object.keys(environment).length > 100 ||
-    serializedEnvironment.length > 200_000 ||
     Object.entries(environment).some(
-      ([key, value]) =>
-        !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) ||
-        key.length > 128 ||
-        value.length > 10_000 ||
-        value.includes('\0')
+      ([key, value]) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || value.includes('\0')
     )
   ) {
     throw new Error('MCP 环境变量无效')
   }
   return {
     type: 'stdio' as const,
+    description: input.description,
+    enabled: input.enabled,
+    timeout: input.timeout,
     command,
     args: input.args,
     cwd,
@@ -183,6 +187,8 @@ export function serializeAiAgentMcpServer(server: AiAgentMcpServer) {
   return {
     id: server.id,
     name: server.name,
+    description: server.description ?? null,
+    timeout: server.timeout ?? null,
     type: transport,
     command: transport === 'stdio' ? (server.command ?? '') : null,
     args: transport === 'stdio' ? (server.args ?? []) : [],
@@ -271,6 +277,9 @@ export async function getAiAgentMcpConfiguration() {
             {
               type: 'http',
               url: server.url ?? '',
+              description: server.description,
+              timeout: server.timeout,
+              enabled: server.enabled,
               openGetStream: server.openGetStream,
               maxMessageBytes: server.maxMessageBytes,
               reconnect: server.reconnect,
@@ -282,6 +291,9 @@ export async function getAiAgentMcpConfiguration() {
           {
             type: 'stdio',
             command: server.command ?? '',
+            description: server.description,
+            timeout: server.timeout,
+            enabled: server.enabled,
             args: server.args ?? [],
             cwd: server.cwd ?? null,
             inheritEnv: server.inheritEnv ?? false,
@@ -303,7 +315,7 @@ export async function replaceAiAgentMcpConfiguration(
     const now = new Date().toISOString()
     const next: Record<string, AiAgentMcpServerConfiguration> = {}
     for (const [name, input] of Object.entries(entries)) {
-      if (!name.trim() || name.length > 128) throw new Error('MCP 服务名称无效')
+      if (!name.trim()) throw new Error('MCP 服务名称无效')
       const processConfiguration = assertAiAgentMcpConfiguration(input)
       const existing = servers[name]
       const existingTransport = existing?.transport ?? 'stdio'
@@ -314,6 +326,7 @@ export async function replaceAiAgentMcpConfiguration(
           existingTransport !== 'http' ||
           headersSupplied ||
           existing.url !== processConfiguration.url ||
+          existing.timeout !== processConfiguration.timeout ||
           existing.openGetStream !== processConfiguration.openGetStream ||
           existing.maxMessageBytes !== processConfiguration.maxMessageBytes ||
           JSON.stringify(existing.reconnect ?? {}) !==
@@ -321,6 +334,8 @@ export async function replaceAiAgentMcpConfiguration(
         next[name] = {
           id: launchChanged ? randomUUID() : (existing?.id ?? randomUUID()),
           transport: 'http',
+          description: processConfiguration.description,
+          timeout: processConfiguration.timeout,
           url: processConfiguration.url,
           openGetStream: processConfiguration.openGetStream,
           maxMessageBytes: processConfiguration.maxMessageBytes,
@@ -329,7 +344,7 @@ export async function replaceAiAgentMcpConfiguration(
             !headersSupplied && existingTransport === 'http'
               ? (existing?.headers ?? null)
               : encryptAiAgentMcpSecrets(processConfiguration.headers),
-          enabled: existing?.enabled ?? false,
+          enabled: processConfiguration.enabled ?? existing?.enabled ?? false,
           updatedAt: now,
         }
       } else {
@@ -339,6 +354,7 @@ export async function replaceAiAgentMcpConfiguration(
           existingTransport !== 'stdio' ||
           environmentSupplied ||
           existing.command !== processConfiguration.command ||
+          existing.timeout !== processConfiguration.timeout ||
           existing.cwd !== (processConfiguration.cwd ?? null) ||
           JSON.stringify(existing.args ?? []) !== JSON.stringify(processConfiguration.args) ||
           existing.maxMessageBytes !== processConfiguration.maxMessageBytes ||
@@ -349,6 +365,8 @@ export async function replaceAiAgentMcpConfiguration(
         next[name] = {
           id: launchChanged ? randomUUID() : (existing?.id ?? randomUUID()),
           transport: 'stdio',
+          description: processConfiguration.description,
+          timeout: processConfiguration.timeout,
           command: processConfiguration.command,
           args: processConfiguration.args,
           cwd: processConfiguration.cwd ?? null,
@@ -361,7 +379,7 @@ export async function replaceAiAgentMcpConfiguration(
             !environmentSupplied && existingTransport === 'stdio'
               ? (existing?.environment ?? null)
               : encryptAiAgentMcpSecrets(processConfiguration.environment),
-          enabled: existing?.enabled ?? false,
+          enabled: processConfiguration.enabled ?? existing?.enabled ?? false,
           updatedAt: now,
         }
       }

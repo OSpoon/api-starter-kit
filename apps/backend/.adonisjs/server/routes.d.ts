@@ -60,6 +60,9 @@ export type ScannedRoutes = {
     'agent-config.llm.update': { paramsTuple?: []; params?: {} }
     'agent-config.llm.test': { paramsTuple?: []; params?: {} }
     'agent_configurations.skills': { paramsTuple?: []; params?: {} }
+    'agent_configurations.extensions': { paramsTuple?: []; params?: {} }
+    'agent_configurations.install_extension': { paramsTuple?: []; params?: {} }
+    'agent_configurations.remove_extension': { paramsTuple?: []; params?: {} }
     'agent_configurations.install_skills': { paramsTuple?: []; params?: {} }
     'agent_configurations.install_skill_zip': { paramsTuple?: []; params?: {} }
     'agent_configurations.update_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
@@ -160,6 +163,7 @@ export type ScannedRoutes = {
     'agent_configurations.show': { paramsTuple?: []; params?: {} }
     'agent-config.llm.show': { paramsTuple?: []; params?: {} }
     'agent_configurations.skills': { paramsTuple?: []; params?: {} }
+    'agent_configurations.extensions': { paramsTuple?: []; params?: {} }
     'agent_configurations.mcp_servers': { paramsTuple?: []; params?: {} }
     'agent_configurations.mcp_configuration': { paramsTuple?: []; params?: {} }
     'im_configurations.index': { paramsTuple?: []; params?: {} }
@@ -211,6 +215,7 @@ export type ScannedRoutes = {
     'agent_configurations.show': { paramsTuple?: []; params?: {} }
     'agent-config.llm.show': { paramsTuple?: []; params?: {} }
     'agent_configurations.skills': { paramsTuple?: []; params?: {} }
+    'agent_configurations.extensions': { paramsTuple?: []; params?: {} }
     'agent_configurations.mcp_servers': { paramsTuple?: []; params?: {} }
     'agent_configurations.mcp_configuration': { paramsTuple?: []; params?: {} }
     'im_configurations.index': { paramsTuple?: []; params?: {} }
@@ -266,6 +271,7 @@ export type ScannedRoutes = {
     'ai_automations.run_now': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'llm-config.legacy.test': { paramsTuple?: []; params?: {} }
     'agent-config.llm.test': { paramsTuple?: []; params?: {} }
+    'agent_configurations.install_extension': { paramsTuple?: []; params?: {} }
     'agent_configurations.install_skills': { paramsTuple?: []; params?: {} }
     'agent_configurations.install_skill_zip': { paramsTuple?: []; params?: {} }
     'agent_configurations.discover_mcp_tools': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -323,6 +329,7 @@ export type ScannedRoutes = {
     'api_keys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_evaluations.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automations.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent_configurations.remove_extension': { paramsTuple?: []; params?: {} }
     'agent_configurations.remove_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
     'knowledge_documents.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'users.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

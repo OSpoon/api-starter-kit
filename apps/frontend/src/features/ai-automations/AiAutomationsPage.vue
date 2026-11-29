@@ -9,7 +9,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
 import ListPage from '@/components/common/ListPage.vue'
-import { Badge } from '@/components/ui/badge'
+import { Badge, badgeToneClass } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -233,6 +233,13 @@ function statusVariant(status: AiAutomationRun['status']) {
   return 'outline' as const
 }
 
+function statusTone(status: AiAutomationRun['status']) {
+  if (status === 'failed') return 'danger' as const
+  if (status === 'completed') return 'success' as const
+  if (status === 'queued' || status === 'running') return 'info' as const
+  return 'muted' as const
+}
+
 const columns = computed<ColumnDef<AutomationListItem>[]>(() => [
   {
     accessorKey: 'name',
@@ -274,8 +281,13 @@ const columns = computed<ColumnDef<AutomationListItem>[]>(() => [
     meta: { label: t('ai_automations.state') },
     header: () => t('ai_automations.state'),
     cell: ({ row }) =>
-      h(Badge, { variant: row.original.enabled ? 'secondary' : 'outline' }, () =>
-        t(row.original.enabled ? 'ai_automations.enabled' : 'ai_automations.disabled')
+      h(
+        Badge,
+        {
+          variant: 'outline',
+          class: badgeToneClass(row.original.enabled ? 'success' : 'muted'),
+        },
+        () => t(row.original.enabled ? 'ai_automations.enabled' : 'ai_automations.disabled')
       ),
   },
   {
@@ -284,8 +296,13 @@ const columns = computed<ColumnDef<AutomationListItem>[]>(() => [
     header: () => t('ai_automations.latest_run'),
     cell: ({ row }) =>
       row.original.latestRun
-        ? h(Badge, { variant: statusVariant(row.original.latestRun.status) }, () =>
-            statusLabel(row.original.latestRun!.status)
+        ? h(
+            Badge,
+            {
+              variant: 'outline',
+              class: badgeToneClass(statusTone(row.original.latestRun.status)),
+            },
+            () => statusLabel(row.original.latestRun!.status)
           )
         : h('span', { class: 'text-sm text-muted-foreground' }, t('ai_automations.no_runs')),
   },

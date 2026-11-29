@@ -11,14 +11,24 @@
 |
 */
 
+import { fileURLToPath } from 'node:url'
+
 await import('reflect-metadata')
 const { Ignitor, prettyPrintError } = await import('@adonisjs/core')
-
-/**
- * URL to the application root. AdonisJS need it to resolve
- * paths to file and directories for scaffolding commands
- */
 const APP_ROOT = new URL('../', import.meta.url)
+const { default: env } = await import('#start/env')
+const { migrateLegacyPiAgentHome, migrateLegacyPiSkillsDirectory } =
+  await import('#ai/agent/pi/paths')
+
+if (!env.get('PI_AGENT_HOME')) {
+  await migrateLegacyPiAgentHome(
+    fileURLToPath(new URL('config/pi', APP_ROOT)),
+    fileURLToPath(new URL('storage/pi', APP_ROOT))
+  )
+}
+await migrateLegacyPiSkillsDirectory(
+  env.get('PI_AGENT_HOME') ?? fileURLToPath(new URL('storage/pi', APP_ROOT))
+)
 
 /**
  * The importer is used to import files in context of the

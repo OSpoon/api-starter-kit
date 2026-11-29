@@ -8,7 +8,7 @@ import DataTableFacetFilter from '@/components/common/DataTableFacetFilter.vue'
 import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
 import FormDialogContent from '@/components/common/FormDialogContent.vue'
 import ListPage from '@/components/common/ListPage.vue'
-import { Badge } from '@/components/ui/badge'
+import { Badge, badgeToneClass } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { useRemoteList } from '@/composables/useRemoteList'
@@ -87,7 +87,7 @@ const columns = computed<ColumnDef<ImBot>[]>(() => [
         Badge,
         {
           variant: 'outline',
-          class: row.original.enabled ? 'text-chart-3' : 'text-muted-foreground',
+          class: badgeToneClass(row.original.enabled ? 'success' : 'muted'),
         },
         () => (row.original.enabled ? t('common.enabled') : t('common.disabled'))
       ),

@@ -400,15 +400,19 @@ test.group('AI chat SSE adapter', () => {
     )
   })
 
-  test('shows skill inputs and bounded script output in tool runtime details', async ({
-    assert,
-  }) => {
+  test('shows full, redacted script output in tool runtime details', async ({ assert }) => {
+    const report = {
+      availableBytes: 123,
+      detail: 'x'.repeat(5_000),
+      accessToken: 'must not be displayed',
+      path: '/private/system/path',
+    }
     const output = {
       kind: 'skill_script_result',
       code: 'system-info',
       scriptPath: 'scripts/index.mjs',
       exitCode: 0,
-      stdout: '{"availableBytes":123}',
+      stdout: JSON.stringify(report),
       runtimeContext: { token: 'must not be displayed' },
     }
     const events: AgentEvent[] = [
@@ -438,10 +442,14 @@ test.group('AI chat SSE adapter', () => {
       completed.data.detail?.inputPreview,
       '技能：system-info\n脚本：scripts/index.mjs\n参数数：1'
     )
-    assert.deepEqual(JSON.parse(String(completed.data.detail?.outputPreview ?? '{}')), {
+    const preview = String(completed.data.detail?.outputPreview ?? '{}')
+    assert.deepEqual(JSON.parse(preview), {
       availableBytes: 123,
+      detail: report.detail,
+      accessToken: '[redacted]',
     })
     assert.notInclude(JSON.stringify(completed.data.detail), 'must not be displayed')
+    assert.notInclude(preview, '/private/system/path')
   })
 
   test('shows a bounded, redacted reason when a tool fails', async ({ assert }) => {
@@ -456,7 +464,7 @@ test.group('AI chat SSE adapter', () => {
         errorOutput: {
           kind: 'action_error',
           code: 'failed',
-          toolName: 'search_logs',
+          toolName: 'search_knowledge',
           message: 'Connection refused\nDetails unavailable. Bearer abc123 api_key="secret-value"',
         },
       },
@@ -469,7 +477,7 @@ test.group('AI chat SSE adapter', () => {
     assert.equal(failed.callId, 'read-tool-failure')
     assert.equal(failed.message, 'Connection refused')
     assert.deepEqual(failed.detail, {
-      toolName: 'search_logs',
+      toolName: 'search_knowledge',
       parameterSummary: [{ name: 'limit', type: 'number' }],
     })
   })

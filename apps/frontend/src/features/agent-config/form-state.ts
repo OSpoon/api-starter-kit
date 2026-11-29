@@ -49,21 +49,18 @@ export function hasUnsavedLlmConfiguration(
 export function buildLlmConfigurationUpdate(
   draft: Partial<LlmConfigurationDraft>,
   saved: LlmConfiguration,
-  service: 'chat' | 'asr' | 'embedding'
+  service: LlmServiceName
 ): UpdateLlmConfigurationInput {
   return {
     chatApiKey: service === 'chat' ? draft.chatApiKey || undefined : undefined,
     chatBaseUrl:
       service === 'chat'
-        ? (draft.chatBaseUrl ?? saved.chat.baseUrl ?? '')
-        : (saved.chat.baseUrl ?? ''),
+        ? (draft.chatBaseUrl ?? saved.chat.baseUrl ?? '') || null
+        : saved.chat.baseUrl,
     chatModel: service === 'chat' ? (draft.chatModel ?? saved.chat.model) : saved.chat.model,
     chatContextWindow:
-      service === 'chat'
-        ? (draft.chatContextWindow ?? saved.chat.contextWindow)
-        : saved.chat.contextWindow,
-    chatMaxTokens:
-      service === 'chat' ? (draft.chatMaxTokens ?? saved.chat.maxTokens) : saved.chat.maxTokens,
+      service === 'chat' ? Number(draft.chatContextWindow) : saved.chat.contextWindow,
+    chatMaxTokens: service === 'chat' ? Number(draft.chatMaxTokens) : saved.chat.maxTokens,
     chatReasoningLevel:
       service === 'chat'
         ? (draft.chatReasoningLevel ?? saved.chat.reasoningLevel)

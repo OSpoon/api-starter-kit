@@ -4,6 +4,10 @@ import type { AiChatPlanStep, AiChatStreamEventMap } from '@api-starter-kit/ai-c
 import type { AgentAssistantMessage } from '#ai/agent'
 import type { createAiAgentStream } from '#ai/chat/ai_agent_service'
 import type { AiAgentConfirmationSummary } from '#ai/core/ai_agent_confirmation'
+import {
+  redactAiAgentSensitiveText,
+  redactAiAgentSensitiveValue,
+} from '#ai/core/ai_agent_sensitive_data'
 import { sanitizeAiAgentToolErrorMessage } from '#ai/core/ai_agent_tool_errors'
 import { summarizeAiAgentToolParameters } from '#ai/core/ai_agent_tool_summary'
 
@@ -155,7 +159,7 @@ function getAgentStatusDetail(
   }
   if (typeof outputRecord?.toolName === 'string') {
     return {
-      toolName: outputRecord.toolName.slice(0, 128),
+      toolName: outputRecord.toolName,
       parameterSummary: summarizeAiAgentToolParameters(values),
       ...(isJsonRecord(outputRecord.resultSummary)
         ? { resultSummary: outputRecord.resultSummary }
@@ -204,28 +208,14 @@ function getSkillToolOutputPreview(output: unknown) {
   try {
     const parsed: unknown = JSON.parse(text)
     if (isJsonRecord(parsed)) {
-      preview = JSON.stringify(
-        Object.fromEntries(
-          Object.entries(parsed)
-            .filter(
-              ([key]) =>
-                !/(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|authorization)/i.test(
-                  key
-                ) && !(output.code === 'system-info' && key === 'path')
-            )
-            .slice(0, 20)
-        ),
-        null,
-        2
-      )
+      const safe = redactAiAgentSensitiveValue(parsed)
+      if (output.code === 'system-info' && isJsonRecord(safe)) delete safe.path
+      preview = JSON.stringify(safe, null, 2)
     }
   } catch {
-    preview = preview.replace(
-      /(["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|authorization)["']?\s*[:=]\s*)(["']?)[^,"'\s}]+/gi,
-      '$1[已隐藏]'
-    )
+    preview = redactAiAgentSensitiveText(preview)
   }
-  return preview.length > 1600 ? `${preview.slice(0, 1600)}\n[内容已截断]` : preview
+  return preview
 }
 
 function isJsonRecord(value: unknown): value is Record<string, unknown> {
@@ -258,7 +248,7 @@ function getToolProgressDetail(partialResult: unknown) {
   if (!partialResult || typeof partialResult !== 'object') return undefined
   const value = partialResult as Record<string, unknown>
   const detail: Record<string, unknown> = {}
-  if (typeof value.message === 'string') detail.message = value.message.slice(0, 240)
+  if (typeof value.message === 'string') detail.message = value.message
   if (typeof value.progress === 'number' && Number.isFinite(value.progress)) {
     detail.progress = Math.max(0, Math.min(100, value.progress))
   }
@@ -309,30 +299,6 @@ function assistantText(message: AgentAssistantMessage) {
 
 function assistantMessageHasToolCall(message: AgentAssistantMessage) {
   return message.hasToolCall
-}
-
-export function collapseRepeatedAssistantResponse(content: string) {
-  const words = [...content.matchAll(/\S+/g)]
-  for (let copies = words.length; copies >= 2; copies -= 1) {
-    if (words.length % copies !== 0) continue
-    const blockLength = words.length / copies
-    const firstBlock = words
-      .slice(0, blockLength)
-      .map((word) => word[0])
-      .join(' ')
-    // Avoid collapsing short intentional echoes such as “yes, yes”.
-    if (firstBlock.length < 24) continue
-
-    const isRepeated = words.slice(blockLength).every((word, index) => {
-      return word[0] === words[index % blockLength]?.[0]
-    })
-    if (!isRepeated) continue
-
-    const lastWord = words[blockLength - 1]
-    if (lastWord?.index === undefined) continue
-    return content.slice(0, lastWord.index + lastWord[0].length).trimEnd()
-  }
-  return content
 }
 
 function getAssistantTextDeltas(finalText: string, streamedText: string, deltas: string[]) {
@@ -466,9 +432,7 @@ export async function* streamAiAgentTurnEvents(
     }
     if (event.type === 'message_end') {
       const hasToolCall = assistantMessageHasToolCall(event.message)
-      const finalText = collapseRepeatedAssistantResponse(
-        assistantText(event.message) || assistantTextBuffer
-      )
+      const finalText = assistantText(event.message) || assistantTextBuffer
       if (hasToolCall && candidateTextStreamed) {
         yield { source: 'message_candidate_clear' }
         candidateTextStreamed = false

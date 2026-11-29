@@ -7,12 +7,11 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
 import ListPage from '@/components/common/ListPage.vue'
-import { Badge } from '@/components/ui/badge'
+import { Badge, badgeToneClass } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { useRemoteList } from '@/composables/useRemoteList'
 import { listSystemRoleCatalog, type SystemRoleOption } from '@/features/access-control/api'
-import { badgeToneClass } from '@/features/api-keys/api'
 import {
   createKnowledgeDocument,
   deleteKnowledgeDocument,

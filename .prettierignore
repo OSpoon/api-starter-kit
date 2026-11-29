@@ -6,6 +6,7 @@ node_modules
 .eslintcache
 .adonisjs
 tmp
+apps/backend/storage/**
 pnpm-lock.yaml
 **/src/auto-imports.d.ts
 **/src/components.d.ts

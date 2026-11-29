@@ -5,8 +5,6 @@ const readToolNames = new Set([
   'search_knowledge',
 ])
 
-export const maxConsecutiveAiAgentReadToolFailures = 2
-
 export function sanitizeAiAgentToolErrorMessage(value: unknown) {
   if (typeof value !== 'string') return undefined
   const message = value

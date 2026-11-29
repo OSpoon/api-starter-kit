@@ -37,32 +37,6 @@ export const aiAssistantEvaluationCases: readonly AiEvaluationCase[] = [
     ],
   },
   {
-    name: 'latest log anomaly review',
-    turns: [
-      {
-        question: '查一下最近日志有没有异常。',
-        expectedTools: ['list_log_services', 'search_logs'],
-        expectedToolSequence: ['list_log_services', 'search_logs'],
-        expectedAnswerIncludes: ['backend', 'warn'],
-        toolOutputs: {
-          list_log_services: { servicesAvailable: ['backend'] },
-          search_logs: {
-            service: 'backend',
-            totalMatches: 1,
-            items: [
-              {
-                service: 'backend',
-                timestampLocal: '2026-10-26 09:32:42 (Asia/Shanghai)',
-                level: 'warn',
-                message: 'Slow request',
-              },
-            ],
-          },
-        },
-      },
-    ],
-  },
-  {
     name: 'current system fact',
     turns: [
       {
@@ -265,21 +239,6 @@ const evaluationToolDefinitions = [
     name: 'search_knowledge',
     description: 'Search selected project documentation excerpts.',
     fallback: { sources: [] },
-  },
-  {
-    name: 'list_log_services',
-    description: 'List exact log service names. This does not return log entries.',
-    fallback: { servicesAvailable: [] },
-  },
-  {
-    name: 'get_latest_log',
-    description: 'Return the newest log entry. Omit optional filters to include all levels.',
-    fallback: { latest: null },
-  },
-  {
-    name: 'search_logs',
-    description: 'Search logs newest first. Omit level and time filters to inspect recent entries.',
-    fallback: { items: [], totalMatches: 0 },
   },
   {
     name: 'run_registered_query',

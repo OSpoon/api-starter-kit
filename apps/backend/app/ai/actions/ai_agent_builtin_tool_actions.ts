@@ -103,7 +103,7 @@ const callBuiltInToolAction: AiAgentActionImplementation = {
       .join('\n')
     return {
       agentToolName: toolName,
-      agentToolResult: text.length > 20_000 ? `${text.slice(0, 20_000)}\n[结果已截断]` : text,
+      agentToolResult: text,
       ...(sources.length ? { agentToolSources: sources } : {}),
     }
   },

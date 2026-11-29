@@ -5,6 +5,7 @@ import type { CallToolResult } from '@earendil-works/pi-mcp'
 
 import type { AiAgentActionImplementation } from '#ai/core/ai_agent_action_contracts'
 import { defineAiAgentAction, getAiAgentActor, string } from '#ai/core/ai_agent_action_helpers'
+import { redactAiAgentSensitiveValue } from '#ai/core/ai_agent_sensitive_data'
 import { sanitizeAiAgentToolErrorMessage } from '#ai/core/ai_agent_tool_errors'
 import { summarizeAiAgentToolParameters } from '#ai/core/ai_agent_tool_summary'
 import {
@@ -18,26 +19,14 @@ import {
   validateAiAgentMcpArguments,
 } from '#services/ai_agent_mcp_service'
 
-const maxMcpResultChars = 20_000
-
 export function getAiAgentMcpResultText(result: CallToolResult) {
-  const text = result.content
-    .filter((item) => item.type === 'text')
-    .map((item) => item.text)
-    .join('\n')
-  if (text.trim()) {
-    if (text.length <= maxMcpResultChars) return text
-    return `${text.slice(0, maxMcpResultChars)}\n[结果已截断]`
-  }
-  if (result.structuredContent !== undefined) {
-    const structured = JSON.stringify(result.structuredContent)
-    if (structured.length <= maxMcpResultChars) return structured
-    return `${structured.slice(0, maxMcpResultChars)}\n[结果已截断]`
-  }
-  const contentTypes = [...new Set(result.content.map(({ type }) => type))]
-  return contentTypes.length
-    ? `MCP 工具返回了非文本内容（${contentTypes.join('、')}），当前聊天消息无法直接展示。`
-    : ''
+  return JSON.stringify(
+    redactAiAgentSensitiveValue({
+      content: result.content,
+      structuredContent: result.structuredContent,
+      isError: result.isError,
+    })
+  )
 }
 
 function record(input: Record<string, unknown>, name: string) {
@@ -58,7 +47,7 @@ const callMcpToolAction: AiAgentActionImplementation = {
   async prepare(input) {
     const serverId = string(input, 'serverId', 64)
     const server = await getAiAgentMcpServer(serverId)
-    const toolName = string(input, 'toolName', 128)
+    const toolName = string(input, 'toolName')
     if (!server.enabled) throw new Error('MCP 服务已停用')
     const args = validateAiAgentMcpArguments(
       await findTool(server, toolName),
@@ -79,7 +68,7 @@ const callMcpToolAction: AiAgentActionImplementation = {
   },
   async execute({ confirmation, ctx }) {
     const actor = getAiAgentActor(ctx)
-    const encryptedArguments = string(confirmation.payload, 'encryptedArguments', 100_000)
+    const encryptedArguments = string(confirmation.payload, 'encryptedArguments')
     let args: Record<string, unknown>
     try {
       const decrypted = encryption.decrypt<string>(encryptedArguments)
@@ -92,7 +81,7 @@ const callMcpToolAction: AiAgentActionImplementation = {
     }
     const { result } = await callConfiguredAiAgentMcpTool({
       serverId: string(confirmation.payload, 'serverId', 64),
-      toolName: string(confirmation.payload, 'toolName', 128),
+      toolName: string(confirmation.payload, 'toolName'),
       args,
       userId: actor.id,
       auditContext: ctx,
@@ -103,7 +92,7 @@ const callMcpToolAction: AiAgentActionImplementation = {
       )
     }
     return {
-      mcpToolName: string(confirmation.payload, 'toolName', 128),
+      mcpToolName: string(confirmation.payload, 'toolName'),
       mcpToolResult: getAiAgentMcpResultText(result),
       mcpToolResultSummary: summarizeAiAgentMcpResult(result),
     }

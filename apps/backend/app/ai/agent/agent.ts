@@ -99,6 +99,7 @@ export type AgentUsage = {
 
 export type AgentModelConfig = {
   providerId: string
+  api: 'openai-completions'
   modelId: string
   baseUrl: string
   apiKey?: string
@@ -197,6 +198,7 @@ export type AgentRunOptions = {
   tools: AgentTool[] | ((emit: (event: AgentEvent) => void) => Promise<AgentTool[]>)
   messages: AgentChatMessage[]
   sessionState?: unknown
+  loadPiExtensions?: boolean
   initialPrompt?: string
   initialPromptMessageId?: number
   initialImage?: { data: string; mimeType: string }

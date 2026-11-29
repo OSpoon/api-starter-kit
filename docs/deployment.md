@@ -38,6 +38,14 @@ Vite 和 Docker 构建都使用 `apps/frontend/.env`；CI 从示例文件生成�
 
 MCP 支持 stdio 子进程和 Streamable HTTP，配置项对应 `pi-mcp` transport 选项。stdio 命令以 backend OS 用户身份运行，不经过技能 sandbox；可配置 `inheritEnv`、`stderr`、`maxMessageBytes`、`maxStderrBytes` 和 `closeTimeoutMs`。`inheritEnv` 默认关闭，开启后会把 backend 的完整环境变量传给 MCP 进程。HTTP 可配置 `openGetStream`、`maxMessageBytes` 和 `reconnect`。HTTP 请求由 backend 发起，因此只配置可信的 HTTP(S) 地址；容器间使用 Docker 网络服务名，例如 `http://elasticsearch:9200/mcp`，不要用 backend 容器内的 `localhost`。密钥应放在 HTTP 请求头中，不要放在 URL；客户端不会跟随 HTTP 重定向。stdio 环境变量和 HTTP 请求头凭据均加密保存在数据库中，读取配置时不回显。库的 OAuth helper 需要交互授权和令牌生命周期管理，本项目暂未接入；旧式 HTTP+SSE transport 不在该库支持范围内。
 
+### Pi Coding Agent packages
+
+Pi 使用统一目录根，按用途分为 `agent/`、`skills/` 和 `mcp/`：`agent/` 存放设置和扩展包，`skills/` 存放应用管理的技能，`mcp/` 存放 MCP 工具输出。开发时默认根目录为 `apps/backend/storage/pi`；首次运行 Ace 命令会把旧 `apps/backend/config/pi` 整体迁移到新位置，并将旧版 `skills/.agents/<name>` 技能目录迁至当前 `skills/.agents/skills/<name>`。若新旧目录冲突，命令会停止并提示手动合并，原数据不会被覆盖。生产 Compose 中容器路径为 `/data/pi`，技能子目录继续使用原有 `assistant-skills` 持久卷。
+
+所有会话始终使用 Pi Coding Agent SDK；缺少配置或扩展加载失败时会报错，不会回退到旧 Agent 路径。管理员可在「助手配置 → 扩展」中安装、移除和更新社区 Pi extension package。输入精确 npm 版本，例如 `npm:@scope/package@1.2.3`；安装和版本变更复用 Pi 自带包管理器，成功后由新会话加载。只有 `agent-config:update` 权限可管理扩展，包代码在 backend Agent 进程内运行。
+
+Compose 的 `PI_AGENT_DIR` 是宿主机上的统一目录根；不设置时使用仓库提供的默认配置。该目录必须允许 backend 容器用户写入并持久保存，因为页面安装或更新包时会修改 `agent/settings.json` 和 Pi 包目录；skills 子目录仍由持久卷提供。扩展包在安装前应由管理员核对来源、版本和工具行为；扩展代码以 backend 进程权限运行。backend 的 Agent 会离线加载已安装包，避免会话启动时隐式联网更新。Pi extension 注册的工具会在新会话中启用并交给模型调用；与应用工具重名的扩展无法加载。Pi 原生 skills、prompt templates、themes、项目上下文文件和自带模型工具不会自动启用。
+
 ## 首次启动与更新
 
 检查 Compose 配置并启动 PostgreSQL、backend 和管理端：

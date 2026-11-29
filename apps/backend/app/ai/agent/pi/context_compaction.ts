@@ -1,7 +1,9 @@
 import type { AgentMessage } from '@earendil-works/pi-agent-core'
-import { type Api, type createModels, type Message, type Model } from '@earendil-works/pi-ai'
+import { type Api, type Message, type Model } from '@earendil-works/pi-ai'
 import { estimateContextTokens, estimateMessageTokens } from '@earendil-works/pi-ai/utils/estimate'
+import { providerHeadersToRecord } from '@earendil-works/pi-ai/utils/headers'
 import { getCurrentSystemMessage } from '@earendil-works/pi-ai/utils/transcript'
+import { generateSummaryWithUsage, type ModelRuntime } from '@earendil-works/pi-coding-agent'
 import type { TelemetrySpan } from '@earendil-works/pi-telemetry'
 
 import type { AgentModelUsage } from '../agent.js'
@@ -9,6 +11,13 @@ import type { PiAgentMessage } from './types.js'
 
 export function estimatePiMessages(messages: AgentMessage[]) {
   return estimateContextTokens(getPiContextMessages(messages)).tokens
+}
+
+export class AiAgentContextOverflowError extends Error {
+  constructor() {
+    super('当前输入和本轮必须保留的上下文超出所选模型的上下文窗口')
+    this.name = 'AiAgentContextOverflowError'
+  }
 }
 
 export function getPiContextMessages(messages: AgentMessage[]): Message[] {
@@ -46,33 +55,10 @@ export function trimPiContextToTokenBudget(messages: AgentMessage[], tokenBudget
   const latestUserIndex = recentMessages.findLastIndex((message) => message.role === 'user')
 
   if (latestUserIndex >= 0) {
-    const laterMessages: AgentMessage[] = []
-    const latestUserMessage = recentMessages[latestUserIndex]
-    const minimumUserTokens = estimateMessageTokens({
-      role: 'user',
-      content: '…',
-      timestamp: 0,
-    })
-    for (let index = recentMessages.length - 1; index > latestUserIndex; index -= 1) {
-      const message = recentMessages[index]
-      const piMessage = convertPiMessages([message])[0]
-      const messageTokens = piMessage ? estimateMessageTokens(piMessage) : 0
-      if (tokens + messageTokens + minimumUserTokens > tokenBudget) break
-      laterMessages.unshift(message)
-      tokens += messageTokens
-    }
-    const piUserMessage = convertPiMessages([latestUserMessage])[0]
-    const availableTokens = Math.max(tokenBudget - tokens, 0)
-    const boundedUserMessage = piUserMessage
-      ? estimateMessageTokens(piUserMessage) > availableTokens
-        ? truncateUserMessageToTokenBudget(latestUserMessage, availableTokens)
-        : latestUserMessage
-      : undefined
-    return [
-      ...(systemMessage ? [systemMessage] : []),
-      ...(boundedUserMessage ? [boundedUserMessage] : []),
-      ...laterMessages,
-    ]
+    const currentTurn = recentMessages.slice(latestUserIndex)
+    const currentContext = [...(systemMessage ? [systemMessage] : []), ...currentTurn]
+    if (estimatePiMessages(currentContext) > tokenBudget) throw new AiAgentContextOverflowError()
+    return currentContext
   }
 
   let firstRetainedIndex = recentMessages.length
@@ -85,23 +71,6 @@ export function trimPiContextToTokenBudget(messages: AgentMessage[], tokenBudget
     tokens += messageTokens
   }
   return [...(systemMessage ? [systemMessage] : []), ...recentMessages.slice(firstRetainedIndex)]
-}
-
-function truncateUserMessageToTokenBudget(message: AgentMessage, tokenBudget: number) {
-  if (message.role !== 'user' || typeof message.content !== 'string') return undefined
-  let low = 0
-  let high = message.content.length
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2)
-    const candidate = { ...message, content: `${message.content.slice(0, middle)}…` }
-    const piCandidate = convertPiMessages([candidate])[0]
-    if (piCandidate && estimateMessageTokens(piCandidate) <= tokenBudget) low = middle
-    else high = middle - 1
-  }
-  if (tokenBudget < estimateMessageTokens({ role: 'user', content: '…', timestamp: 0 })) {
-    return undefined
-  }
-  return { ...message, content: `${message.content.slice(0, low)}…` }
 }
 
 function getSummaryMessageText(message: Message) {
@@ -169,15 +138,6 @@ export function buildAiAgentSummaryBatch(
       continue
     }
 
-    if (includedCount === 0) {
-      const availableTokens = Math.max(maxInputTokens - estimate(content), 0)
-      const truncatedText = truncateTextToTokenBudget(text, availableTokens)
-      if (truncatedText) {
-        content = `${content}${truncatedText}`
-        includedCount = 1
-        coveredThroughMessageId = getSourceMessageId(message)
-      }
-    }
     break
   }
 
@@ -188,7 +148,7 @@ export function buildAiAgentSummaryBatch(
 
 export async function compactPiContext(input: {
   messages: AgentMessage[]
-  models: ReturnType<typeof createModels>
+  models: ModelRuntime
   model: Model<Api>
   tokenBudget: number
   previousSummary: string
@@ -236,17 +196,28 @@ export async function compactPiContext(input: {
   )
   if (!summaryBatch) return undefined
 
+  const summaryModel = { ...input.model, maxTokens: input.summaryOutputTokenBudget }
+  const auth = await input.models.getAuth(summaryModel, { signal: input.signal })
+  const summarize = (telemetry?: TelemetrySpan) =>
+    generateSummaryWithUsage(
+      [{ role: 'user', content: summaryBatch.content, timestamp: Date.now() }],
+      summaryModel,
+      undefined,
+      auth?.auth.apiKey,
+      providerHeadersToRecord(auth?.auth.headers),
+      input.signal,
+      input.summaryPrompt,
+      undefined,
+      undefined,
+      (model, context, options) =>
+        input.models.streamSimple(model, context, {
+          ...options,
+          ...(telemetry ? { telemetry } : {}),
+        }),
+      undefined,
+      { enabled: false, maxRetries: 0, baseDelayMs: 0 }
+    )
   const telemetry = input.getTelemetrySpan?.()
-  const summaryContext = {
-    systemPrompt: input.summaryPrompt,
-    messages: [
-      {
-        role: 'user' as const,
-        content: summaryBatch.content,
-        timestamp: Date.now(),
-      },
-    ],
-  }
   const response = telemetry
     ? await telemetry.startSpan(
         {
@@ -257,46 +228,38 @@ export async function compactPiContext(input: {
           },
         },
         async (span) => {
-          const result = await input.models.completeSimple(input.model, summaryContext, {
-            signal: input.signal,
-            telemetry: span,
-            maxTokens: input.summaryOutputTokenBudget,
-          })
-          span.setAttributes({
-            'usage.input': result.usage.input,
-            'usage.output': result.usage.output,
-            'usage.cache_read': result.usage.cacheRead,
-            'usage.cache_write': result.usage.cacheWrite,
-            'cost.total': result.usage.cost.total,
-            'app.ai.stop_reason': result.stopReason,
-          })
-          if (result.stopReason === 'error') {
+          try {
+            const result = await summarize(span)
+            span.setAttributes({
+              'usage.input': result.usage.input,
+              'usage.output': result.usage.output,
+              'usage.cache_read': result.usage.cacheRead,
+              'usage.cache_write': result.usage.cacheWrite,
+              'cost.total': result.usage.cost.total,
+            })
+            return result
+          } catch (error) {
             span.setStatus({
               status: 'error',
-              error: { name: 'ProviderError', message: result.errorMessage ?? 'AI provider error' },
+              error: {
+                name: 'SummarizationError',
+                message: error instanceof Error ? error.message : 'AI provider error',
+              },
             })
+            throw error
           }
-          return result
         }
       )
-    : await input.models.completeSimple(input.model, summaryContext, {
-        signal: input.signal,
-        maxTokens: input.summaryOutputTokenBudget,
-      })
+    : await summarize()
   await input.onUsage?.({
     providerId: input.model.provider,
     modelId: input.model.id,
     baseUrl: input.model.baseUrl,
     usage: response.usage,
-    status:
-      response.stopReason === 'error' || response.stopReason === 'aborted' ? 'failed' : 'completed',
+    status: 'completed',
   })
-  const summary = response.content
-    .filter((part) => part.type === 'text')
-    .map((part) => part.text)
-    .join('\n')
-    .trim()
-  if (!['stop', 'length'].includes(response.stopReason) || !summary) return undefined
+  const summary = response.text.trim()
+  if (!summary) return undefined
 
   const coveredThroughMessageId = Math.max(
     input.coveredThroughMessageId,

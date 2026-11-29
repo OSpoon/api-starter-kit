@@ -8,7 +8,7 @@ export const createConversationValidator = vine.compile(
 
 export const sendAiChatMessageValidator = vine.compile(
   vine.object({
-    content: vine.string().trim().minLength(1).maxLength(8000).optional(),
+    content: vine.string().trim().minLength(1).optional(),
     pdfMineruConsent: vine.boolean().optional(),
     regenerateAssistantMessageId: vine.number().positive().optional(),
     contextRoute: vine.string().trim().maxLength(200).optional(),
@@ -24,7 +24,7 @@ export const sendAiChatMessageValidator = vine.compile(
 
 export const queueAiChatMessageValidator = vine.compile(
   vine.object({
-    content: vine.string().trim().minLength(1).maxLength(8000),
+    content: vine.string().trim().minLength(1),
   })
 )
 

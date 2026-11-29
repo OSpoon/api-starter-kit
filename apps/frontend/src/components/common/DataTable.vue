@@ -550,7 +550,7 @@ function resetFilters() {
             </TooltipProvider>
             <Separator orientation="vertical" class="h-5" />
             <span class="flex items-center gap-2 text-sm whitespace-nowrap">
-              <Badge class="min-w-7 justify-center rounded-lg">
+              <Badge class="min-w-7 justify-center">
                 <Transition
                   name="data-table-selection-count"
                   mode="out-in"

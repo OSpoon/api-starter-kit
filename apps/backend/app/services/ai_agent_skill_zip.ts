@@ -28,7 +28,6 @@ export async function extractAiAgentSkillZip(filePath: string, directory: string
         const segments = path.split('/')
         const mode = (entry.externalFileAttributes >>> 16) & 0o170000
         if (
-          path.length > 512 ||
           segments.some(
             (part) =>
               !part ||

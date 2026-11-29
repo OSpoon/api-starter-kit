@@ -1,5 +1,5 @@
 import type { AgentTool as PiTool } from '@earendil-works/pi-agent-core'
-import { Type } from '@earendil-works/pi-ai'
+import { Type } from 'typebox'
 
 import type { AgentToolParameters } from '../agent.js'
 

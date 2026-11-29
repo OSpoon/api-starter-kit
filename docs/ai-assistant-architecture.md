@@ -17,12 +17,14 @@ flowchart TB
   C --> J["SSE 或渠道响应"]
 ```
 
-- `apps/backend/app/ai/agent` 定义 Agent、Tool、Event 和 Session 契约，并提供当前 Pi adapter。
+- `apps/backend/app/ai/agent` 定义 Agent、Tool、Event 和 Session 契约；Pi Coding Agent SDK 提供会话与扩展运行时，Pi adapter 接入模型 API。
 - Backend 管理会话编排、提示策略、授权、审计、工具注册和持久化；可复用的领域逻辑位于 `apps/backend/app/services`。
 - HTTP controller 处理会话归属、输入校验、消息持久化和 SSE 生命周期。渠道 adapter 将平台消息转换为共享 Agent 输入，不另建 AI runtime。
 - `ai_agent_runtime` 组合模型配置与 backend 工具；替换 Agent adapter 不应复制授权、审计或领域 service。
+- Pi SDK 提供会话、扩展生命周期和摘要生成；backend 保留摘要覆盖的消息边界、完整历史及数据库持久化。
 - 内置工具、查询、操作和技能通过现有 registry 接入；技能内容是非可信输入，不能定义权限或替代工具契约。
-- MCP 支持管理员配置的 stdio 子进程和 Streamable HTTP。stdio 进程以 backend 用户身份运行且不经过技能 sandbox；HTTP 请求由 backend 发起。只配置可信程序和服务地址。工具声明 `readOnlyHint: true` 时直接执行，其他调用需用户确认。当前使用项目自有 registry，不加载通用 Pi 插件。
+- 所有 Agent 会话都使用 Pi Coding Agent SDK。Pi 使用统一根目录 `PI_AGENT_HOME`，默认在 `apps/backend/storage/pi`；子目录 `agent/` 保存设置和由助手配置页管理的扩展包，`skills/` 保存应用管理的技能，`mcp/` 保存 MCP 工具输出；会话对话历史仍持久化在数据库。生产 Compose 对 agent 根提供持久可写目录，并将原有 `assistant-skills` 持久卷挂载到 `skills/`。扩展包通过 Pi 包管理器安装、移除和更新，配置精确 npm 版本；backend 强制离线加载，避免会话启动时联网更新。Pi 和当前集成均不提供扩展沙箱：扩展模块在 backend 进程内运行，具有服务进程权限；安装前必须审查源码。技能脚本使用独立 OS 沙箱，但该沙箱不约束扩展模块。Pi extension 注册的工具会加入会话供模型调用；与应用工具重名时拒绝加载，避免覆盖应用工具。SDK 不加载 Pi skills、prompt templates、themes、context files 或自带 coding tools。
+- MCP 支持管理员配置的 stdio 子进程和 Streamable HTTP。stdio 进程以 backend 用户身份运行且不经过技能 sandbox；HTTP 请求由 backend 发起。只配置可信程序和服务地址。工具声明 `readOnlyHint: true` 时直接执行，其他调用需用户确认。
 
 ## 提示词与工具描述的维护入口
 

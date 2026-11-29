@@ -1,8 +1,8 @@
-import type { AgentMessage } from '@earendil-works/pi-agent-core'
-import { estimateContextTokens, estimateMessageTokens } from '@earendil-works/pi-ai/utils/estimate'
+import { estimateMessageTokens } from '@earendil-works/pi-ai/utils/estimate'
 import { test } from '@japa/runner'
 
 import {
+  AiAgentContextOverflowError,
   buildAiAgentSummaryBatch,
   trimPiContextToTokenBudget,
 } from '#ai/agent/pi/context_compaction'
@@ -80,8 +80,8 @@ test.group('Pi context preparation', () => {
 
   test('bounds summary input and advances only through included source messages', ({ assert }) => {
     const messages: PiAgentMessage[] = [
-      { role: 'user', content: 'history '.repeat(1000), timestamp: 0, sourceMessageId: 12 },
-      { role: 'user', content: 'later history', timestamp: 0, sourceMessageId: 13 },
+      { role: 'user', content: 'history '.repeat(15), timestamp: 0, sourceMessageId: 12 },
+      { role: 'user', content: 'later history '.repeat(100), timestamp: 0, sourceMessageId: 13 },
     ]
 
     const batch = buildAiAgentSummaryBatch(messages, 'prior summary', 120)
@@ -96,19 +96,23 @@ test.group('Pi context preparation', () => {
     assert.isFalse(batch.content.includes('later history'))
   })
 
-  test('keeps an oversized latest user message within budget without changing history', ({
-    assert,
-  }) => {
+  test('does not truncate a latest user message to fit a token budget', ({ assert }) => {
     const original = {
       role: 'user' as const,
       content: 'long prompt '.repeat(2000),
       timestamp: 0,
     }
 
-    const transformed = trimPiContextToTokenBudget([original], 40)
-
-    assert.isAtMost(estimateContextTokens(transformed as AgentMessage[]).tokens, 40)
-    assert.isTrue((transformed[0] as { content: string }).content.length < original.content.length)
+    assert.throws(() => trimPiContextToTokenBudget([original], 40), AiAgentContextOverflowError)
     assert.equal(original.content.length, 'long prompt '.repeat(2000).length)
+  })
+
+  test('does not advance the summary boundary over an oversized source message', ({ assert }) => {
+    const messages: PiAgentMessage[] = [
+      { role: 'user', content: 'large history '.repeat(1000), timestamp: 0, sourceMessageId: 12 },
+    ]
+    const batch = buildAiAgentSummaryBatch(messages, '', 120)
+
+    assert.isUndefined(batch)
   })
 })

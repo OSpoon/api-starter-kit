@@ -4,6 +4,7 @@ import {
   Calculator,
   LoaderCircle,
   PlugZap,
+  Puzzle,
   Save,
   Sparkles,
   TestTube,
@@ -47,6 +48,7 @@ import { usePermission } from '@/lib/permission'
 import { useAuthStore } from '@/stores/auth'
 
 import AgentMcpCard from './AgentMcpCard.vue'
+import AgentPiExtensionsCard from './AgentPiExtensionsCard.vue'
 import AgentSkillsCard from './AgentSkillsCard.vue'
 import AgentToolsCard from './AgentToolsCard.vue'
 import {
@@ -71,7 +73,9 @@ watch(
   () => route.query.module,
   (module) => {
     activeModule.value =
-      module === 'skills' || module === 'tools' || module === 'mcp' ? module : 'models'
+      module === 'skills' || module === 'tools' || module === 'mcp' || module === 'extensions'
+        ? module
+        : 'models'
   },
   { immediate: true }
 )
@@ -79,6 +83,7 @@ const sections = computed(() => [
   { value: 'models', label: t('agent_config.module_models'), icon: BrainCircuit },
   { value: 'tools', label: t('agent_config.module_tools'), icon: Wrench },
   { value: 'skills', label: t('agent_config.module_skills'), icon: Sparkles },
+  { value: 'extensions', label: t('agent_config.module_extensions'), icon: Puzzle },
   { value: 'mcp', label: t('agent_config.module_mcp'), icon: PlugZap },
 ])
 const loading = ref(true)
@@ -114,27 +119,27 @@ const optionalUrl = () =>
     .string()
     .trim()
     .refine((value) => !value || URL.canParse(value), t('llm_config.validation_url'))
-const requiredModel = () =>
+const requiredModel = (maxLength = 160, maxMessage = 'validation_model_max') =>
   z
     .string()
     .trim()
     .min(1, t('llm_config.validation_model_required'))
-    .max(160, t('llm_config.validation_model_max'))
+    .max(maxLength, t(`llm_config.${maxMessage}`))
 const chatSchema = z
   .object({
-    chatApiKey: z.string().max(500, t('llm_config.validation_api_key_max')),
+    chatApiKey: z.string(),
     chatBaseUrl: optionalUrl(),
-    chatModel: requiredModel(),
+    chatModel: requiredModel(255, 'validation_chat_model_max'),
     chatContextWindow: z.coerce
       .number()
       .int(t('llm_config.validation_integer'))
-      .min(1024, t('llm_config.validation_context_min'))
-      .max(2_000_000, t('llm_config.validation_context_max')),
+      .min(1, t('llm_config.validation_context_min'))
+      .max(Number.MAX_SAFE_INTEGER),
     chatMaxTokens: z.coerce
       .number()
       .int(t('llm_config.validation_integer'))
       .min(1, t('llm_config.validation_output_min'))
-      .max(1_000_000, t('llm_config.validation_output_max')),
+      .max(Number.MAX_SAFE_INTEGER),
     chatReasoningLevel: z.enum(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']),
   })
   .superRefine((values, context) => {
@@ -147,12 +152,12 @@ const chatSchema = z
     }
   })
 const asrSchema = z.object({
-  asrApiKey: z.string().max(500, t('llm_config.validation_api_key_max')),
+  asrApiKey: z.string(),
   asrBaseUrl: optionalUrl(),
   asrModel: requiredModel(),
 })
 const embeddingSchema = z.object({
-  embeddingApiKey: z.string().max(500, t('llm_config.validation_api_key_max')),
+  embeddingApiKey: z.string(),
   embeddingBaseUrl: optionalUrl(),
   embeddingModel: z.string().trim().max(160, t('llm_config.validation_model_max')),
 })
@@ -178,7 +183,7 @@ function applySavedConfiguration(config: LlmConfiguration) {
       chatModel: config.chat.model,
       chatContextWindow: config.chat.contextWindow,
       chatMaxTokens: config.chat.maxTokens,
-      chatReasoningLevel: config.chat.reasoningLevel ?? 'medium',
+      chatReasoningLevel: config.chat.reasoningLevel,
       asrApiKey: '',
       asrBaseUrl: config.asr.baseUrl ?? '',
       asrModel: config.asr.model,
@@ -215,13 +220,7 @@ async function submit() {
       auth.token,
       buildLlmConfigurationUpdate(form.values, savedConfiguration.value, service)
     )
-    savedConfiguration.value = config
-    if (service === 'chat') form.setFieldValue('chatApiKey', '')
-    if (service === 'asr') form.setFieldValue('asrApiKey', '')
-    if (service === 'embedding') {
-      form.setFieldValue('embeddingApiKey', '')
-      form.setFieldValue('embeddingModel', config.embedding.model)
-    }
+    applySavedConfiguration(config)
     toast.success(t('llm_config.service_saved', { service: t(`llm_config.${service}_title`) }))
   } catch (error) {
     toast.error(error instanceof Error ? error.message : t('llm_config.save_failed'))
@@ -298,21 +297,23 @@ onMounted(load)
                 <CardTitle>{{ t('llm_config.chat_title') }}</CardTitle>
                 <CardDescription>{{ t('llm_config.chat_description') }}</CardDescription>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                :aria-label="t('llm_config.unit_converter')"
-                @click="unitConverterOpen = true"
-              >
-                <Calculator class="size-4" />
-                {{ t('llm_config.unit_converter') }}
-              </Button>
               <Dialog v-model:open="unitConverterOpen">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  :aria-label="t('llm_config.unit_converter')"
+                  @click="unitConverterOpen = true"
+                >
+                  <Calculator class="size-4" />
+                  {{ t('llm_config.unit_converter') }}
+                </Button>
                 <DialogContent class="overflow-visible sm:max-w-md">
                   <DialogHeader>
                     <DialogTitle>{{ t('llm_config.unit_converter') }}</DialogTitle>
-                    <DialogDescription>{{ t('llm_config.unit_converter_hint') }}</DialogDescription>
+                    <DialogDescription>
+                      {{ t('llm_config.unit_converter_hint') }}
+                    </DialogDescription>
                   </DialogHeader>
                   <div class="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_9rem]">
                     <div class="min-w-0 space-y-2">
@@ -368,7 +369,7 @@ onMounted(load)
             <CardContent class="grid items-start gap-4 md:grid-cols-2">
               <FormField v-slot="{ componentField }" name="chatBaseUrl" :validate-on-blur="false">
                 <FormItem>
-                  <FormLabel>{{ t('llm_config.base_url') }}</FormLabel>
+                  <FormLabel>{{ t('llm_config.chat_base_url_label') }}</FormLabel>
                   <FormControl
                     ><Input
                       v-bind="componentField"
@@ -403,22 +404,22 @@ onMounted(load)
                   <FormMessage />
                 </FormItem>
               </FormField>
+
               <FormField
                 v-slot="{ componentField }"
                 name="chatContextWindow"
                 :validate-on-blur="false"
               >
                 <FormItem>
-                  <FormLabel for="chat-context-window">{{
-                    t('llm_config.context_window')
-                  }}</FormLabel>
+                  <FormLabel for="chat-context-window">
+                    {{ t('llm_config.context_window') }}
+                  </FormLabel>
                   <FormControl>
                     <Input
                       id="chat-context-window"
                       v-bind="componentField"
                       type="number"
-                      min="1024"
-                      max="2000000"
+                      min="1"
                       step="1"
                       :disabled="saving || testing || !can('agent-config:update')"
                     />
@@ -440,7 +441,6 @@ onMounted(load)
                       v-bind="componentField"
                       type="number"
                       min="1"
-                      max="1000000"
                       step="1"
                       :disabled="saving || testing || !can('agent-config:update')"
                     />
@@ -472,13 +472,19 @@ onMounted(load)
                     </FormControl>
                     <SelectContent>
                       <SelectItem value="off">{{ t('llm_config.reasoning_off') }}</SelectItem>
-                      <SelectItem value="minimal">{{
-                        t('llm_config.reasoning_minimal')
-                      }}</SelectItem>
+                      <SelectItem value="minimal">
+                        {{ t('llm_config.reasoning_minimal') }}
+                      </SelectItem>
                       <SelectItem value="low">{{ t('llm_config.reasoning_low') }}</SelectItem>
-                      <SelectItem value="medium">{{ t('llm_config.reasoning_medium') }}</SelectItem>
-                      <SelectItem value="high">{{ t('llm_config.reasoning_high') }}</SelectItem>
-                      <SelectItem value="xhigh">{{ t('llm_config.reasoning_xhigh') }}</SelectItem>
+                      <SelectItem value="medium">
+                        {{ t('llm_config.reasoning_medium') }}
+                      </SelectItem>
+                      <SelectItem value="high">
+                        {{ t('llm_config.reasoning_high') }}
+                      </SelectItem>
+                      <SelectItem value="xhigh">
+                        {{ t('llm_config.reasoning_xhigh') }}
+                      </SelectItem>
                       <SelectItem value="max">{{ t('llm_config.reasoning_max') }}</SelectItem>
                     </SelectContent>
                   </Select>
@@ -668,7 +674,14 @@ onMounted(load)
     <div v-if="!loading" v-show="activeModule === 'skills'" class="flex min-h-0 flex-1 flex-col">
       <AgentSkillsCard />
     </div>
-    <div v-if="!loading" v-show="activeModule === 'mcp'" class="flex min-h-0 flex-1 flex-col">
+    <div
+      v-if="!loading"
+      v-show="activeModule === 'extensions'"
+      class="flex min-h-0 flex-1 flex-col"
+    >
+      <AgentPiExtensionsCard />
+    </div>
+    <div v-if="!loading && activeModule === 'mcp'" class="flex min-h-0 flex-1 flex-col">
       <AgentMcpCard />
     </div>
   </SettingsPageTemplate>

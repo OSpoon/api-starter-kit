@@ -50,11 +50,13 @@ export async function readRuntimeLlmConfiguration() {
   const config = await getLlmConfiguration()
   return {
     chat: {
+      api: 'openai-completions' as const,
       apiKey: decryptSecret(config.chatApiKey) ?? 'no-key',
+      providerId: 'api-starter-openai',
       baseURL: config.chatBaseUrl,
       model: config.chatModel,
-      contextWindow: config.chatContextWindow,
-      maxTokens: config.chatMaxTokens,
+      contextWindow: Number(config.chatContextWindow),
+      maxTokens: Number(config.chatMaxTokens),
       reasoningLevel: config.chatReasoningLevel,
     },
     asr: {
@@ -94,8 +96,8 @@ export function serializeLlmConfiguration(config: LlmConfiguration) {
     chat: {
       baseUrl: config.chatBaseUrl,
       model: config.chatModel,
-      contextWindow: config.chatContextWindow,
-      maxTokens: config.chatMaxTokens,
+      contextWindow: Number(config.chatContextWindow),
+      maxTokens: Number(config.chatMaxTokens),
       reasoningLevel: config.chatReasoningLevel,
       apiKeyConfigured: Boolean(config.chatApiKey),
     },

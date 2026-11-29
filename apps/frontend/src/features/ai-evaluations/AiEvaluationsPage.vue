@@ -9,7 +9,7 @@ import DataTable from '@/components/common/DataTable.vue'
 import DataTableFacetFilter from '@/components/common/DataTableFacetFilter.vue'
 import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
 import ListPage from '@/components/common/ListPage.vue'
-import { Badge } from '@/components/ui/badge'
+import { Badge, badgeToneClass } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -156,12 +156,18 @@ const columns = computed<ColumnDef<AiEvaluationCase>[]>(() => [
     meta: { label: t('ai_evaluations.source') },
     header: () => t('ai_evaluations.source'),
     cell: ({ row }) =>
-      h(Badge, { variant: 'outline' }, () =>
-        t(
-          row.original.sourceConversationId
-            ? 'ai_evaluations.source_chat'
-            : 'ai_evaluations.source_manual'
-        )
+      h(
+        Badge,
+        {
+          variant: 'outline',
+          class: badgeToneClass(row.original.sourceConversationId ? 'info' : 'muted'),
+        },
+        () =>
+          t(
+            row.original.sourceConversationId
+              ? 'ai_evaluations.source_chat'
+              : 'ai_evaluations.source_manual'
+          )
       ),
   },
   {
@@ -302,14 +308,6 @@ function requestRun(caseIds?: number[], clearSelection?: () => void) {
   if (!can('ai-evaluations:run')) return
   if (caseIds?.length === 0 || (!caseIds && totalCases.value === 0)) {
     toast.warning(t('ai_evaluations.no_cases_to_run'))
-    return
-  }
-  if (caseIds && caseIds.length > 100) {
-    toast.warning(t('ai_evaluations.run_limit'))
-    return
-  }
-  if (!caseIds && totalCases.value > 100) {
-    toast.warning(t('ai_evaluations.run_limit'))
     return
   }
   runCaseIds.value = caseIds

@@ -9,7 +9,6 @@ import { type AiAgentPageContext, createAiAgentStream } from '#ai/chat/ai_agent_
 import type { AiChatResolvedRegeneration } from '#ai/chat/ai_chat_regeneration'
 import {
   type AiAgentTurnEvent,
-  collapseRepeatedAssistantResponse,
   startAiChatSseKeepalive,
   streamAiAgentTurnEvents,
   writeAiChatSse,
@@ -26,7 +25,6 @@ import { attachAgentRunConfirmations } from '#ai/core/ai_agent_confirmation'
 import {
   isAiAgentReadTool,
   isRecoverableAiAgentReadToolError,
-  maxConsecutiveAiAgentReadToolFailures,
   sanitizeAiAgentToolErrorMessage,
 } from '#ai/core/ai_agent_tool_errors'
 import { releaseAiAgentRun } from '#ai/runtime/ai_agent_run_registry'
@@ -41,13 +39,9 @@ import {
   serializeAiChatMessage,
 } from '#transformers/ai_chat_transformer'
 
-export function getTerminalToolAssistantContent(
-  output: unknown,
-  toolName: string,
-  reportReadFailure: boolean
-) {
+export function getTerminalToolAssistantContent(output: unknown, toolName: string) {
   if (!output || typeof output !== 'object' || !('kind' in output)) return null
-  if (isRecoverableAiAgentReadToolError(toolName, output) && !reportReadFailure) return null
+  if (isRecoverableAiAgentReadToolError(toolName, output)) return null
   const payload = output as { kind?: unknown; message?: unknown }
   if (payload.kind === 'action_error' || payload.kind === 'query_error') {
     const label = isAiAgentReadTool(toolName) ? '读取未完成' : '操作未完成'
@@ -93,7 +87,6 @@ export async function runAiChatAssistantTurn(input: {
   const runtimeTurn =
     runtimeDetails.filter((item) => item.kind === 'phase' && item.name === 'preparing_agent')
       .length + 1
-  let consecutiveReadToolFailures = 0
   let toolActivity = false
   const isChannelTurn =
     input.capabilityMode === 'channel' || input.capabilityMode === 'knowledge-only'
@@ -304,7 +297,7 @@ export async function runAiChatAssistantTurn(input: {
   const commitPendingAssistantCandidate = async () => {
     const streamed = pendingAssistantCandidate
     const callId = pendingAssistantCandidateCallId
-    const candidate = collapseRepeatedAssistantResponse(streamed)
+    const candidate = streamed
     pendingAssistantCandidate = ''
     pendingAssistantCandidateCallId = undefined
     if (!candidate) return Boolean(streamed)
@@ -472,8 +465,7 @@ export async function runAiChatAssistantTurn(input: {
               assistantContent =
                 getTerminalToolAssistantContent(
                   { kind: 'action_error', message: toolError },
-                  status.name,
-                  true
+                  status.name
                 ) ?? toolError
             }
           }
@@ -516,14 +508,7 @@ export async function runAiChatAssistantTurn(input: {
         }
         if (event.value.event === 'tool_completed') {
           const { name, output } = event.value.data
-          const readFailure = isRecoverableAiAgentReadToolError(name, output)
-          if (readFailure) consecutiveReadToolFailures += 1
-          else if (isAiAgentReadTool(name)) consecutiveReadToolFailures = 0
-          const terminalContent = getTerminalToolAssistantContent(
-            output,
-            name,
-            consecutiveReadToolFailures >= maxConsecutiveAiAgentReadToolFailures
-          )
+          const terminalContent = getTerminalToolAssistantContent(output, name)
           if (terminalContent) {
             if (
               output &&
@@ -749,7 +734,6 @@ export async function runAiChatAssistantTurn(input: {
       }
     }
     aiFailureStage = 'assistant_message_persistence'
-    assistantContent = collapseRepeatedAssistantResponse(assistantContent)
     const assistantMessage = await persistAssistantMessage()
     if (!assistantMessage) {
       throw new Error('AI response did not contain assistant content')
@@ -839,9 +823,7 @@ export async function runAiChatAssistantTurn(input: {
     // proposal) when a parallel stream fails during finalization. The SSE
     // error event still terminates the request, but the persisted message
     // must not duplicate it with a generic failure sentence.
-    assistantContent = collapseRepeatedAssistantResponse(
-      assistantContent.trim() ? assistantContent : message
-    )
+    assistantContent = assistantContent.trim() ? assistantContent : message
     recordRunSummary('error')
     const failedAssistantMessage = await persistAssistantMessage()
     if (!failedAssistantMessage) {

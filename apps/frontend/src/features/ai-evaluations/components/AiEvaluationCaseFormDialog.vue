@@ -31,21 +31,13 @@ const schema = computed(() =>
         .trim()
         .min(1, t('ai_evaluations.validation.case_name_required'))
         .max(200, t('ai_evaluations.validation.case_name_max')),
-      question: z
-        .string()
-        .trim()
-        .min(1, t('ai_evaluations.validation.question_required'))
-        .max(5_000, t('ai_evaluations.validation.question_max')),
-      referenceAnswer: z
-        .string()
-        .trim()
-        .min(1, t('ai_evaluations.validation.reference_required'))
-        .max(8_000, t('ai_evaluations.validation.reference_max')),
-      expectedTools: z.string().max(2_000),
-      expectedToolSequence: z.string().max(2_000),
-      requiredTerms: z.string().max(2_000),
-      forbiddenTerms: z.string().max(2_000),
-      mockToolOutputs: z.string().max(16_000),
+      question: z.string().trim().min(1, t('ai_evaluations.validation.question_required')),
+      referenceAnswer: z.string().trim().min(1, t('ai_evaluations.validation.reference_required')),
+      expectedTools: z.string(),
+      expectedToolSequence: z.string(),
+      requiredTerms: z.string(),
+      forbiddenTerms: z.string(),
+      mockToolOutputs: z.string(),
     })
   )
 )

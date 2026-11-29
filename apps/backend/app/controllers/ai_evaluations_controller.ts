@@ -143,10 +143,7 @@ function validateToolNames(payload: {
     ...(payload.expectedToolSequence ?? []),
     ...Object.keys(payload.mockToolOutputs ?? {}),
   ]
-  return (
-    !values.some((name) => !aiEvaluationToolNames.includes(name as never)) &&
-    JSON.stringify(payload.mockToolOutputs ?? {}).length <= 12_000
-  )
+  return !values.some((name) => !aiEvaluationToolNames.includes(name as never))
 }
 
 @ApiSecurity('bearerAuth')
@@ -196,7 +193,7 @@ export default class AiEvaluationsController {
   async store({ request, auth, response, serialize }: HttpContext) {
     const payload = await aiEvaluationCaseValidator.validate(request.all())
     if (!validateToolNames(payload)) {
-      return response.unprocessableEntity({ message: '工具名称无效，或模拟工具结果超过 12 KB。' })
+      return response.unprocessableEntity({ message: '包含不支持的工具名称。' })
     }
     if (payload.sourceConversationId) {
       const conversation = await AiChatConversation.query()
@@ -237,7 +234,7 @@ export default class AiEvaluationsController {
     const payload = await aiEvaluationCaseValidator.validate(request.all())
     const { id } = await idValidator.validate({ id: request.param('id') })
     if (!validateToolNames(payload)) {
-      return response.unprocessableEntity({ message: '工具名称无效，或模拟工具结果超过 12 KB。' })
+      return response.unprocessableEntity({ message: '包含不支持的工具名称。' })
     }
     if (payload.sourceConversationId) {
       const conversation = await AiChatConversation.query()
@@ -322,7 +319,7 @@ export default class AiEvaluationsController {
 
     const messages = await AiChatMessage.query()
       .where('conversation_id', conversation.id)
-      .whereIn('id', messageIds)
+      .whereRaw('id = ANY(?::integer[])', [messageIds])
       .orderBy('id', 'asc')
     if (messages.length !== messageIds.length) {
       return response.unprocessableEntity({ message: '所选聊天消息不可用。' })
@@ -353,9 +350,6 @@ export default class AiEvaluationsController {
       .filter((message) => message.role === 'assistant')
       .map((message) => message.content)
       .join('\n\n')
-    if (question.length > 5_000 || referenceAnswer.length > 8_000) {
-      return response.unprocessableEntity({ message: '所选聊天内容过长，请减少所选消息。' })
-    }
 
     const existingCase = await AiEvaluationCase.query()
       .where('source_conversation_id', conversation.id)
@@ -468,17 +462,14 @@ export default class AiEvaluationsController {
       if (caseIds.length !== payload.caseIds.length) {
         return response.unprocessableEntity({ message: '测评条目不能重复。' })
       }
-      cases = await AiEvaluationCase.query().whereIn('id', caseIds).orderBy('id', 'asc')
+      cases = await AiEvaluationCase.query()
+        .whereRaw('id = ANY(?::integer[])', [caseIds])
+        .orderBy('id', 'asc')
       if (cases.length !== caseIds.length) {
         return response.unprocessableEntity({ message: '包含不存在的测评条目。' })
       }
     } else {
-      cases = await AiEvaluationCase.query().orderBy('id', 'asc').limit(101)
-      if (cases.length > 100) {
-        return response.unprocessableEntity({
-          message: '单次最多运行 100 条，请先选择少于 100 条测评条目。',
-        })
-      }
+      cases = await AiEvaluationCase.query().orderBy('id', 'asc')
     }
     if (!cases.length) return response.unprocessableEntity({ message: '请先添加测评条目。' })
 

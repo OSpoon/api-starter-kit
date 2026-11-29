@@ -202,14 +202,12 @@ const { isGenerating: isGeneratingImage, generate: generateShareImage } = useAiC
 
 const matchingAiChatSkills = computed(() => {
   const query = skillMention.value?.query.toLocaleLowerCase() ?? ''
-  return aiChatSkills.value
-    .filter(
-      (skill) =>
-        !query ||
-        skill.code.toLocaleLowerCase().includes(query) ||
-        skill.name.toLocaleLowerCase().includes(query)
-    )
-    .slice(0, 12)
+  return aiChatSkills.value.filter(
+    (skill) =>
+      !query ||
+      skill.code.toLocaleLowerCase().includes(query) ||
+      skill.name.toLocaleLowerCase().includes(query)
+  )
 })
 
 const searchAiChatSkills = useDebounceFn(async (search: string, requestId: number) => {
@@ -250,11 +248,6 @@ watch(
   }
 )
 
-onBeforeUnmount(() => {
-  aiChatSkillRequestId += 1
-  aiChatSkillSearchController?.abort()
-})
-
 function updateSkillMention(event: Event | HTMLTextAreaElement) {
   const textarea =
     event instanceof HTMLTextAreaElement ? event : (event.target as HTMLTextAreaElement)
@@ -294,8 +287,10 @@ function selectAiChatSkill(skill: AiChatSkill) {
   })
 }
 let mediaRecorder: MediaRecorder | null = null
+let activeRecordingStream: MediaStream | null = null
 let recordingChunks: Blob[] = []
 let discardRecording = false
+let componentUnmounted = false
 let audioContext: AudioContext | null = null
 let audioAnalyser: AnalyserNode | null = null
 let audioSource: MediaStreamAudioSourceNode | null = null
@@ -315,8 +310,6 @@ watch(
   (loading) => (loading ? runClock.resume() : runClock.pause()),
   { immediate: true }
 )
-
-const MAX_RECORDING_DURATION_MS = 60_000
 
 const usageCloseTimer = useTimeoutFn(
   () => {
@@ -411,14 +404,17 @@ function startWaveform(stream: MediaStream) {
   startWaveformFrame()
 }
 
-const recordingTimeout = useTimeoutFn(
-  () => {
-    toast.info(t('ai_chat.voice.max_duration'))
-    mediaRecorder?.stop()
-  },
-  MAX_RECORDING_DURATION_MS,
-  { immediate: false }
-)
+onBeforeUnmount(() => {
+  componentUnmounted = true
+  aiChatSkillRequestId += 1
+  aiChatSkillSearchController?.abort()
+  discardRecording = true
+  if (mediaRecorder?.state !== 'inactive') mediaRecorder?.stop()
+  activeRecordingStream?.getTracks().forEach((track) => track.stop())
+  activeRecordingStream = null
+  stopWaveform()
+  runClock.pause()
+})
 
 async function toggleRecording() {
   if (isPreparingRecording.value || props.disabled) return
@@ -433,6 +429,11 @@ async function toggleRecording() {
   isPreparingRecording.value = true
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    if (componentUnmounted) {
+      stream.getTracks().forEach((track) => track.stop())
+      return
+    }
+    activeRecordingStream = stream
     startWaveform(stream)
     const mimeType = preferredAudioMimeType()
     mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
@@ -440,8 +441,8 @@ async function toggleRecording() {
     discardRecording = false
     mediaRecorder.ondataavailable = (event) => event.data.size && recordingChunks.push(event.data)
     mediaRecorder.onstop = () => {
-      recordingTimeout.stop()
       stream.getTracks().forEach((track) => track.stop())
+      if (activeRecordingStream === stream) activeRecordingStream = null
       stopWaveform()
       const blob = new Blob(recordingChunks, { type: mediaRecorder?.mimeType || 'audio/webm' })
       const extension = blob.type.includes('mp4')
@@ -449,15 +450,16 @@ async function toggleRecording() {
         : blob.type.includes('ogg')
           ? 'ogg'
           : 'webm'
-      if (blob.size > 10 * 1024 * 1024) toast.error(t('ai_chat.voice.too_large'))
+      if (blob.size > 20 * 1024 * 1024) toast.error(t('ai_chat.voice.too_large'))
       else if (!discardRecording && blob.size) emit('voiceSend', blob, `voice-message.${extension}`)
       isRecording.value = false
       mediaRecorder = null
     }
     mediaRecorder.start()
     isRecording.value = true
-    recordingTimeout.start()
   } catch {
+    activeRecordingStream?.getTracks().forEach((track) => track.stop())
+    activeRecordingStream = null
     stopWaveform()
     toast.error(t('ai_chat.voice.permission_denied'))
   } finally {
@@ -702,7 +704,7 @@ function attachImage(file: File) {
     toast.error(t('ai_chat.image.unsupported_type'))
     return
   }
-  if (file.size > 2 * 1024 * 1024) {
+  if (file.size > 20 * 1024 * 1024) {
     toast.error(t('ai_chat.image.too_large'))
     return
   }
@@ -715,7 +717,7 @@ function selectAttachment(event: Event) {
   input.value = ''
   if (!file) return
   if (file.type === 'application/pdf' || (!file.type && /\.pdf$/i.test(file.name))) {
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > 20 * 1024 * 1024) {
       toast.error(t('ai_chat.pdf.too_large'))
       return
     }

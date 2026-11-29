@@ -35,9 +35,13 @@ export function integer(input: Record<string, unknown>, name: string) {
   return parsed
 }
 
-export function string(input: Record<string, unknown>, name: string, maxLength: number) {
+export function string(input: Record<string, unknown>, name: string, maxLength?: number) {
   const value = input[name]
-  if (typeof value !== 'string' || !value.trim() || value.trim().length > maxLength) {
+  if (
+    typeof value !== 'string' ||
+    !value.trim() ||
+    (maxLength !== undefined && value.trim().length > maxLength)
+  ) {
     throw new Error(`${name} 无效`)
   }
   return value.trim()

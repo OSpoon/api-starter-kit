@@ -125,11 +125,9 @@ export async function searchKnowledge(input: {
   const query = input.query.trim()
   if (!query) throw new Error('知识库检索内容不能为空')
 
-  const limit = Math.min(Math.max(input.limit ?? 5, 1), 10)
+  const limit = input.limit ?? 5
   const documentIds = [...new Set(input.documentIds)].filter((id) => Number.isInteger(id) && id > 0)
-  if (!documentIds.length || documentIds.length > 10) {
-    throw new Error('文档精检索必须限定在 1 到 10 个目录结果内')
-  }
+  if (!documentIds.length) throw new Error('文档精检索必须使用目录检索结果')
 
   const user = await User.findOrFail(input.userId)
   const providerAccess = await knowledgeProviderAccess(user, input.publicOnly ?? false)
@@ -151,7 +149,7 @@ export async function searchKnowledgeCatalog(input: {
   const query = input.query.trim()
   if (!query) throw new Error('知识库目录检索内容不能为空')
 
-  const limit = Math.min(Math.max(input.limit ?? 12, 1), 12)
+  const limit = input.limit ?? 12
   const user = await User.findOrFail(input.userId)
   const providerAccess = await knowledgeProviderAccess(user, input.publicOnly ?? false)
 

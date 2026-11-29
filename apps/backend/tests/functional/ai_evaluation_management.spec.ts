@@ -125,6 +125,28 @@ test.group('AI evaluation management', (group) => {
     assert.notInclude(JSON.stringify(savedCase.conversationMessages), 'person@example.com')
     assert.notInclude(JSON.stringify(savedCase.conversationMessages), '13800138000')
 
+    const longConversation = await AiChatConversation.create({
+      userId: owner.user.id,
+      title: 'Long chat import',
+    })
+    const longMessages = await longConversation.related('messages').createMany(
+      Array.from({ length: 102 }, (_, index) => ({
+        role: index % 2 === 0 ? 'user' : 'assistant',
+        content: `dialogue ${index}`,
+      }))
+    )
+    const longImport = await client
+      .post('/api/v1/system/ai-evaluations/import-conversation')
+      .bearerToken(owner.token)
+      .json({
+        conversationId: longConversation.id,
+        messageIds: longMessages.map(({ id }) => id),
+      })
+    longImport.assertStatus(200)
+    const longImportedCaseId = (longImport.body() as unknown as { data: { id: number } }).data.id
+    const longImportedCase = await AiEvaluationCase.findOrFail(longImportedCaseId)
+    assert.lengthOf(longImportedCase.conversationMessages, 102)
+
     const duplicateImport = await client
       .post('/api/v1/system/ai-evaluations/import-conversation')
       .bearerToken(owner.token)
@@ -254,8 +276,9 @@ test.group('AI evaluation management', (group) => {
     const allowed = await client
       .post('/api/v1/system/ai-evaluations/runs')
       .bearerToken(runner.token)
-      .json({ caseIds: [999_999] })
+      .json({ caseIds: Array.from({ length: 101 }, (_, index) => 999_999 + index) })
     allowed.assertStatus(422)
+    allowed.assertBodyContains({ message: '包含不存在的测评条目。' })
   })
 
   test('persists evaluation run JSONB arrays as JSON and exposes per-case history', async ({
