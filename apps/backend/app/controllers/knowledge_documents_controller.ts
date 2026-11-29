@@ -337,7 +337,7 @@ export default class KnowledgeDocumentsController {
       properties: {
         files: {
           type: 'array',
-          maxItems: 20,
+          minItems: 1,
           items: {
             type: 'string',
             format: 'binary',

@@ -37,8 +37,8 @@ Follow the repository-level `AGENTS.md` first. This file adds AdonisJS-specific 
   `{ data: ... }` envelope, pagination shape, content type, and every expected
   success or client-visible error status.
 - Match OpenAPI security metadata to the route's actual authentication
-  middleware. Do not broaden the filtered `/api-docs` publication scope as a
-  side effect of documenting an endpoint.
+  middleware. Keep the filtered `/api-docs` publication scope limited to AI
+  integration and embedded-assistant APIs.
 - Verify the generated document for each API change; a controller summary or
   route comment alone does not count as API documentation.
 

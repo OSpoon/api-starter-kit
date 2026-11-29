@@ -72,8 +72,9 @@ requirements.
   status codes, and security match the route, Vine validator, controller, and
   serializer. Update affected frontend client types and regression tests.
 - Keep the published document limited to its intended audience. The current
-  `/api-docs` document is filtered to integration APIs; documenting an
-  operation does not authorize broadening that published scope.
+  `/api-docs` document is filtered to AI integration and embedded-assistant
+  APIs; documenting an operation does not authorize broadening that published
+  scope.
 
 ### Authentication, Authorization, And Sensitive Data
 
@@ -192,7 +193,7 @@ Detailed AI query/action contracts and implementation ownership are in
 
 ## 6. Tooling And Verification
 
-- Use Node.js `>= 24.12.0` and pnpm `11.9.0`; do not mix npm or yarn into the
+- Use Node.js `24.15.0` and pnpm `11.9.0`; do not mix npm or yarn into the
   workspace. Prefix shell commands with `rtk`.
 - `lint` and `format` write files. Use `lint:check` and `format:check` for
   verification, and keep formatting/fixes within task scope.
