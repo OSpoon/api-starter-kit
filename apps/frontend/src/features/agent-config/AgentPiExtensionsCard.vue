@@ -10,6 +10,7 @@ import { Badge, badgeToneClass } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import type { AgentPiExtensionPackage } from '@/features/agent-config/api'
 import {
   installAgentPiExtension,
@@ -224,14 +225,19 @@ onMounted(() => void load())
       </Button>
     </CardHeader>
     <CardContent class="flex min-h-0 flex-1 flex-col gap-4 pb-6">
-      <form class="flex flex-wrap gap-2" @submit.prevent="requestInstall">
-        <Input
-          v-model="source"
-          class="min-w-64 flex-1 font-mono"
-          :placeholder="t('agent_config.extensions_source_placeholder')"
-          :aria-label="t('agent_config.extensions_source_label')"
-          :disabled="!can('agent-config:update') || loading || saving"
-        />
+      <form class="flex flex-wrap items-end gap-2" @submit.prevent="requestInstall">
+        <div class="min-w-64 flex-1 space-y-2">
+          <Label for="pi-extension-package-source">
+            {{ t('agent_config.extensions_source_label') }}
+          </Label>
+          <Input
+            id="pi-extension-package-source"
+            v-model="source"
+            class="font-mono"
+            :placeholder="t('agent_config.extensions_source_placeholder')"
+            :disabled="!can('agent-config:update') || loading || saving"
+          />
+        </div>
         <Button
           type="submit"
           :disabled="!can('agent-config:update') || loading || saving || !source.trim()"
@@ -239,9 +245,6 @@ onMounted(() => void load())
           <Download class="size-4" />{{ t('agent_config.extensions_install') }}
         </Button>
       </form>
-      <p class="text-xs text-muted-foreground">
-        {{ t('agent_config.extensions_source_hint') }}
-      </p>
       <DataTable
         :columns="columns"
         :data="items"
