@@ -39,7 +39,21 @@ test.group('AI agent prompt', () => {
       'Use run_registered_query for application records and live system state; use other enabled tools only for their documented source domains'
     )
     assert.notInclude(prompt, 'Pass template codes as templateCode values, never as tool names')
-    assert.include(prompt, 'Use matching enabled tools for clear requests')
+    assert.include(
+      prompt,
+      "Complete the user's request using the best matching enabled capabilities"
+    )
+    assert.include(
+      prompt,
+      "Select among tools, MCP tools, relevant skills, and Pi extension tools by semantic fit between the user's intent and each capability's registered description"
+    )
+    assert.include(
+      prompt,
+      'The user does not need to name a tool, MCP server, skill, package, command, or argument syntax'
+    )
+    assert.include(prompt, 'For current public information, such as the latest model releases')
+    assert.include(prompt, 'use an enabled web-search capability when available')
+    assert.include(prompt, 'instead of relying on model memory or project knowledge')
     assert.include(prompt, 'Answer from results without unverified claims')
     assert.include(prompt, 'do not expose tool names, query-template codes, raw JSON')
     assert.notInclude(prompt, 'Do not add follow-ups outside enabled capabilities')
@@ -123,8 +137,9 @@ test.group('AI agent prompt', () => {
     assert.include(prompt, 'load_agent_skill')
     assert.include(
       prompt,
-      'When a listed skill is relevant, load its instructions with load_agent_skill'
+      "When a listed skill's stated specialty matches the task, load its instructions with load_agent_skill"
     )
+    assert.include(prompt, 'even when the user did not mention the skill by name')
     assert.notInclude(prompt, 'scripts/index.mjs')
     assert.notInclude(prompt, 'not in a security sandbox')
   })
