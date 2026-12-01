@@ -44,6 +44,6 @@
   "packageManager": "pnpm@11.9.0",
   "simple-git-hooks": {
     "pre-commit": "CI=true pnpm lint-staged",
-    "pre-push": "pnpm --dir apps/backend test"
+    "pre-push": "pnpm test"
   }
 }

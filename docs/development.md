@@ -41,7 +41,7 @@ assistant-web 默认端口为 `17070`，管理端为 `18080`。桌面端开发�
 
 ## Git hooks
 
-安装依赖后会启用本地 Git hooks。提交前，`pre-commit` 格式化暂存文件，并对涉及的应用运行 lint 和 typecheck；推送前，`pre-push` 运行完整 backend 测试套件。其他应用的测试和所有构建仍由 CI 检查。
+安装依赖后会启用本地 Git hooks。提交前，`pre-commit` 格式化暂存文件，并对涉及的应用运行 lint 和 typecheck；推送前，`pre-push` 运行根目录的 `pnpm test`，执行所有定义了测试脚本的 workspace 项目。测试命令不触发构建；构建及其他 CI 检查仍由 CI 执行。
 
 ## 检查
 
