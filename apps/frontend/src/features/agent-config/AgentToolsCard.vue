@@ -400,9 +400,9 @@ onMounted(load)
         })
       "
       :description="t('agent_config.tool_settings_description')"
-      class="h-[14rem] sm:max-w-lg"
+      class="sm:max-w-lg"
     >
-      <div class="min-h-0 min-w-0 flex-1 overflow-y-auto px-6 py-4">
+      <div class="min-h-0 min-w-0 flex-initial overflow-y-auto px-6 py-4">
         <div class="space-y-2">
           <label for="agent-tool-mode" class="text-sm font-medium">
             {{ t('agent_config.tool_mode') }}

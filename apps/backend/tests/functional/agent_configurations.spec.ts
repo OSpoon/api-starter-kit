@@ -276,7 +276,7 @@ test.group('Agent configuration', (group) => {
     try {
       await assert.rejects(
         () => executeOpenApiAgentOperation(input),
-        /创建 API Key 需要通过安全披露流程执行/
+        /创建或重置凭证需要通过安全披露流程执行/
       )
       assert.equal(fetchCount, 0)
 
