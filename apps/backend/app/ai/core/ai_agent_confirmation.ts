@@ -87,8 +87,19 @@ function serializeConfirmation(confirmation: AiAgentConfirmation): AiAgentConfir
   const targetLabel = isMcpToolCall
     ? typeof targetSummary.name === 'string' && targetSummary.name.trim() !== ''
       ? targetSummary.name
+      : null
+    : confirmation.action === 'call_builtin_tool'
+      ? typeof targetSummary.method === 'string' && typeof targetSummary.path === 'string'
+        ? getTargetLabel(confirmation.targetId, targetSummary)
+        : null
       : getTargetLabel(confirmation.targetId, targetSummary)
-    : getTargetLabel(confirmation.targetId, targetSummary)
+  const toolCallSummary = isMcpToolCall
+    ? targetLabel
+      ? `请确认调用 MCP 服务“${targetLabel}”。`
+      : '请确认调用此 MCP 服务。'
+    : targetLabel
+      ? `请确认执行以下操作：${targetLabel}。`
+      : '请确认执行此工具操作。'
   return {
     id: confirmation.id,
     action: confirmation.action,
@@ -102,16 +113,16 @@ function serializeConfirmation(confirmation: AiAgentConfirmation): AiAgentConfir
     presentation: {
       title: getActionTitle(confirmation.action),
       summary:
-        isMcpToolCall && confirmation.status === 'pending'
-          ? ''
-          : confirmation.status === 'pending'
-            ? '请确认是否执行以下操作。'
-            : confirmation.status === 'confirmed'
-              ? '操作已执行。'
-              : confirmation.status === 'cancelled'
-                ? '操作已取消，未执行。'
-                : '操作未执行。',
-      targetLabel,
+        confirmation.status === 'pending'
+          ? isToolCall
+            ? toolCallSummary
+            : '请确认是否执行以下操作。'
+          : confirmation.status === 'confirmed'
+            ? '操作已执行。'
+            : confirmation.status === 'cancelled'
+              ? '操作已取消，未执行。'
+              : '操作未执行。',
+      targetLabel: isToolCall ? null : targetLabel,
       changes: (isToolCall ? [] : changeSummary).map(({ field, value }) => ({
         label: getChangeLabel(field),
         value: getChangeValue(value, confirmation.status),

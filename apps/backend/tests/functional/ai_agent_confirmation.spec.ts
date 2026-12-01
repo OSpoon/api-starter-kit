@@ -232,7 +232,8 @@ test.group('AI agent confirmations', (group) => {
     const [confirmation] = await listConversationConfirmations(conversation.id, user.id)
 
     assert.isDefined(confirmation)
-    assert.equal(confirmation.presentation.targetLabel, 'system-info')
+    assert.equal(confirmation.presentation.summary, '请确认调用 MCP 服务“system-info”。')
+    assert.isNull(confirmation.presentation.targetLabel)
     assert.isEmpty(confirmation.presentation.changes)
     assert.equal(confirmation.presentation.impactLabel, '')
   })
@@ -690,8 +691,8 @@ test.group('AI agent confirmations', (group) => {
       agentRunId: crypto.randomUUID(),
     })
     assert.equal(apiConfirmation.presentation.title, '确认调用工具')
-    assert.equal(apiConfirmation.presentation.summary, '请确认是否执行以下操作。')
-    assert.equal(apiConfirmation.presentation.targetLabel, '分页获取用户')
+    assert.equal(apiConfirmation.presentation.summary, '请确认执行以下操作：分页获取用户。')
+    assert.isNull(apiConfirmation.presentation.targetLabel)
     assert.isEmpty(apiConfirmation.presentation.changes)
     assert.equal(apiConfirmation.presentation.impactLabel, '')
   })
