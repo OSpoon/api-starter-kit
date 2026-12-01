@@ -39,6 +39,10 @@ assistant-web 默认端口为 `17070`，管理端为 `18080`。桌面端开发�
 
 本机运行 backend/Bot 技能脚本需安装 `ripgrep` 和 `python3`（macOS），或 Linux 依赖 `bash`、`bubblewrap`、`python3`、`ripgrep`、`socat`。Ubuntu 26 默认 AppArmor 配置可能阻止 sandbox；缺少隔离能力时脚本会失败关闭。Docker 镜像已包含依赖，见[部署指南](deployment.md)。
 
+## Git hooks
+
+安装依赖后会启用本地 Git hooks。提交前，`pre-commit` 格式化暂存文件，并对涉及的应用运行 lint 和 typecheck；推送前，`pre-push` 运行完整 backend 测试套件。其他应用的测试和所有构建仍由 CI 检查。
+
 ## 检查
 
 按改动运行对应应用的检查；各应用可用脚本见其 `package.json`。`lint` 和 `format` 会写文件，检查时使用 `lint:check` 和 `format:check`。
