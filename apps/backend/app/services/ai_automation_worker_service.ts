@@ -208,6 +208,7 @@ async function executeQueuedRun(runId: number) {
       userId: run.userId,
       userMessage,
       regeneration: null,
+      timeZone: automation.timezone,
       capabilityMode: 'automation-readonly',
       signal: abort.signal,
       onEvent: () => undefined,

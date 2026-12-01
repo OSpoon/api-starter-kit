@@ -31,6 +31,7 @@ export type ManagedRolePayload = {
   description: string
   permissionIds: number[]
 }
+
 export function useAccessControlManagement(mode: Ref<AccessControlMode>) {
   const auth = useAuthStore()
   const { copy: copyText } = useCopyText()
@@ -72,9 +73,9 @@ export function useAccessControlManagement(mode: Ref<AccessControlMode>) {
   const selectedUser = ref<SystemUser | null>(null)
   const selectedRole = ref<SystemRole | null>(null)
   const createdInitialPassword = ref('')
-  const permissionGroups = computed(() =>
-    [...new Set(permissionCatalog.value.map((permission) => permission.groupName))].sort()
-  )
+  const permissionGroups = computed(() => [
+    ...new Set(permissionCatalog.value.map((permission) => permission.groupName)),
+  ])
   const roleFilterOptions = computed(() =>
     roleCatalog.value.map((role) => ({ value: String(role.id), label: role.name }))
   )

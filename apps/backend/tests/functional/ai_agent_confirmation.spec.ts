@@ -198,6 +198,45 @@ test.group('AI agent confirmations', (group) => {
     assert.isEmpty(await listConversationConfirmations(conversation.id, user.id))
   })
 
+  test('hides MCP tool names and arguments from the confirmation presentation', async ({
+    assert,
+  }) => {
+    const user = await User.create({
+      fullName: 'MCP presentation user',
+      email: `mcp-presentation-${Date.now()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    const conversation = await AiChatConversation.create({ userId: user.id, title: 'MCP tool' })
+    const message = await AiChatMessage.create({
+      conversationId: conversation.id,
+      role: 'assistant',
+      content: 'Waiting for approval.',
+    })
+    await AiAgentConfirmation.create({
+      conversationId: conversation.id,
+      assistantMessageId: message.id,
+      requestedByUserId: user.id,
+      agentRunId: crypto.randomUUID(),
+      action: 'call_mcp_tool',
+      targetType: 'mcp_server_tool',
+      targetId: 'system-info:get_memory_info_tool',
+      targetSummary: { name: 'system-info', toolName: 'get_memory_info_tool' },
+      payload: {
+        toolName: 'get_memory_info_tool',
+        parameterSummary: [{ name: 'limit', type: 'number' }],
+      },
+      status: 'pending',
+      expiresAt: DateTime.now().plus({ minutes: 5 }),
+    })
+
+    const [confirmation] = await listConversationConfirmations(conversation.id, user.id)
+
+    assert.isDefined(confirmation)
+    assert.equal(confirmation.presentation.targetLabel, 'system-info')
+    assert.isEmpty(confirmation.presentation.changes)
+    assert.equal(confirmation.presentation.impactLabel, '')
+  })
+
   test('appends the confirmed tool reply to the original assistant message', async ({ assert }) => {
     const user = await User.create({
       fullName: 'Confirmed tool result user',
@@ -651,10 +690,10 @@ test.group('AI agent confirmations', (group) => {
       agentRunId: crypto.randomUUID(),
     })
     assert.equal(apiConfirmation.presentation.title, '确认调用工具')
-    assert.deepInclude(apiConfirmation.presentation.changes, {
-      label: 'API 操作',
-      value: 'GET /api/v1/system/users',
-    })
+    assert.equal(apiConfirmation.presentation.summary, '请确认是否执行以下操作。')
+    assert.equal(apiConfirmation.presentation.targetLabel, '分页获取用户')
+    assert.isEmpty(apiConfirmation.presentation.changes)
+    assert.equal(apiConfirmation.presentation.impactLabel, '')
   })
 
   test('confirms a proposed API Key revocation only for an authorized owner', async ({

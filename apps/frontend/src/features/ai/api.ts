@@ -72,6 +72,7 @@ export interface AiChatSkillPage {
 export interface AiChatStreamOptions {
   signal?: AbortSignal
   context?: AiChatPageContext
+  timeZone?: string
   regenerateAssistantMessageId?: number
   image?: File
   pdf?: File
@@ -247,6 +248,7 @@ export function streamAiChatMessage(
       body.append('contextRoute', options.context.route)
       body.append('contextTitle', options.context.title)
     }
+    if (options.timeZone) body.append('timeZone', options.timeZone)
     if (options.regenerateAssistantMessageId) {
       body.append('regenerateAssistantMessageId', String(options.regenerateAssistantMessageId))
     }
@@ -262,6 +264,7 @@ export function streamAiChatMessage(
         JSON.stringify({
           ...(content.trim() ? { content } : {}),
           context: options.context,
+          ...(options.timeZone ? { timeZone: options.timeZone } : {}),
           regenerateAssistantMessageId: options.regenerateAssistantMessageId,
         }),
     },
@@ -296,12 +299,13 @@ export function streamAiAgentActionConfirmation(
   conversationId: number,
   confirmationId: number,
   onEvent: (event: AiChatStreamEvent) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  timeZone?: string
 ) {
   return streamAiChatRequest(
     token,
     `/api/v1/ai-chat/conversations/${conversationId}/confirmations/${confirmationId}/confirm/stream`,
-    { method: 'POST' },
+    { method: 'POST', body: JSON.stringify(timeZone ? { timeZone } : {}) },
     onEvent,
     signal
   )
@@ -312,12 +316,13 @@ export function streamAiAgentActionCancellation(
   conversationId: number,
   confirmationId: number,
   onEvent: (event: AiChatStreamEvent) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  timeZone?: string
 ) {
   return streamAiChatRequest(
     token,
     `/api/v1/ai-chat/conversations/${conversationId}/confirmations/${confirmationId}/cancel/stream`,
-    { method: 'POST' },
+    { method: 'POST', body: JSON.stringify(timeZone ? { timeZone } : {}) },
     onEvent,
     signal
   )

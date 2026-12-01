@@ -2,7 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { ApiOperation, ApiQuery, ApiResponse, ApiSecurity } from '@foadonis/openapi/decorators'
 
 import Permission from '#models/permission'
-import { permissionCatalogCodes } from '#services/permission_catalog'
+import { permissionCatalogCodes, permissionGroupOrder } from '#services/permission_catalog'
 import { clampLimit } from '#support/pagination'
 import { listPermissionsValidator } from '#validators/rbac'
 
@@ -73,10 +73,17 @@ export default class PermissionsController {
     }),
   })
   async catalog({ serialize }: HttpContext) {
+    const groupOrder = new Map<string, number>(
+      permissionGroupOrder.map((groupName, index) => [groupName, index])
+    )
     const permissions = await Permission.query()
       .whereIn('code', permissionCatalogCodes)
-      .orderBy('group_name')
       .orderBy('code')
+    permissions.sort((left, right) => {
+      const leftOrder = groupOrder.get(left.groupName) ?? Number.MAX_SAFE_INTEGER
+      const rightOrder = groupOrder.get(right.groupName) ?? Number.MAX_SAFE_INTEGER
+      return leftOrder - rightOrder || left.groupName.localeCompare(right.groupName)
+    })
     return serialize(
       permissions.map((permission) => ({
         id: permission.id,

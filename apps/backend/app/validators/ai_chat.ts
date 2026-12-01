@@ -1,5 +1,20 @@
 import vine from '@vinejs/vine'
 
+const validTimeZone = vine.createRule((value: unknown, _options, field) => {
+  if (typeof value !== 'string') return
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: value }).format(0)
+  } catch {
+    field.report('IANA 时区无效', 'ai_chat.invalid_timezone', field)
+  }
+})
+
+const timeZone = () => vine.string().trim().maxLength(100).use(validTimeZone())
+
+export const aiChatRuntimeContextValidator = vine.compile(
+  vine.object({ timeZone: timeZone().optional() })
+)
+
 export const createConversationValidator = vine.compile(
   vine.object({
     title: vine.string().trim().minLength(1).maxLength(160).optional(),
@@ -9,6 +24,7 @@ export const createConversationValidator = vine.compile(
 export const sendAiChatMessageValidator = vine.compile(
   vine.object({
     content: vine.string().trim().minLength(1).optional(),
+    timeZone: timeZone().optional(),
     pdfMineruConsent: vine.boolean().optional(),
     regenerateAssistantMessageId: vine.number().positive().optional(),
     contextRoute: vine.string().trim().maxLength(200).optional(),

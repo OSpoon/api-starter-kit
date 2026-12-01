@@ -33,9 +33,10 @@ export {
 async function buildLiveSessionContext(
   conversationId: number,
   userId: number,
-  includeAttachments: boolean
+  includeAttachments: boolean,
+  timeZone?: string
 ) {
-  const runtimeContext = `\nServer-generated runtime context (JSON): ${serializeAiAgentRuntimeContext()}`
+  const runtimeContext = `\nServer-generated runtime context (JSON): ${serializeAiAgentRuntimeContext(undefined, timeZone)}`
   let contextSummary: string | null = null
   let contextSummaryMessageId: number | null = null
   try {
@@ -86,8 +87,10 @@ export async function createAiAgentStream(
     finalResponseOnly?: boolean
     agentRunId?: string
     modelCallSequenceStart?: number
+    timeZone?: string
   }
 ) {
+  const { timeZone, ...runtimeInput } = input
   const agentRunId = input.agentRunId ?? crypto.randomUUID()
   if (input.auditContext) setAgentRunId(input.auditContext, agentRunId)
   let callSequence = input.modelCallSequenceStart ?? 0
@@ -96,7 +99,8 @@ export async function createAiAgentStream(
   const sessionContext = await buildLiveSessionContext(
     input.conversationId,
     input.userId,
-    includeAttachments
+    includeAttachments,
+    timeZone
   )
   const persistCompaction = async (summary: string, coveredThroughMessageId: number) => {
     await AiChatConversation.query()
@@ -108,7 +112,7 @@ export async function createAiAgentStream(
       })
   }
   const session = await createAiAgentRuntime({
-    ...input,
+    ...runtimeInput,
     agentRunId,
     finalResponseOnly: input.finalResponseOnly,
     liveSessionContext: sessionContext.context,
@@ -119,7 +123,8 @@ export async function createAiAgentStream(
       const refreshedContext = await buildLiveSessionContext(
         input.conversationId,
         input.userId,
-        includeAttachments
+        includeAttachments,
+        timeZone
       )
       return refreshedContext.context
     },

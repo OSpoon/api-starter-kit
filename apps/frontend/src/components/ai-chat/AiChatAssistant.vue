@@ -1370,7 +1370,7 @@ watch(
 
           <div :class="isStandalone ? 'px-16 pt-0' : 'p-3 pt-0'">
             <AiChatCredentialCard
-              v-if="credentialDisclosure"
+              v-if="credentialDisclosure && !loading && !approval"
               :credential="credentialDisclosure"
               @copy="emit('copyCredential', $event)"
               @dismiss="emit('dismissCredential')"

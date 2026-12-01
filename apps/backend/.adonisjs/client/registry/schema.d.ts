@@ -1283,12 +1283,12 @@ export interface Registry {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm'
     types: {
-      body: {}
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; confirmationId: ParamValue }
-      query: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'ai_chat.cancel_ai_agent_action': {
@@ -1307,12 +1307,12 @@ export interface Registry {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm/stream'
     types: {
-      body: {}
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; confirmationId: ParamValue }
-      query: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentActionStream']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentActionStream']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentActionStream']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'ai_chat.cancel_ai_agent_action_stream': {
@@ -1463,12 +1463,12 @@ export interface Registry {
     methods: ["POST"]
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm'
     types: {
-      body: {}
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; confirmationId: ParamValue }
-      query: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'integrations.ai_chat.ai_chat.cancel_ai_agent_action': {
@@ -1619,12 +1619,12 @@ export interface Registry {
     methods: ["POST"]
     pattern: '/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/confirm'
     types: {
-      body: {}
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; confirmationId: ParamValue }
-      query: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'embed.ai_chat.ai_chat.cancel_ai_agent_action': {

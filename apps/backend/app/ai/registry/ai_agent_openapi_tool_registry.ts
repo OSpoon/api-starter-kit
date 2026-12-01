@@ -31,6 +31,7 @@ type OpenApiParameter = {
   required: boolean
   style: 'simple' | 'form'
   explode: boolean
+  description?: string
   schema: Record<string, unknown>
 }
 
@@ -201,6 +202,7 @@ function resolveParameters(
       required: parameter.required === true || location === 'path',
       style,
       explode: parameter.explode === undefined ? style === 'form' : parameter.explode === true,
+      ...(typeof parameter.description === 'string' ? { description: parameter.description } : {}),
       schema,
     })
   }
@@ -309,18 +311,28 @@ function getRequestBodyProperties(operation: OpenApiOperation) {
   return { properties, required }
 }
 
+function canFlattenQueryParameters(operation: OpenApiOperation) {
+  const queryParameters = operation.parameters.filter(({ in: location }) => location === 'query')
+  const bodyProperties = getRequestBodyProperties(operation)?.properties ?? {}
+  const reservedNames = new Set(['path', 'query', 'body', ...Object.keys(bodyProperties)])
+  return queryParameters.every(({ name }) => !reservedNames.has(name))
+}
+
+function parameterSchema(parameter: OpenApiParameter) {
+  return parameter.description && !parameter.schema.description
+    ? { ...parameter.schema, description: parameter.description }
+    : parameter.schema
+}
+
 function operationSchema(operation: OpenApiOperation) {
   const properties: Record<string, unknown> = {}
   const required: string[] = []
   const pathParameters = operation.parameters.filter(({ in: location }) => location === 'path')
   const queryParameters = operation.parameters.filter(({ in: location }) => location === 'query')
-  for (const [key, parameters] of [
-    ['path', pathParameters],
-    ['query', queryParameters],
-  ] as const) {
+  for (const [key, parameters] of [['path', pathParameters]] as const) {
     if (!parameters.length) continue
     const parameterProperties = Object.fromEntries(
-      parameters.map((parameter) => [parameter.name, parameter.schema])
+      parameters.map((parameter) => [parameter.name, parameterSchema(parameter)])
     )
     properties[key] = {
       type: 'object',
@@ -329,6 +341,26 @@ function operationSchema(operation: OpenApiOperation) {
       additionalProperties: false,
     }
     if (parameters.some(({ required: isRequired }) => isRequired)) required.push(key)
+  }
+  if (queryParameters.length) {
+    if (canFlattenQueryParameters(operation)) {
+      for (const parameter of queryParameters) {
+        properties[parameter.name] = parameterSchema(parameter)
+        if (parameter.required) required.push(parameter.name)
+      }
+    } else {
+      properties.query = {
+        type: 'object',
+        properties: Object.fromEntries(
+          queryParameters.map((parameter) => [parameter.name, parameterSchema(parameter)])
+        ),
+        required: queryParameters
+          .filter(({ required: isRequired }) => isRequired)
+          .map(({ name }) => name),
+        additionalProperties: false,
+      }
+      if (queryParameters.some(({ required: isRequired }) => isRequired)) required.push('query')
+    }
   }
   if (operation.requestBody) {
     const requestBody = getRequestBodyProperties(operation)
@@ -351,16 +383,27 @@ function operationSchema(operation: OpenApiOperation) {
 function validateInput(operation: OpenApiOperation, input: Record<string, unknown>) {
   const requestBody = getRequestBodyProperties(operation)
   const bodyProperties = requestBody ? Object.keys(requestBody.properties) : []
+  const queryParameters = operation.parameters.filter(({ in: location }) => location === 'query')
+  const flattenQuery = canFlattenQueryParameters(operation)
   const allowed = new Set([
     'path',
     'query',
     ...(requestBody ? [...bodyProperties, 'body'] : operation.requestBody ? ['body'] : []),
+    ...(flattenQuery ? queryParameters.map(({ name }) => name) : []),
   ])
   if (Object.keys(input).some((key) => !allowed.has(key))) throw new Error('不支持的 API 工具参数')
   if (input.path !== undefined && !record(input.path)) throw new Error('路径参数无效')
   if (input.query !== undefined && !record(input.query)) throw new Error('查询参数无效')
   const path = record(input.path) ?? {}
-  const query = record(input.query) ?? {}
+  const nestedQuery = record(input.query) ?? {}
+  const query = Object.fromEntries(
+    queryParameters.flatMap(({ name }) => {
+      if (!flattenQuery || input[name] === undefined) return []
+      if (Object.hasOwn(nestedQuery, name)) throw new Error(`查询参数重复 ${name}`)
+      return [[name, input[name]]]
+    })
+  )
+  Object.assign(query, nestedQuery)
   for (const parameter of operation.parameters) {
     const source = parameter.in === 'path' ? path : query
     const value = source[parameter.name]
@@ -371,9 +414,7 @@ function validateInput(operation: OpenApiOperation, input: Record<string, unknow
   const pathNames = new Set(
     operation.parameters.filter(({ in: location }) => location === 'path').map(({ name }) => name)
   )
-  const queryNames = new Set(
-    operation.parameters.filter(({ in: location }) => location === 'query').map(({ name }) => name)
-  )
+  const queryNames = new Set(queryParameters.map(({ name }) => name))
   if (Object.keys(path).some((name) => !pathNames.has(name))) throw new Error('路径参数无效')
   if (Object.keys(query).some((name) => !queryNames.has(name))) throw new Error('查询参数无效')
   let body: unknown
@@ -431,6 +472,13 @@ function operationInputSchema(operation: OpenApiOperation) {
   const shape: Record<string, z.ZodTypeAny> = {
     path: z.record(z.unknown()).optional(),
     query: z.record(z.unknown()).optional(),
+  }
+  if (canFlattenQueryParameters(operation)) {
+    for (const { name } of operation.parameters.filter(
+      ({ in: location }) => location === 'query'
+    )) {
+      shape[name] = z.unknown().optional()
+    }
   }
   const requestBody = getRequestBodyProperties(operation)
   if (requestBody) {

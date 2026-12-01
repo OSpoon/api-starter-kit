@@ -32,7 +32,10 @@ function getImageDirectory() {
 
 export default class MediaImagesController {
   @ApiSecurity('bearerAuth')
-  @ApiOperation({ summary: '上传图片到本地媒体存储' })
+  @ApiOperation({
+    summary: '上传图片到本地媒体存储',
+    description: '仅需登录，不另行检查角色权限；图片的读取地址可匿名访问。',
+  })
   @ApiBody({
     mediaType: 'multipart/form-data',
     required: true,
@@ -52,7 +55,6 @@ export default class MediaImagesController {
     }),
   })
   @ApiResponse({ status: 401, description: '未登录', schema: errorResponseSchema })
-  @ApiResponse({ status: 403, description: '缺少图片上传权限', schema: errorResponseSchema })
   @ApiResponse({ status: 422, description: '图片无效或超过 2 MB', schema: errorResponseSchema })
   async upload({ request, response, serialize }: HttpContext) {
     const { image } = await request.validateUsing(uploadMediaImageValidator)

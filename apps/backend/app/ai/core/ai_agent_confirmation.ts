@@ -83,10 +83,11 @@ function serializeConfirmation(confirmation: AiAgentConfirmation): AiAgentConfir
   const changeSummary = getAiAgentActionChangeSummary(confirmation.action, confirmation.payload)
   const targetSummary = confirmation.targetSummary ?? {}
   const isMcpToolCall = confirmation.action === 'call_mcp_tool'
+  const isToolCall = isMcpToolCall || confirmation.action === 'call_builtin_tool'
   const targetLabel = isMcpToolCall
-    ? [targetSummary.name, targetSummary.toolName]
-        .filter((value): value is string => typeof value === 'string' && value.trim() !== '')
-        .join(' · ') || getTargetLabel(confirmation.targetId, targetSummary)
+    ? typeof targetSummary.name === 'string' && targetSummary.name.trim() !== ''
+      ? targetSummary.name
+      : getTargetLabel(confirmation.targetId, targetSummary)
     : getTargetLabel(confirmation.targetId, targetSummary)
   return {
     id: confirmation.id,
@@ -111,17 +112,11 @@ function serializeConfirmation(confirmation: AiAgentConfirmation): AiAgentConfir
                 ? '操作已取消，未执行。'
                 : '操作未执行。',
       targetLabel,
-      changes: changeSummary
-        .filter(
-          ({ field, value }) =>
-            !isMcpToolCall ||
-            (field !== 'tool_name' && !(field === 'parameter_names' && value === '无参数'))
-        )
-        .map(({ field, value }) => ({
-          label: getChangeLabel(field),
-          value: getChangeValue(value, confirmation.status),
-        })),
-      impactLabel: isMcpToolCall
+      changes: (isToolCall ? [] : changeSummary).map(({ field, value }) => ({
+        label: getChangeLabel(field),
+        value: getChangeValue(value, confirmation.status),
+      })),
+      impactLabel: isToolCall
         ? ''
         : action?.impact === 'destructive'
           ? '此操作可能不可逆，请谨慎确认。'

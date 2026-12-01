@@ -7,16 +7,13 @@ import { toast } from 'vue-sonner'
 
 import PageShell from '@/components/common/PageShell.vue'
 import { uploadMediaImage } from '@/features/media/api'
-import { usePermission } from '@/lib/permission'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const { t, locale } = useI18n()
-const { can } = usePermission()
 const markdown = ref(
   `# Markdown\n\n在左侧编辑 Markdown，在右侧查看预览。\n\n- 支持基础 Markdown 语法\n- 可从工具栏上传图片\n\n> 图片最多 2 MB，支持 JPEG、PNG 和 WebP。`
 )
-const canUploadImages = computed(() => can('media:upload'))
 const editorLocale = computed(() => (locale.value.startsWith('zh') ? zhHans : undefined))
 const editorRoot = ref<HTMLDivElement | null>(null)
 let editor: InstanceType<typeof ByteMDEditor> | null = null
@@ -29,7 +26,7 @@ onMounted(() => {
     props: {
       value: markdown.value,
       locale: editorLocale.value,
-      uploadImages: canUploadImages.value ? uploadImages : undefined,
+      uploadImages,
     },
   })
   editor.$on('change', ({ detail }) => {
@@ -37,11 +34,11 @@ onMounted(() => {
   })
 })
 
-watch([markdown, editorLocale, canUploadImages], () => {
+watch([markdown, editorLocale], () => {
   editor?.$set({
     value: markdown.value,
     locale: editorLocale.value,
-    uploadImages: canUploadImages.value ? uploadImages : undefined,
+    uploadImages,
   })
 })
 
@@ -75,13 +72,7 @@ async function uploadImages(files: File[]) {
     :description="t('markdown_editor.description')"
     class="markdown-editor-demo gap-4"
   >
-    <p class="text-sm text-muted-foreground">
-      {{
-        canUploadImages
-          ? t('markdown_editor.upload_help')
-          : t('markdown_editor.upload_permission_required')
-      }}
-    </p>
+    <p class="text-sm text-muted-foreground">{{ t('markdown_editor.upload_help') }}</p>
     <div
       ref="editorRoot"
       class="markdown-editor-root min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-background"

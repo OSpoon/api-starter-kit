@@ -6,6 +6,7 @@ import openapi from '@foadonis/openapi/services/main'
 import { test } from '@japa/runner'
 
 import {
+  createOpenApiAgentTools,
   executeOpenApiAgentOperation,
   getOpenApiAgentOperations,
   isOpenApiAgentToolInConfirmMode,
@@ -131,6 +132,52 @@ test.group('Agent configuration', (group) => {
       'POST',
       'PUT',
     ])
+  })
+
+  test('flattens OpenAPI query arguments and accepts the previous nested shape', async ({
+    assert,
+  }) => {
+    const configuration = await AiAgentConfiguration.findOrFail(1)
+    configuration.enabledTools = [...new Set([...configuration.enabledTools, 'openapi_operations'])]
+    await configuration.save()
+
+    const tools = await createOpenApiAgentTools({
+      userId: 1,
+      conversationId: 1,
+      agentRunId: crypto.randomUUID(),
+      auditContext: {
+        request: {
+          header: (name: string) => (name.toLowerCase() === 'authorization' ? 'Bearer test' : null),
+        },
+      } as unknown as import('@adonisjs/core/http').HttpContext,
+    })
+    const usersTool = tools.find((tool) => tool.name === 'openapi_get_get_api_v1_system_users')
+    if (!usersTool) throw new Error('Expected the managed users OpenAPI tool')
+    const properties = usersTool.parameters.properties ?? {}
+    assert.equal((properties.limit as { type?: string }).type, 'integer')
+    assert.notProperty(properties, 'query')
+
+    const originalFetch = globalThis.fetch
+    const requestUrls: URL[] = []
+    globalThis.fetch = async (input) => {
+      requestUrls.push(new URL(String(input)))
+      return new Response(JSON.stringify({ data: { items: [], meta: {} } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    try {
+      for (const [index, args] of [{ limit: 20 }, { query: { limit: '20' } }].entries()) {
+        const result = await usersTool.execute(String(index), args)
+        assert.equal((result.details as { kind?: string }).kind, 'api_result')
+      }
+      assert.deepEqual(
+        requestUrls.map((url) => url.searchParams.get('limit')),
+        ['20', '20']
+      )
+    } finally {
+      globalThis.fetch = originalFetch
+    }
   })
 
   test('exposes user and role APIs and keeps their mutations behind confirmation', async ({

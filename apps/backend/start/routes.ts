@@ -93,7 +93,12 @@ router.get('/api/v1/health/ready', [HealthController, 'ready'])
 if (process.env.OPENAPI_DOCS_ENABLED === 'true') {
   async function buildPublishedOpenApiDocument() {
     const document = await openapi.buildDocument()
-    const paths = structuredClone(document.paths) as typeof document.paths
+    const publishedPrefixes = ['/api/v1/embed/ai-chat/', '/api/v1/integrations/ai-chat/']
+    const paths = Object.fromEntries(
+      Object.entries(document.paths).filter(([path]) =>
+        publishedPrefixes.some((prefix) => path.startsWith(prefix))
+      )
+    ) as typeof document.paths
     // The loader retains one path per controller method; these routes share the embed handlers.
     for (const [path, pathItem] of Object.entries(paths)) {
       if (!path.startsWith('/api/v1/embed/ai-chat/') || !pathItem) continue
@@ -107,6 +112,7 @@ if (process.env.OPENAPI_DOCS_ENABLED === 'true') {
       const operation = paths[`${prefix}/conversations/{id}/messages`]?.post
       const requestBody = operation?.requestBody
       if (requestBody && !('$ref' in requestBody)) {
+        requestBody.required = true
         // ApiBody supports one media type; expose the validator's JSON variant beside multipart.
         requestBody.content['application/json'] = {
           schema: {
@@ -114,6 +120,11 @@ if (process.env.OPENAPI_DOCS_ENABLED === 'true') {
             properties: {
               content: { type: 'string', minLength: 1, maxLength: 8_000 },
               pdfMineruConsent: { type: 'boolean' },
+              timeZone: {
+                type: 'string',
+                maxLength: 100,
+                description: '用户浏览器的 IANA 时区标识，例如 Asia/Shanghai。',
+              },
               regenerateAssistantMessageId: { type: 'number', minimum: 0, exclusiveMinimum: true },
               contextRoute: { type: 'string', maxLength: 200 },
               contextTitle: { type: 'string', maxLength: 160 },
@@ -529,7 +540,6 @@ router
     router
       .post('media/images', [MediaImagesController, 'upload'])
       .use(middleware.auth())
-      .use(middleware.permission(['media:upload']))
       .use(middleware.throttle({ max: 20, windowSeconds: 60, key: 'user' }))
     router
       .get('media/images/:fileName', [MediaImagesController, 'show'])

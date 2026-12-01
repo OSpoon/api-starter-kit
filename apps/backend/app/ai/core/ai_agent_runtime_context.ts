@@ -15,23 +15,27 @@ function toIsoWithoutMilliseconds(value: DateTime) {
 }
 
 export function createAiAgentRuntimeContext(
-  now: DateTime<boolean> = DateTime.now()
+  now: DateTime<boolean> = DateTime.now(),
+  timeZone?: string
 ): AiAgentRuntimeContext {
-  const timeZone = now.zoneName ?? 'UTC'
-  const local = now.setZone(timeZone)
+  const resolvedTimeZone = timeZone ?? now.zoneName ?? 'UTC'
+  const local = now.setZone(resolvedTimeZone)
   const locale = Intl.DateTimeFormat().resolvedOptions().locale
 
   return {
     currentTime: {
       utc: toIsoWithoutMilliseconds(local.toUTC()),
       local: toIsoWithoutMilliseconds(local),
-      timeZone,
+      timeZone: resolvedTimeZone,
       weekday: local.setLocale('zh-CN').toFormat('cccc'),
     },
     locale,
   }
 }
 
-export function serializeAiAgentRuntimeContext(now: DateTime<boolean> = DateTime.now()) {
-  return JSON.stringify(createAiAgentRuntimeContext(now))
+export function serializeAiAgentRuntimeContext(
+  now: DateTime<boolean> = DateTime.now(),
+  timeZone?: string
+) {
+  return JSON.stringify(createAiAgentRuntimeContext(now, timeZone))
 }

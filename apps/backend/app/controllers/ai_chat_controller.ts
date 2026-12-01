@@ -50,6 +50,7 @@ import {
 import {
   aiChatConfirmationRouteValidator,
   aiChatMessageImageRouteValidator,
+  aiChatRuntimeContextValidator,
   createConversationValidator,
   queueAiChatMessageValidator,
   sendAiChatMessageValidator,
@@ -480,6 +481,11 @@ export default class AiChatController {
         image: { type: 'string', format: 'binary', description: '单次请求受 20 MB 请求体限制' },
         pdf: { type: 'string', format: 'binary', description: '单次请求受 20 MB 请求体限制' },
         pdfMineruConsent: { type: 'boolean', enum: [true] },
+        timeZone: {
+          type: 'string',
+          maxLength: 100,
+          description: '用户浏览器的 IANA 时区标识，例如 Asia/Shanghai。',
+        },
         regenerateAssistantMessageId: { type: 'number', minimum: 0, exclusiveMinimum: true },
         contextRoute: { type: 'string', maxLength: 200 },
         contextTitle: { type: 'string', maxLength: 160 },
@@ -683,6 +689,7 @@ export default class AiChatController {
             (payload.contextRoute && payload.contextTitle
               ? { route: payload.contextRoute, title: payload.contextTitle }
               : undefined),
+          timeZone: payload.timeZone,
           signal: abortController.signal,
           response,
           ctx,
@@ -815,6 +822,7 @@ export default class AiChatController {
     summary: '确认 AI 代理受控操作',
     description: '执行当前用户在 AI 对话中创建且尚未过期的受控操作确认。',
   })
+  @ApiBody({ type: () => aiChatRuntimeContextValidator, required: false })
   @ApiResponse({
     status: 200,
     description: '已执行受控操作并返回操作状态及助手消息',
@@ -843,7 +851,8 @@ export default class AiChatController {
   })
   @ApiResponse({ status: 422, description: '待确认操作无效', schema: errorResponseSchema })
   async confirmAiAgentAction(ctx: HttpContext) {
-    const { params, response, serialize } = ctx
+    const { params, request, response, serialize } = ctx
+    const runtimeContext = await request.validateUsing(aiChatRuntimeContextValidator)
     const user = currentUser(ctx)
     const conversation = await conversationsFor(ctx, user.id).where('id', params.id).firstOrFail()
     if (!claimAiAgentConversation(conversation.id, user.id)) {
@@ -857,6 +866,7 @@ export default class AiChatController {
           conversation,
           confirmationId: Number(params.confirmationId),
           userId: user.id,
+          timeZone: runtimeContext.timeZone,
         })
       const confirmationSummary = { ...confirmation }
       if (isToolAction) delete confirmationSummary.result
@@ -887,6 +897,7 @@ export default class AiChatController {
     summary: '取消 AI 代理受控操作',
     description: '取消当前用户在 AI 对话中创建且尚未执行的受控操作。',
   })
+  @ApiBody({ type: () => aiChatRuntimeContextValidator, required: false })
   @ApiResponse({
     status: 200,
     description: '受控操作已取消',
@@ -908,6 +919,7 @@ export default class AiChatController {
     summary: '流式取消 AI 代理受控操作',
     description: '取消当前用户创建且尚未执行的受控操作，并通过 SSE 返回助手结果。',
   })
+  @ApiBody({ type: () => aiChatRuntimeContextValidator, required: false })
   @ApiResponse({
     status: 200,
     description: 'SSE 流返回取消状态和助手回复',
@@ -921,6 +933,7 @@ export default class AiChatController {
   private async handleAiAgentActionCancellation(ctx: HttpContext, streaming = false) {
     const { params, request, response, serialize } = ctx
     const route = await request.validateUsing(aiChatConfirmationRouteValidator, { data: params })
+    const runtimeContext = await request.validateUsing(aiChatRuntimeContextValidator)
     const user = currentUser(ctx)
     const conversation = await conversationsFor(ctx, user.id).where('id', route.id).firstOrFail()
     if (!claimAiAgentConversation(conversation.id, user.id)) {
@@ -943,6 +956,7 @@ export default class AiChatController {
         conversation,
         confirmationId: Number(route.confirmationId),
         userId: user.id,
+        timeZone: runtimeContext.timeZone,
         source: 'api',
         response: streaming ? response : undefined,
       })
@@ -989,6 +1003,7 @@ export default class AiChatController {
     summary: '流式确认 AI 代理受控操作',
     description: '执行当前用户创建且尚未过期的受控操作，并通过 SSE 流式返回助手结果。',
   })
+  @ApiBody({ type: () => aiChatRuntimeContextValidator, required: false })
   @ApiResponse({
     status: 200,
     description: 'SSE 流返回助手文本、工具执行状态和安全摘要。',
@@ -996,7 +1011,8 @@ export default class AiChatController {
     schema: { type: 'string' },
   })
   async confirmAiAgentActionStream(ctx: HttpContext) {
-    const { params, response } = ctx
+    const { params, request, response } = ctx
+    const runtimeContext = await request.validateUsing(aiChatRuntimeContextValidator)
     const user = currentUser(ctx)
     const conversation = await conversationsFor(ctx, user.id).where('id', params.id).firstOrFail()
     if (!claimAiAgentConversation(conversation.id, user.id)) {
@@ -1015,6 +1031,7 @@ export default class AiChatController {
         conversation,
         confirmationId: Number(params.confirmationId),
         userId: user.id,
+        timeZone: runtimeContext.timeZone,
         response,
       })
     } catch (error) {

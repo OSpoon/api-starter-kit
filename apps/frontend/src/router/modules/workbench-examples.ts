@@ -20,7 +20,6 @@ export const developmentWorkbenchRoutes: RouteRecordRaw[] = [
     meta: {
       title: 'markdown_editor.title',
       pageKind: 'utility',
-      permission: 'markdown-editor:read',
     },
   },
   {

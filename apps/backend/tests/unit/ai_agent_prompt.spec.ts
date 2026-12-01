@@ -17,7 +17,7 @@ test.group('AI agent prompt', () => {
     assert.include(prompt, 'Never call yourself a dashboard assistant')
     assert.include(
       prompt,
-      'Use enabled sources for current system and project facts instead of model memory'
+      'Use server-generated runtime context for current time, date, weekday, and timezone; never call tools just to retrieve them'
     )
     assert.notInclude(prompt, '仪表盘助手')
     assert.include(prompt, "Reply in the user's language, briefly and practically.")
@@ -36,7 +36,7 @@ test.group('AI agent prompt', () => {
     assert.include(prompt, 'use another enabled source that directly addresses the request')
     assert.include(
       prompt,
-      'Use available OpenAPI operations for current application records, permissions, and live system state; use other enabled tools only for their documented source domains'
+      'Use available OpenAPI operations for current application records, permissions, server health, and resource metrics; use other enabled tools only for their documented source domains'
     )
     assert.notInclude(prompt, 'Pass template codes as templateCode values, never as tool names')
     assert.include(
@@ -84,15 +84,14 @@ test.group('AI agent prompt', () => {
     assert.notInclude(prompt, 'apiKeyId')
     assert.notInclude(prompt, 'expiresIn')
     assert.notInclude(prompt, 'action/input')
-    assert.include(prompt, 'Make claims only from matching tool results or retrieved documentation')
+    assert.include(
+      prompt,
+      'Make other claims only from matching tool results or retrieved documentation'
+    )
     assert.notInclude(prompt, 'only after a tool succeeds in this turn')
     assert.notInclude(prompt, 'missing parameters')
     assert.notInclude(prompt, 'api_key_profile')
     assert.notInclude(prompt, 'authorization-context')
-    assert.include(
-      prompt,
-      'Use server-generated runtime context for current time, date, weekday, and timezone'
-    )
   })
 
   test('adds a restrictive visitor policy for group chat', ({ assert }) => {

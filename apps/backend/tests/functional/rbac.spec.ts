@@ -1,4 +1,7 @@
+import { unlink } from 'node:fs/promises'
+
 import { Bouncer } from '@adonisjs/bouncer'
+import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 
@@ -11,6 +14,61 @@ import { generateInitialPassword } from '#security/user_credentials'
 
 test.group('rbac', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+
+  test('removes unused Markdown editor and media upload permissions', async ({
+    client,
+    assert,
+  }) => {
+    const superAdminRole = await Role.findByOrFail('code', 'super-admin')
+    const user = await User.create({
+      fullName: 'Permission catalog reader',
+      email: `permission-catalog-${Date.now()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    await user.related('roles').sync([superAdminRole.id])
+    const token = await User.accessTokens.create(user)
+    const bearerToken = token.value!.release()
+
+    const response = await client.get('/api/v1/system/permissions/catalog').bearerToken(bearerToken)
+    response.assertStatus(200)
+    const catalog = response.body() as Array<{ code: string; groupName: string }>
+    const codes = catalog.map(({ code }) => code)
+    const groups = [...new Set(catalog.map(({ groupName }) => groupName))]
+    assert.notInclude(codes, 'markdown-editor:read')
+    assert.notInclude(codes, 'media:upload')
+    assert.deepEqual(groups, ['工作台', 'Agent管理', '权限管理', '系统管理'])
+    assert.isNull(await Permission.findBy('code', 'markdown-editor:read'))
+    assert.isNull(await Permission.findBy('code', 'media:upload'))
+
+    const uploader = await User.create({
+      fullName: 'Unprivileged uploader',
+      email: `unprivileged-uploader-${Date.now()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    const uploaderToken = await User.accessTokens.create(uploader)
+    let uploadedFileName: string | undefined
+    try {
+      const upload = await client
+        .post('/api/v1/media/images')
+        .bearerToken(uploaderToken.value!.release())
+        .file(
+          'image',
+          Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lScAAAAASUVORK5CYII=',
+            'base64'
+          ),
+          { filename: 'demo.png', contentType: 'image/png' }
+        )
+      assert.equal(upload.status(), 200, JSON.stringify(upload.body()))
+      const url = (upload.body() as { data: { url: string } }).data.url
+      uploadedFileName = url.split('/').at(-1)
+      assert.match(uploadedFileName ?? '', /^[\da-f-]+\.png$/i)
+    } finally {
+      if (uploadedFileName) {
+        await unlink(app.makePath('storage', 'media', 'images', uploadedFileName))
+      }
+    }
+  })
 
   test('writes pivot timestamps when assigning permissions to a role', async ({ assert }) => {
     const role = await Role.create({ code: `role-${Date.now()}`, name: 'Test role' })

@@ -38,6 +38,8 @@ export function useAiChatStream(
   refreshConversations: () => Promise<void>,
   presentLatestConfirmation: (confirmations: AiChatConfirmation[]) => void
 ) {
+  const userTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+
   async function send(
     message: string,
     mode: AiChatQueueMode = 'steer',
@@ -214,6 +216,7 @@ export function useAiChatStream(
         {
           signal: abortController.signal,
           context: pageContext.value,
+          timeZone: userTimeZone(),
           regenerateAssistantMessageId,
           image,
           pdf,
@@ -434,7 +437,8 @@ export function useAiChatStream(
             throw new Error(event.message)
           }
         },
-        abortController.signal
+        abortController.signal,
+        userTimeZone()
       )
 
       const persistedConversation = await getAiChatConversation(token(), conversationId)

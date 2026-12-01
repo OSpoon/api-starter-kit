@@ -67,6 +67,7 @@ export async function summarizeConfirmedToolResult(input: {
   conversation: AiChatConversation
   assistantMessage: AiChatMessage
   userId: number
+  timeZone?: string
   result?: Record<string, unknown>
   response?: HttpContext['response']
   onEvent?: (event: string, data: unknown) => void | Promise<void>
@@ -108,6 +109,7 @@ export async function summarizeConfirmedToolResult(input: {
         regeneration: null,
         ...(input.continueWithConfiguredTools ? {} : { enabledToolNames: [] }),
         hasPriorToolExecution: input.continueWithConfiguredTools === true,
+        timeZone: input.timeZone,
         emitUserMessage: false,
         signal: abortController.signal,
         ctx: input.ctx,

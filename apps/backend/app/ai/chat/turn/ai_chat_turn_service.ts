@@ -61,6 +61,7 @@ export async function runAiChatAssistantTurn(input: {
   hasPriorToolExecution?: boolean
   emitUserMessage?: boolean
   context?: AiAgentPageContext
+  timeZone?: string
   signal: AbortSignal
   response?: HttpContext['response']
   ctx?: HttpContext
@@ -347,6 +348,7 @@ export async function runAiChatAssistantTurn(input: {
         capabilityMode: input.capabilityMode,
         enabledToolNames: input.enabledToolNames,
         context: input.context,
+        timeZone: input.timeZone,
         signal: input.signal,
         onKnowledgeSources: (sources) => {
           for (const source of sources) {
@@ -701,6 +703,7 @@ export async function runAiChatAssistantTurn(input: {
         capabilityMode: input.capabilityMode,
         enabledToolNames: [],
         context: input.context,
+        timeZone: input.timeZone,
         signal: input.signal,
         agentRunId: run.agentRunId,
         modelCallSequenceStart: run.getNextModelCallSequence(),

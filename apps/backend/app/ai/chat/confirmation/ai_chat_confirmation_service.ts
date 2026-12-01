@@ -49,9 +49,10 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
   conversation: AiChatConversation
   confirmationId: number
   userId: number
+  timeZone?: string
   response?: HttpContext['response']
 }) {
-  const { ctx, conversation, confirmationId, userId, response } = input
+  const { ctx, conversation, confirmationId, userId, timeZone, response } = input
   const confirmationRecord = await AiAgentConfirmation.query()
     .where('id', confirmationId)
     .where('conversation_id', conversation.id)
@@ -232,6 +233,7 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
       conversation,
       assistantMessage,
       userId,
+      timeZone,
       result: actionResult,
       response,
       continueWithConfiguredTools: cancelledConfirmations.length === 0,
@@ -286,10 +288,11 @@ export async function cancelAiChatConfirmationAndUpdateMessage(input: {
   conversation: AiChatConversation
   confirmationId: number
   userId: number
+  timeZone?: string
   source: 'api' | 'channel'
   response?: HttpContext['response']
 }) {
-  const { ctx, conversation, confirmationId, userId, source, response } = input
+  const { ctx, conversation, confirmationId, userId, timeZone, source, response } = input
   const proposal = await AiAgentConfirmation.query()
     .where('id', confirmationId)
     .where('conversation_id', conversation.id)
@@ -368,6 +371,7 @@ export async function cancelAiChatConfirmationAndUpdateMessage(input: {
         conversation,
         assistantMessage,
         userId,
+        timeZone,
         response,
         continueWithConfiguredTools: false,
         confirmationBatchResolved: true,
