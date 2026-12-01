@@ -137,12 +137,18 @@ test.group('Agent configuration', (group) => {
   test('flattens OpenAPI query arguments and accepts the previous nested shape', async ({
     assert,
   }) => {
-    const configuration = await AiAgentConfiguration.findOrFail(1)
-    configuration.enabledTools = [...new Set([...configuration.enabledTools, 'openapi_operations'])]
-    await configuration.save()
+    await AiAgentConfiguration.updateOrCreate(
+      { id: 1 },
+      { enabledTools: ['openapi_operations'], toolModes: {} }
+    )
+    const user = await User.create({
+      fullName: 'OpenAPI tool tester',
+      email: `openapi-tool-${crypto.randomUUID()}@example.com`,
+      password: generateInitialPassword(),
+    })
 
     const tools = await createOpenApiAgentTools({
-      userId: 1,
+      userId: user.id,
       conversationId: 1,
       agentRunId: crypto.randomUUID(),
       auditContext: {
