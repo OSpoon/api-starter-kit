@@ -217,6 +217,7 @@ function getChangeLabel(field: string) {
   return (
     (
       {
+        api_operation: 'API 操作',
         result: '操作结果',
         name: '名称',
         expiry: '有效期',

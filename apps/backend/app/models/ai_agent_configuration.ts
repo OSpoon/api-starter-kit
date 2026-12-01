@@ -37,7 +37,7 @@ export default class AiAgentConfiguration extends BaseModel {
   declare enabledTools: string[]
 
   @column()
-  declare toolModes: Record<string, 'direct' | 'confirm'>
+  declare toolModes: Record<string, 'direct' | 'confirm' | 'disabled'>
 
   @column()
   declare mcpServers: Record<string, AiAgentMcpServerConfiguration>

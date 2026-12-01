@@ -248,16 +248,22 @@
     "module_extensions": "扩展",
     "module_mcp": "MCP",
     "tools_title": "内置工具",
-    "tools_description": "设置内置工具及执行策略。",
+    "tools_description": "管理内置工具，并在开启时设置执行策略。",
     "tools_empty": "暂无内置工具。",
     "tool_name": "工具",
     "tool_mode": "执行策略",
     "tool_mode_direct": "直接执行",
     "tool_mode_confirm": "确认后执行",
-    "tool_mode_confirm_required": "必须确认后执行",
-    "tool_confirmation_required": "安全或外部变更操作必须通过确认卡片执行。",
-    "tool_mode_fixed": "Agent 自身能力工具的执行策略固定。",
     "set_tool_mode": "设置 {name} 的执行策略",
+    "tool_settings_title": "配置 {name} 的执行策略",
+    "tool_settings_description": "选择该工具启用后的执行方式。",
+    "tool_enable_save": "保存并启用",
+    "openapi_settings_title": "OpenAPI 工具执行策略",
+    "openapi_settings_description": "GET 默认直接执行，DELETE 默认禁用，其他动词默认确认后执行；五种动词均可调整。安全敏感或破坏性操作仍必须确认，后端会按当前用户权限校验每次请求。",
+    "openapi_enable_save": "保存并启用",
+    "openapi_save_changes": "保存策略",
+    "openapi_method_mode": "设置 HTTP {method} 的执行策略",
+    "openapi_method_disabled": "已禁用",
     "tools_load_failed": "加载工具配置失败",
     "tools_saved": "工具配置已保存",
     "tools_save_failed": "保存工具配置失败",
@@ -274,26 +280,16 @@
       "manage_token": "前往 MinerU 管理 API Token"
     },
     "tool_names": {
-      "diagnose_my_access": "检查我的权限",
-      "run_registered_query": "查询系统数据",
       "read_pdf_attachment": "读取 PDF 附件",
-      "search_knowledge_catalog": "浏览知识目录",
-      "search_knowledge": "搜索知识库",
-      "revoke_api_key": "吊销 API Key",
-      "delete_api_key": "删除 API Key",
-      "system_management_change": "系统管理变更",
-      "create_api_key": "创建 API Key"
+      "search_knowledge_catalog": "查找知识文档",
+      "search_knowledge": "检索文档内容",
+      "openapi_operations": "OpenAPI 工具"
     },
     "tool_descriptions": {
-      "diagnose_my_access": "读取当前用户对指定系统权限的授权状态。",
-      "run_registered_query": "通过已注册、已授权的查询模板读取系统数据。",
       "read_pdf_attachment": "读取当前会话中用户已授权的 PDF，需要配置 MinerU。",
-      "search_knowledge_catalog": "查找当前用户可访问的知识文档。",
-      "search_knowledge": "检索所选知识文档中的内容。",
-      "revoke_api_key": "吊销指定的 API Key。",
-      "delete_api_key": "删除已吊销的 API Key。",
-      "system_management_change": "执行受支持的用户或角色变更。",
-      "create_api_key": "创建 API Key。"
+      "search_knowledge_catalog": "根据问题查找当前会话可访问的候选知识文档，供后续选择并检索正文。",
+      "search_knowledge": "在已选知识文档中检索与问题相关的正文片段，作为回答依据。",
+      "openapi_operations": "从 OpenAPI 动态提供受保护的 JSON API。"
     },
     "enabled": "启用",
     "toggle_enabled": "切换 {name} 的启用状态",
@@ -572,14 +568,14 @@
         "error": "查询失败"
       },
       "search_knowledge": {
-        "running": "正在检索知识…",
-        "done": "检索完成",
-        "error": "检索失败"
+        "running": "正在检索文档内容…",
+        "done": "文档内容检索完成",
+        "error": "文档内容检索失败"
       },
       "search_knowledge_catalog": {
-        "running": "正在检索知识目录…",
-        "done": "检索完成",
-        "error": "检索失败"
+        "running": "正在查找可访问的知识文档…",
+        "done": "知识文档查找完成",
+        "error": "知识文档查找失败"
       },
       "revoke_api_key": {
         "running": "正在准备吊销确认…",
@@ -701,8 +697,8 @@
         "load_agent_skill": "加载技能",
         "bash": "运行技能命令",
         "run_registered_query": "查询数据",
-        "search_knowledge": "检索知识",
-        "search_knowledge_catalog": "检索知识目录",
+        "search_knowledge": "检索文档内容",
+        "search_knowledge_catalog": "查找知识文档",
         "diagnose_my_access": "检查权限",
         "revoke_api_key": "吊销 API Key",
         "delete_api_key": "删除 API Key",
@@ -1014,7 +1010,7 @@
     "expected_tool_sequence": "期望工具顺序（可选）",
     "required_terms": "回答必须包含的词句",
     "forbidden_terms": "回答不得包含的词句",
-    "tool_names_help": "每行一个。支持 search_knowledge_catalog、search_knowledge、run_registered_query、diagnose_my_access、revoke_api_key、delete_api_key、system_management_change。空列表表示期望不调用工具。",
+    "tool_names_help": "每行一个。支持 search_knowledge_catalog、search_knowledge 和已启用的 OpenAPI GET 操作。空列表表示期望不调用工具。",
     "mock_tool_outputs": "模拟工具结果 JSON",
     "mock_outputs_help": "仅注入本地模拟结果，不会访问或修改业务数据。键名使用工具名；内容会在发送模型前限制长度并脱敏。",
     "source": "来源",
@@ -1449,8 +1445,8 @@
         "reindexed": "重建知识文档索引"
       },
       "knowledge": {
-        "catalog_searched": "检索知识目录",
-        "searched": "检索知识文档"
+        "catalog_searched": "查找知识文档",
+        "searched": "检索文档内容"
       },
       "agent": {
         "access_diagnosed": "AI 权限诊断",

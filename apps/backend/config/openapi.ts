@@ -7,7 +7,7 @@ export default defineConfig({
     info: {
       title: 'API Starter Kit',
       version: '0.1.0',
-      description: '全栈应用模板 API，提供认证、双因素认证和 API Key 管理功能。',
+      description: '全栈应用 API，涵盖账户、访问控制、助手、知识库、自动化和外部集成。',
     },
     servers: [
       {

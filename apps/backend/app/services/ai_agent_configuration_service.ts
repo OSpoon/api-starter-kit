@@ -2,11 +2,45 @@ import {
   type AiAgentToolMode,
   type BuiltInAiAgentToolName,
   builtInAiAgentToolNames,
-  canConfigureAiAgentToolMode,
-  defaultAiAgentToolMode,
-  requiresAiAgentToolConfirmation,
 } from '#ai/core/ai_agent_tool_catalog'
 import AiAgentConfiguration from '#models/ai_agent_configuration'
+
+export const aiAgentOpenApiHttpMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
+
+export type AiAgentOpenApiHttpMethod = (typeof aiAgentOpenApiHttpMethods)[number]
+
+export type AiAgentOpenApiToolSettings = {
+  enabled: boolean
+  methodModes: Record<AiAgentOpenApiHttpMethod, AiAgentOpenApiToolSettingsMode>
+}
+
+const openApiToolCode = 'openapi_operations'
+type AiAgentOpenApiToolSettingsMode = AiAgentToolMode | 'disabled'
+
+function defaultOpenApiMethodMode(
+  method: AiAgentOpenApiHttpMethod
+): AiAgentOpenApiToolSettingsMode {
+  if (method === 'GET') return 'direct'
+  if (method === 'DELETE') return 'disabled'
+  return 'confirm'
+}
+
+function serializeOpenApiToolSettings(configuration: AiAgentConfiguration | null) {
+  const modes = configuration?.toolModes ?? {}
+  // Preserve existing system-data access while replacing the registered-query tool.
+  return {
+    enabled: Boolean(
+      configuration?.enabledTools.includes(openApiToolCode) ||
+      configuration?.enabledTools.includes('run_registered_query')
+    ),
+    methodModes: Object.fromEntries(
+      aiAgentOpenApiHttpMethods.map((method) => [
+        method,
+        modes[`openapi:${method}`] ?? defaultOpenApiMethodMode(method),
+      ])
+    ) as AiAgentOpenApiToolSettings['methodModes'],
+  }
+}
 
 export type AiAgentToolSetting = {
   code: BuiltInAiAgentToolName
@@ -25,11 +59,9 @@ export async function getAiAgentToolSettings(): Promise<AiAgentToolSetting[]> {
   return builtInAiAgentToolNames.map((code) => ({
     code,
     enabled: configuredNames.has(code),
-    mode: canConfigureAiAgentToolMode(code)
-      ? (modes[code] ?? defaultAiAgentToolMode(code))
-      : defaultAiAgentToolMode(code),
-    modeConfigurable: canConfigureAiAgentToolMode(code),
-    requiresConfirmation: requiresAiAgentToolConfirmation(code),
+    mode: modes[code] === 'confirm' ? 'confirm' : 'direct',
+    modeConfigurable: true,
+    requiresConfirmation: false,
   }))
 }
 
@@ -38,7 +70,14 @@ export async function getEnabledAiAgentToolNames() {
   return settings.filter((tool) => tool.enabled).map((tool) => tool.code)
 }
 
-export async function updateAiAgentToolSettings(settings: AiAgentToolSettingInput[]) {
+export async function getAiAgentOpenApiToolSettings(): Promise<AiAgentOpenApiToolSettings> {
+  return serializeOpenApiToolSettings(await AiAgentConfiguration.find(1))
+}
+
+export async function updateAiAgentToolSettings(
+  settings: AiAgentToolSettingInput[],
+  openApiSettings?: AiAgentOpenApiToolSettings
+) {
   const allowedNames = new Set<string>(builtInAiAgentToolNames)
   const invalidNames = settings
     .filter((tool) => !allowedNames.has(tool.code))
@@ -59,16 +98,23 @@ export async function updateAiAgentToolSettings(settings: AiAgentToolSettingInpu
       enabledTools.push('read_pdf_attachment')
   }
   const toolModes = Object.fromEntries(
-    builtInAiAgentToolNames.map((code) => [
-      code,
-      canConfigureAiAgentToolMode(code)
-        ? (configured.get(code)?.mode ?? defaultAiAgentToolMode(code))
-        : defaultAiAgentToolMode(code),
-    ])
+    builtInAiAgentToolNames.map((code) => [code, configured.get(code)?.mode ?? 'direct'])
   ) as Record<BuiltInAiAgentToolName, AiAgentToolMode>
+  const current = await AiAgentConfiguration.find(1)
+  const openApi = openApiSettings ?? serializeOpenApiToolSettings(current)
+  const enabledToolsWithOpenApi = new Set<string>(enabledTools)
+  if (openApi.enabled) enabledToolsWithOpenApi.add(openApiToolCode)
+  else enabledToolsWithOpenApi.delete(openApiToolCode)
+  const combinedToolModes: Record<string, AiAgentOpenApiToolSettingsMode> = {
+    ...(current?.toolModes ?? {}),
+    ...toolModes,
+    ...Object.fromEntries(
+      aiAgentOpenApiHttpMethods.map((method) => [`openapi:${method}`, openApi.methodModes[method]])
+    ),
+  }
   const configuration = await AiAgentConfiguration.updateOrCreate(
     { id: 1 },
-    { enabledTools: [...new Set(enabledTools)], toolModes }
+    { enabledTools: [...enabledToolsWithOpenApi], toolModes: combinedToolModes }
   )
   return configuration
 }

@@ -1,9 +1,4 @@
-const readToolNames = new Set([
-  'diagnose_my_access',
-  'run_registered_query',
-  'search_knowledge_catalog',
-  'search_knowledge',
-])
+const readToolNames = new Set(['search_knowledge_catalog', 'search_knowledge'])
 
 export function sanitizeAiAgentToolErrorMessage(value: unknown) {
   if (typeof value !== 'string') return undefined
@@ -21,7 +16,7 @@ export function sanitizeAiAgentToolErrorMessage(value: unknown) {
 }
 
 export function isAiAgentReadTool(toolName: string) {
-  return readToolNames.has(toolName)
+  return readToolNames.has(toolName) || toolName.startsWith('openapi_get_')
 }
 
 export function isRecoverableAiAgentReadToolError(toolName: string, output: unknown) {

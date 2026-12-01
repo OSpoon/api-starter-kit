@@ -36,7 +36,7 @@ test.group('AI agent prompt', () => {
     assert.include(prompt, 'use another enabled source that directly addresses the request')
     assert.include(
       prompt,
-      'Use run_registered_query for application records and live system state; use other enabled tools only for their documented source domains'
+      'Use available OpenAPI operations for current application records, permissions, and live system state; use other enabled tools only for their documented source domains'
     )
     assert.notInclude(prompt, 'Pass template codes as templateCode values, never as tool names')
     assert.include(

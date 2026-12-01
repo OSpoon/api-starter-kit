@@ -65,7 +65,10 @@ test.group('AI agent runtime policy', () => {
       shouldStopAgentAfterTurn({
         stopReason: 'stop',
         toolResults: [
-          { toolName: 'run_registered_query', details: { kind: 'query_error', code: 'failed' } },
+          {
+            toolName: 'openapi_get_get_api_v1_system_users',
+            details: { kind: 'action_error', code: 'failed' },
+          },
         ],
         hasQueuedMessages: false,
       })
@@ -75,8 +78,8 @@ test.group('AI agent runtime policy', () => {
         stopReason: 'stop',
         toolResults: [
           {
-            toolName: 'run_registered_query',
-            details: { kind: 'query_error', code: 'permission_denied' },
+            toolName: 'openapi_get_get_api_v1_system_users',
+            details: { kind: 'action_error', code: 'permission_denied' },
           },
         ],
         hasQueuedMessages: false,

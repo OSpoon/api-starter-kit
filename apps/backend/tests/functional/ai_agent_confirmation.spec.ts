@@ -3,9 +3,7 @@ import crypto from 'node:crypto'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
-import { ZodError } from 'zod'
 
-import type { AgentTool } from '#ai/agent'
 import {
   getConfirmedToolResultFallback,
   summarizeConfirmedToolResult,
@@ -18,7 +16,6 @@ import {
 } from '#ai/core/ai_agent_action_registry'
 import {
   AiAgentConfirmationError,
-  type AiAgentConfirmationSummary,
   attachAgentRunConfirmations,
   findPendingConfirmationTool,
   hasConfirmedToolAction,
@@ -26,6 +23,7 @@ import {
   listConversationConfirmations,
   proposeAiAgentAction,
 } from '#ai/core/ai_agent_confirmation'
+import { getOpenApiAgentOperations } from '#ai/registry/ai_agent_openapi_tool_registry'
 import { createAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
 import AiAgentConfirmation from '#models/ai_agent_confirmation'
 import AiChatConversation from '#models/ai_chat_conversation'
@@ -41,25 +39,6 @@ import {
   updateAiAgentToolSettings,
 } from '#services/ai_agent_configuration_service'
 import { getChannelGuestUser } from '#services/channel_guest_principal'
-
-async function executeTool(tool: AgentTool, input: unknown) {
-  const confirmationTool = tool as AgentTool & {
-    prepareConfirmation?: (args: unknown) => Promise<AiAgentConfirmationSummary>
-  }
-  if (confirmationTool.prepareConfirmation) {
-    try {
-      return JSON.stringify(await confirmationTool.prepareConfirmation(input))
-    } catch (error) {
-      return JSON.stringify({
-        kind: 'action_error',
-        code: error instanceof ZodError ? 'invalid_input' : 'failed',
-        message: error instanceof Error ? error.message : '操作准备失败',
-      })
-    }
-  }
-  const result = await tool.execute('test-call', input)
-  return JSON.stringify(result.details)
-}
 
 async function createConfirmation(user: User) {
   const conversation = await AiChatConversation.create({ userId: user.id, title: 'Revoke key' })
@@ -147,7 +126,7 @@ test.group('AI agent confirmations', (group) => {
   }) => {
     const pendingTool = {
       kind: 'tool' as const,
-      name: 'run_registered_query',
+      name: 'openapi_get_get_api_v1_system_users',
       state: 'done' as const,
       phase: 'awaiting_confirmation',
       callId: 'query-call',
@@ -264,7 +243,9 @@ test.group('AI agent confirmations', (group) => {
     assert.include(fallback, '已执行成功')
   })
 
-  test('refuses AI proposals to mutate the internal channel guest account', async ({ assert }) => {
+  test('refuses legacy proposals to mutate the internal channel guest account', async ({
+    assert,
+  }) => {
     const superAdminRole = await Role.findByOrFail('code', 'super-admin')
     const admin = await User.create({
       fullName: 'Channel guest action admin',
@@ -277,11 +258,6 @@ test.group('AI agent confirmations', (group) => {
       userId: admin.id,
       title: 'Protect internal channel guest',
     })
-    const proposalTool = createAiAgentTools({
-      userId: admin.id,
-      conversationId: conversation.id,
-      agentRunId: crypto.randomUUID(),
-    }).find((tool) => tool.name === 'system_management_change')
     const changes = [
       { action: 'reset_user_password', input: { email: guest.email } },
       { action: 'disable_user', input: { email: guest.email } },
@@ -291,12 +267,20 @@ test.group('AI agent confirmations', (group) => {
         input: { email: guest.email, fullName: guest.fullName, roleIds: [] },
       },
       { action: 'delete_user', input: { email: guest.email } },
-    ]
+    ] as const
 
     for (const change of changes) {
-      const result = JSON.parse(await executeTool(proposalTool!, change))
-      assert.equal(result.kind, 'action_error', change.action)
-      assert.include(result.message, '系统内部用户不可管理')
+      await assert.rejects(
+        () =>
+          proposeAiAgentAction({
+            action: change.action,
+            actionInput: change.input,
+            conversationId: conversation.id,
+            userId: admin.id,
+            agentRunId: crypto.randomUUID(),
+          }),
+        /系统内部用户不可管理/
+      )
     }
 
     assert.isNull(
@@ -381,23 +365,19 @@ test.group('AI agent confirmations', (group) => {
       userId: operator.id,
       title: 'Shared role protections',
     })
-    const proposalTool = createAiAgentTools({
-      userId: operator.id,
+    const agentRunId = crypto.randomUUID()
+    const selfProposal = await proposeAiAgentAction({
+      action: 'update_user',
+      actionInput: {
+        userId: operator.id,
+        fullName: operator.fullName,
+        email: operator.email,
+        roleIds: [],
+      },
       conversationId: conversation.id,
-      agentRunId: crypto.randomUUID(),
-    }).find((tool) => tool.name === 'system_management_change')
-
-    const selfProposal = JSON.parse(
-      await executeTool(proposalTool!, {
-        action: 'update_user',
-        input: {
-          userId: operator.id,
-          fullName: operator.fullName,
-          email: operator.email,
-          roleIds: [],
-        },
-      })
-    )
+      userId: operator.id,
+      agentRunId,
+    })
     assert.equal(selfProposal.action, 'update_user')
     const selfResponse = await client
       .post(
@@ -411,19 +391,22 @@ test.group('AI agent confirmations', (group) => {
       .firstOrFail()
     assert.equal(unchangedOperator.roles[0]?.id, operatorRole.id)
 
-    const adminResult = JSON.parse(
-      await executeTool(proposalTool!, {
-        action: 'update_user',
-        input: {
-          userId: protectedAdmin.id,
-          fullName: protectedAdmin.fullName,
-          email: protectedAdmin.email,
-          roleIds: [],
-        },
-      })
+    await assert.rejects(
+      () =>
+        proposeAiAgentAction({
+          action: 'update_user',
+          actionInput: {
+            userId: protectedAdmin.id,
+            fullName: protectedAdmin.fullName,
+            email: protectedAdmin.email,
+            roleIds: [],
+          },
+          conversationId: conversation.id,
+          userId: operator.id,
+          agentRunId,
+        }),
+      /仅超级管理员可以维护超级管理员账户/
     )
-    assert.equal(adminResult.kind, 'action_error')
-    assert.include(adminResult.message, '仅超级管理员可以维护超级管理员账户')
     assert.isNull(
       await AiAgentConfirmation.query()
         .where('conversation_id', conversation.id)
@@ -440,47 +423,17 @@ test.group('AI agent confirmations', (group) => {
     )
   })
 
-  test('prepares API Key creation through direct fields and one confirmation', async ({
-    assert,
-  }) => {
-    const superAdminRole = await Role.findByOrFail('code', 'super-admin')
-    const user = await User.create({
-      fullName: 'API Key creation admin',
-      email: `api-key-create-${Date.now()}@example.com`,
-      password: generateInitialPassword(),
-    })
-    await user.related('roles').sync([superAdminRole.id])
-    const conversation = await AiChatConversation.create({
-      userId: user.id,
-      title: 'Create API Key',
-    })
+  test('does not expose API Key operations as dedicated tools', async ({ assert }) => {
     const tools = createAiAgentTools({
-      userId: user.id,
-      conversationId: conversation.id,
+      userId: 1,
+      conversationId: 1,
       agentRunId: crypto.randomUUID(),
     })
-    const genericTool = tools.find(
-      (registeredTool) => registeredTool.name === 'system_management_change'
-    )
-    const genericOutput = JSON.parse(
-      await executeTool(genericTool!, {
-        action: 'create_api_key',
-        input: { name: 'generic-api-key' },
-      })
-    )
-    assert.equal(genericOutput.kind, 'action_error')
-    assert.equal(genericOutput.code, 'invalid_input')
-
-    const tool = tools.find((registeredTool) => registeredTool.name === 'create_api_key')
-
-    const output = JSON.parse(
-      await executeTool(tool!, { name: 'default-api-key', expiresIn: 'long' })
-    )
-
-    assert.equal(output.action, 'create_api_key')
-    assert.equal(output.targetSummary.name, 'default-api-key')
-    assert.equal(output.changeSummary[0].value, 'default-api-key')
-    assert.isUndefined(output.payload)
+    const names = tools.map(({ name }) => name)
+    assert.notInclude(names, 'create_api_key')
+    assert.notInclude(names, 'revoke_api_key')
+    assert.notInclude(names, 'delete_api_key')
+    assert.notInclude(names, 'system_management_change')
   })
 
   test('creates a role only with permissions the operator is allowed to grant', async ({
@@ -511,31 +464,35 @@ test.group('AI agent confirmations', (group) => {
       content: '',
     })
     const code = `agent-configured-${Date.now()}`
-    const tool = createAiAgentTools({
-      userId: user.id,
-      conversationId: conversation.id,
-      agentRunId: crypto.randomUUID(),
-    }).find((registeredTool) => registeredTool.name === 'system_management_change')
     const missingDescriptionCode = `agent-missing-description-${Date.now()}`
-    const missingDescription = JSON.parse(
-      await executeTool(tool!, {
-        action: 'create_role',
-        input: { code: missingDescriptionCode, name: 'Missing description', permissionIds: [] },
-      })
+    await assert.rejects(
+      () =>
+        proposeAiAgentAction({
+          action: 'create_role',
+          actionInput: {
+            code: missingDescriptionCode,
+            name: 'Missing description',
+            permissionIds: [],
+          },
+          conversationId: conversation.id,
+          userId: user.id,
+          agentRunId: crypto.randomUUID(),
+        }),
+      /description/
     )
-    assert.equal(missingDescription.kind, 'action_error')
     assert.isNull(await Role.findBy('code', missingDescriptionCode))
-    const proposal = JSON.parse(
-      await executeTool(tool!, {
-        action: 'create_role',
-        input: {
-          code,
-          name: 'Agent configured role',
-          description: 'An AI-created role',
-          permissionIds: [apiKeysCreate.id],
-        },
-      })
-    )
+    const proposal = await proposeAiAgentAction({
+      action: 'create_role',
+      actionInput: {
+        code,
+        name: 'Agent configured role',
+        description: 'An AI-created role',
+        permissionIds: [apiKeysCreate.id],
+      },
+      conversationId: conversation.id,
+      userId: user.id,
+      agentRunId: crypto.randomUUID(),
+    })
 
     assert.equal(proposal.action, 'create_role')
     const confirmation = await AiAgentConfirmation.findOrFail(proposal.id)
@@ -579,69 +536,40 @@ test.group('AI agent confirmations', (group) => {
       userId: user.id,
       title: 'Reject permission escalation',
     })
-    const tool = createAiAgentTools({
-      userId: user.id,
-      conversationId: conversation.id,
-      agentRunId: crypto.randomUUID(),
-    }).find((registeredTool) => registeredTool.name === 'system_management_change')
-    const createRoleResult = JSON.parse(
-      await executeTool(tool!, {
-        action: 'create_role',
-        input: {
-          code: `agent-forbidden-role-${Date.now()}`,
-          name: 'Forbidden role',
-          description: 'A forbidden role',
-          permissionIds: [apiKeysCreate.id],
-        },
-      })
+    await assert.rejects(
+      () =>
+        proposeAiAgentAction({
+          action: 'create_role',
+          actionInput: {
+            code: `agent-forbidden-role-${Date.now()}`,
+            name: 'Forbidden role',
+            description: 'A forbidden role',
+            permissionIds: [apiKeysCreate.id],
+          },
+          conversationId: conversation.id,
+          userId: user.id,
+          agentRunId: crypto.randomUUID(),
+        }),
+      /只能授予自己拥有的权限/
     )
-    const createUserResult = JSON.parse(
-      await executeTool(tool!, {
-        action: 'create_user',
-        input: {
-          fullName: 'Forbidden user',
-          email: `agent-forbidden-user-${Date.now()}@example.com`,
-          roleIds: [targetRole.id],
-        },
-      })
+    await assert.rejects(
+      () =>
+        proposeAiAgentAction({
+          action: 'create_user',
+          actionInput: {
+            fullName: 'Forbidden user',
+            email: `agent-forbidden-user-${Date.now()}@example.com`,
+            roleIds: [targetRole.id],
+          },
+          conversationId: conversation.id,
+          userId: user.id,
+          agentRunId: crypto.randomUUID(),
+        }),
+      /只能授予自己拥有的权限/
     )
-
-    for (const result of [createRoleResult, createUserResult]) {
-      assert.equal(result.kind, 'action_error')
-      assert.include(result.message, '只能授予自己拥有的权限')
-    }
     assert.isNull(
       await AiAgentConfirmation.query().where('conversation_id', conversation.id).first()
     )
-  })
-
-  test('normalizes a nested API Key target before preparing revocation', async ({ assert }) => {
-    const superAdminRole = await Role.findByOrFail('code', 'super-admin')
-    const user = await User.create({
-      fullName: 'Nested target admin',
-      email: `nested-target-${Date.now()}@example.com`,
-      password: generateInitialPassword(),
-    })
-    await user.related('roles').sync([superAdminRole.id])
-    const apiKey = await ApiKey.create({
-      name: `Nested target key ${Date.now()}`,
-      prefix: 'nested_target',
-      keyHash: `hash-nested-${Date.now()}`,
-    })
-    const conversation = await AiChatConversation.create({
-      userId: user.id,
-      title: 'Nested target',
-    })
-    const tool = createAiAgentTools({
-      userId: user.id,
-      conversationId: conversation.id,
-      agentRunId: crypto.randomUUID(),
-    }).find((registeredTool) => registeredTool.name === 'revoke_api_key')
-
-    const output = JSON.parse(await executeTool(tool!, { input: { id: apiKey.id } }))
-
-    assert.equal(output.action, 'revoke_api_key')
-    assert.equal(output.targetId, String(apiKey.id))
   })
 
   test('reuses a pending proposal when the same agent run retries an action', async ({
@@ -684,9 +612,7 @@ test.group('AI agent confirmations', (group) => {
     assert.lengthOf(await AiAgentConfirmation.query().where('agent_run_id', input.agentRunId), 1)
   })
 
-  test('labels configurable built-in tool confirmations by their actual type', async ({
-    assert,
-  }) => {
+  test('labels OpenAPI GET confirmations by their actual API operation', async ({ assert }) => {
     const superAdminRole = await Role.findByOrFail('code', 'super-admin')
     const user = await User.create({
       fullName: 'Confirmation type admin',
@@ -699,25 +625,35 @@ test.group('AI agent confirmations', (group) => {
       title: 'Tool type confirmation',
     })
     const settings = await getAiAgentToolSettings()
-    await updateAiAgentToolSettings(
-      settings.map((setting) =>
-        setting.code === 'run_registered_query' ? { ...setting, mode: 'confirm' } : setting
-      )
+    await updateAiAgentToolSettings(settings, {
+      enabled: true,
+      methodModes: {
+        GET: 'confirm',
+        POST: 'confirm',
+        PUT: 'confirm',
+        PATCH: 'confirm',
+        DELETE: 'disabled',
+      },
+    })
+    const operations = await getOpenApiAgentOperations()
+    const operation = operations.find(
+      (item) => item.method === 'GET' && item.path === '/api/v1/system/users'
     )
-    const queryConfirmation = await proposeAiAgentAction({
+    if (!operation) throw new Error('Expected the protected system users GET operation')
+    const apiConfirmation = await proposeAiAgentAction({
       action: 'call_builtin_tool',
       actionInput: {
-        toolName: 'run_registered_query',
-        arguments: { templateCode: 'recent_audit_logs', params: {} },
+        toolName: operation.name,
+        arguments: { query: { page: 1 } },
       },
       conversationId: conversation.id,
       userId: user.id,
       agentRunId: crypto.randomUUID(),
     })
-    assert.equal(queryConfirmation.presentation.title, '确认调用工具')
-    assert.deepInclude(queryConfirmation.presentation.changes, {
-      label: '工具',
-      value: 'run_registered_query',
+    assert.equal(apiConfirmation.presentation.title, '确认调用工具')
+    assert.deepInclude(apiConfirmation.presentation.changes, {
+      label: 'API 操作',
+      value: 'GET /api/v1/system/users',
     })
   })
 
@@ -1125,65 +1061,6 @@ test.group('AI agent confirmations', (group) => {
     assert.isAtLeast(enabledAdmins.length, 1)
   })
 
-  test('returns a business result when proposing revocation for an unknown API Key', async ({
-    assert,
-  }) => {
-    const superAdminRole = await Role.findByOrFail('code', 'super-admin')
-    const user = await User.create({
-      fullName: 'Unknown key admin',
-      email: `unknown-key-admin-${Date.now()}@example.com`,
-      password: generateInitialPassword(),
-    })
-    await user.related('roles').sync([superAdminRole.id])
-    const proposalTool = createAiAgentTools({
-      userId: user.id,
-      conversationId: 1,
-      agentRunId: crypto.randomUUID(),
-    }).find((tool) => tool.name === 'revoke_api_key')
-
-    const output = await executeTool(proposalTool!, {
-      apiKeyId: 999_999_999,
-    })
-
-    assert.deepEqual(JSON.parse(String(output)), {
-      kind: 'action_error',
-      code: 'failed',
-      message: 'API Key 不存在',
-    })
-  })
-
-  test('resolves an API Key by its exact name when no ID is supplied', async ({ assert }) => {
-    const superAdminRole = await Role.findByOrFail('code', 'super-admin')
-    const user = await User.create({
-      fullName: 'Name resolver admin',
-      email: `name-resolver-${Date.now()}@example.com`,
-      password: generateInitialPassword(),
-    })
-    await user.related('roles').sync([superAdminRole.id])
-    const conversation = await AiChatConversation.create({
-      userId: user.id,
-      title: 'Name resolver action',
-    })
-    const apiKey = await ApiKey.create({
-      name: `Resolvable key ${Date.now()}`,
-      prefix: `r${Date.now()}`,
-      keyHash: `hash-${Date.now()}`,
-    })
-    const proposalTool = createAiAgentTools({
-      userId: user.id,
-      conversationId: conversation.id,
-      agentRunId: crypto.randomUUID(),
-    }).find((tool) => tool.name === 'revoke_api_key')
-
-    const output = await executeTool(proposalTool!, {
-      name: apiKey.name,
-    })
-
-    const content = JSON.parse(String(output))
-    assert.equal(content.action, 'revoke_api_key', JSON.stringify(content))
-    assert.equal(content.targetId, String(apiKey.id))
-  })
-
   test('returns a safe summary without exposing payload or fabricating a target ID', async ({
     client,
     assert,
@@ -1213,69 +1090,6 @@ test.group('AI agent confirmations', (group) => {
     assert.equal(confirmationSummary.id, confirmation.id)
     assert.isNull(confirmationSummary.targetId)
     assert.isNull(confirmationSummary.presentation.targetLabel)
-  })
-
-  test('proposes deleting an already-revoked API Key', async ({ assert }) => {
-    const superAdminRole = await Role.findByOrFail('code', 'super-admin')
-    const user = await User.create({
-      fullName: 'Revoked key deletion admin',
-      email: `revoked-key-deletion-${Date.now()}@example.com`,
-      password: generateInitialPassword(),
-    })
-    await user.related('roles').sync([superAdminRole.id])
-    const conversation = await AiChatConversation.create({
-      userId: user.id,
-      title: 'Revoked key deletion action',
-    })
-    const apiKey = await ApiKey.create({
-      name: `Revoked key ${Date.now()}`,
-      prefix: `rd${Date.now()}`,
-      keyHash: `hash-${Date.now()}`,
-      revokedAt: DateTime.now(),
-    })
-    const proposalTool = createAiAgentTools({
-      userId: user.id,
-      conversationId: conversation.id,
-      agentRunId: crypto.randomUUID(),
-    }).find((tool) => tool.name === 'delete_api_key')
-
-    const output = await executeTool(proposalTool!, {
-      name: apiKey.name,
-    })
-
-    const content = JSON.parse(String(output))
-    assert.equal(content.action, 'delete_api_key', JSON.stringify(content))
-    assert.equal(content.targetId, String(apiKey.id))
-  })
-
-  test('refuses to delete an API Key that is still active', async ({ assert }) => {
-    const superAdminRole = await Role.findByOrFail('code', 'super-admin')
-    const user = await User.create({
-      fullName: 'Active key deletion admin',
-      email: `active-key-deletion-${Date.now()}@example.com`,
-      password: generateInitialPassword(),
-    })
-    await user.related('roles').sync([superAdminRole.id])
-    const apiKey = await ApiKey.create({
-      name: `Active key ${Date.now()}`,
-      prefix: `ad${Date.now()}`,
-      keyHash: `hash-${Date.now()}`,
-    })
-    const proposalTool = createAiAgentTools({
-      userId: user.id,
-      conversationId: 1,
-      agentRunId: crypto.randomUUID(),
-    }).find((tool) => tool.name === 'delete_api_key')
-
-    const output = await executeTool(proposalTool!, {
-      apiKeyId: apiKey.id,
-    })
-
-    assert.deepEqual(JSON.parse(String(output)), {
-      kind: 'action_error',
-      code: 'failed',
-      message: '仅已吊销的 API Key 可被删除，请改用 revoke_api_key 操作',
-    })
   })
 
   test('does not create an API Key deletion proposal without the delete permission', async ({

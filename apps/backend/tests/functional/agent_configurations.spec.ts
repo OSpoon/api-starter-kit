@@ -5,6 +5,11 @@ import db from '@adonisjs/lucid/services/db'
 import openapi from '@foadonis/openapi/services/main'
 import { test } from '@japa/runner'
 
+import {
+  executeOpenApiAgentOperation,
+  getOpenApiAgentOperations,
+  isOpenApiAgentToolInConfirmMode,
+} from '#ai/registry/ai_agent_openapi_tool_registry'
 import { createConfiguredAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
 import AiAgentConfiguration from '#models/ai_agent_configuration'
 import LlmConfiguration from '#models/llm_configuration'
@@ -48,6 +53,246 @@ test.group('Agent configuration', (group) => {
       .bearerToken(token)
       .json({ tools: [] })
     denied.assertStatus(403)
+  })
+
+  test('uses method defaults and allows every OpenAPI method mode to be configured', async ({
+    client,
+    assert,
+  }) => {
+    const token = await createActor(['agent-config:read', 'agent-config:update'])
+    const endpoint = '/api/v1/system/agent-config'
+    const current = await client.get(endpoint).bearerToken(token)
+    current.assertStatus(200)
+    const data = current.body().data as {
+      tools: Array<{ code: string; enabled: boolean; mode: 'direct' | 'confirm' }>
+      openapi: {
+        enabled: boolean
+        methodModes: Record<string, string>
+      }
+    }
+    assert.equal(data.openapi.methodModes.GET, 'direct')
+    assert.equal(data.openapi.methodModes.POST, 'confirm')
+    assert.equal(data.openapi.methodModes.DELETE, 'disabled')
+
+    const methodModes = {
+      GET: 'confirm',
+      POST: 'direct',
+      PUT: 'confirm',
+      PATCH: 'confirm',
+      DELETE: 'direct',
+    }
+    const saved = await client
+      .put(endpoint)
+      .bearerToken(token)
+      .json({
+        tools: data.tools.map(({ code, enabled, mode }) => ({ code, enabled, mode })),
+        openapi: { enabled: true, methodModes },
+      })
+    saved.assertStatus(200)
+    assert.deepEqual(saved.body().data.openapi.methodModes, methodModes)
+
+    const deleteConfirm = await client
+      .put(endpoint)
+      .bearerToken(token)
+      .json({
+        tools: data.tools.map(({ code, enabled, mode }) => ({ code, enabled, mode })),
+        openapi: { enabled: true, methodModes: { ...methodModes, DELETE: 'confirm' } },
+      })
+    deleteConfirm.assertStatus(200)
+    assert.equal(deleteConfirm.body().data.openapi.methodModes.DELETE, 'confirm')
+  })
+
+  test('documents OpenAPI method settings in the generated contract', async ({ assert }) => {
+    const document = await openapi.buildDocument()
+    const path = document.paths['/api/v1/system/agent-config']
+    const response = JSON.stringify(path?.get?.responses['200'])
+    const request = JSON.stringify(path?.put?.requestBody)
+
+    assert.isDefined(path?.get)
+    assert.isDefined(path?.put)
+    assert.deepEqual(path?.get?.security, [{ bearerAuth: [] }])
+    assert.include(response, 'openapi')
+    assert.include(response, 'methodModes')
+    assert.include(response, 'DELETE')
+    assert.include(request, 'methodModes')
+    assert.include(request, 'PATCH')
+    assert.include(request, 'disabled')
+  })
+
+  test('exposes API Key operations through the generated OpenAPI registry', async ({ assert }) => {
+    const operations = await getOpenApiAgentOperations()
+    const apiKeyOperations = operations.filter((operation) =>
+      operation.path.startsWith('/api/v1/api-keys')
+    )
+
+    assert.deepEqual(apiKeyOperations.map(({ method }) => method).sort(), [
+      'DELETE',
+      'GET',
+      'POST',
+      'PUT',
+    ])
+  })
+
+  test('exposes user and role APIs and keeps their mutations behind confirmation', async ({
+    client,
+    assert,
+  }) => {
+    const token = await createActor(['agent-config:read', 'agent-config:update'])
+    const endpoint = '/api/v1/system/agent-config'
+    const current = await client.get(endpoint).bearerToken(token)
+    current.assertStatus(200)
+    const data = current.body().data as {
+      tools: Array<{ code: string; enabled: boolean; mode: 'direct' | 'confirm' }>
+    }
+    const methodModes = {
+      GET: 'direct',
+      POST: 'direct',
+      PUT: 'direct',
+      PATCH: 'direct',
+      DELETE: 'direct',
+    }
+    const saved = await client
+      .put(endpoint)
+      .bearerToken(token)
+      .json({ tools: data.tools, openapi: { enabled: true, methodModes } })
+    saved.assertStatus(200)
+
+    const operations = await getOpenApiAgentOperations()
+    const userOperations = operations.filter((operation) =>
+      operation.path.startsWith('/api/v1/system/users')
+    )
+    const roleOperations = operations.filter((operation) =>
+      operation.path.startsWith('/api/v1/system/roles')
+    )
+    assert.isAbove(userOperations.length, 0)
+    assert.isAbove(roleOperations.length, 0)
+    assert.isTrue(userOperations.some((operation) => operation.path.endsWith('/reset-password')))
+    for (const operation of [...userOperations, ...roleOperations]) {
+      if (operation.method !== 'GET') {
+        assert.isTrue(await isOpenApiAgentToolInConfirmMode(operation.name), operation.name)
+      }
+    }
+  })
+
+  test('discloses user passwords only through the secure credential callback', async ({
+    assert,
+  }) => {
+    const operations = await getOpenApiAgentOperations()
+    const createUser = operations.find(
+      (operation) => operation.method === 'POST' && operation.path === '/api/v1/system/users'
+    )
+    const resetPassword = operations.find(
+      (operation) => operation.method === 'POST' && operation.path.endsWith('/reset-password')
+    )
+    if (!createUser || !resetPassword) throw new Error('Expected user credential operations')
+
+    const originalFetch = globalThis.fetch
+    const ctx = {
+      request: {
+        header: (name: string) => (name.toLowerCase() === 'authorization' ? 'Bearer test' : null),
+      },
+    } as unknown as import('@adonisjs/core/http').HttpContext
+    try {
+      for (const operation of [createUser, resetPassword]) {
+        const secret = `synthetic-password-${crypto.randomUUID()}`
+        const data =
+          operation === createUser
+            ? {
+                user: { id: 7, email: 'new-user@example.com' },
+                initialPassword: secret,
+              }
+            : { id: 7, initialPassword: secret }
+        globalThis.fetch = async () =>
+          new Response(JSON.stringify({ data }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        const args =
+          operation === createUser
+            ? {
+                fullName: 'New User',
+                email: 'new-user@example.com',
+                roleIds: [],
+              }
+            : { path: { id: 7 } }
+
+        await assert.rejects(
+          () => executeOpenApiAgentOperation({ operation, args, ctx, userId: 1 }),
+          /凭证需要通过安全披露流程执行/
+        )
+        const disclosures: Array<{ kind: string; value: string; label: string }> = []
+        const result = await executeOpenApiAgentOperation({
+          operation,
+          args,
+          ctx,
+          userId: 1,
+          onCredentialDisclosure: (credential) => {
+            disclosures.push(credential)
+          },
+        })
+        assert.deepEqual(disclosures, [
+          {
+            kind: 'password',
+            value: secret,
+            label: operation === createUser ? 'new-user@example.com' : '用户 7',
+          },
+        ])
+        assert.notInclude(JSON.stringify(result), secret)
+        assert.notProperty((result.data as { data: object }).data, 'initialPassword')
+      }
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  test('keeps the API Key secret out of OpenAPI tool results', async ({ assert }) => {
+    const operations = await getOpenApiAgentOperations()
+    const operation = operations.find(
+      (item) => item.method === 'POST' && item.path === '/api/v1/api-keys'
+    )
+    if (!operation) throw new Error('Expected the API Key creation operation')
+    const secret = 'id_synthetic_one_time_secret'
+    const originalFetch = globalThis.fetch
+    let fetchCount = 0
+    globalThis.fetch = async () => {
+      fetchCount += 1
+      return new Response(
+        JSON.stringify({
+          data: { id: 1, name: 'Synthetic key', prefix: 'id_synthetic', key: secret },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    }
+    const input = {
+      operation,
+      args: { name: 'Synthetic key', expiresIn: 'long' },
+      ctx: {
+        request: {
+          header: (name: string) => (name.toLowerCase() === 'authorization' ? 'Bearer test' : null),
+        },
+      } as unknown as import('@adonisjs/core/http').HttpContext,
+      userId: 1,
+    }
+    try {
+      await assert.rejects(
+        () => executeOpenApiAgentOperation(input),
+        /创建 API Key 需要通过安全披露流程执行/
+      )
+      assert.equal(fetchCount, 0)
+
+      const disclosures: Array<{ kind: string; value: string; label: string }> = []
+      const result = await executeOpenApiAgentOperation({
+        ...input,
+        onCredentialDisclosure: (credential) => {
+          disclosures.push(credential)
+        },
+      })
+      assert.deepEqual(disclosures, [{ kind: 'api_key', value: secret, label: 'Synthetic key' }])
+      assert.notInclude(JSON.stringify(result), secret)
+      assert.notProperty((result.data as { data: object }).data, 'key')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
   })
 
   test('lists Pi extension packages and protects package mutations', async ({ client, assert }) => {
@@ -197,7 +442,7 @@ test.group('Agent configuration', (group) => {
     ).tools
     const pdf = tools.find((tool) => tool.code === 'read_pdf_attachment')
     assert.equal(pdf?.mode, 'direct')
-    assert.isFalse(pdf?.modeConfigurable)
+    assert.isTrue(pdf?.modeConfigurable)
     const input = {
       userId: 1,
       conversationId: 1,
@@ -239,10 +484,7 @@ test.group('Agent configuration', (group) => {
     assert.isFalse(await hasPdfTool())
   })
 
-  test('allows read-only tools to switch policy and always confirms managed changes', async ({
-    client,
-    assert,
-  }) => {
+  test('allows every remaining built-in tool to switch policy', async ({ client, assert }) => {
     const token = await createActor(['agent-config:read', 'agent-config:update'])
     const initial = await client.get('/api/v1/system/agent-config').bearerToken(token)
     initial.assertStatus(200)
@@ -254,7 +496,7 @@ test.group('Agent configuration', (group) => {
     assert.isTrue(tools.every((tool) => typeof tool.requiresConfirmation === 'boolean'))
     assert.deepEqual(
       tools.filter((tool) => tool.modeConfigurable).map((tool) => tool.code),
-      ['run_registered_query']
+      ['search_knowledge_catalog', 'search_knowledge', 'read_pdf_attachment']
     )
 
     const updatedSettings = tools.map((tool) => ({

@@ -15,6 +15,7 @@ import {
 } from '@foadonis/openapi/decorators'
 
 import {
+  getAiAgentOpenApiToolSettings,
   getAiAgentToolSettings,
   updateAiAgentToolSettings,
 } from '#services/ai_agent_configuration_service'
@@ -151,9 +152,27 @@ const mcpServerSchema: ApiSchema = {
 
 const configurationResponseSchema: ApiSchema = {
   type: 'object',
-  required: ['tools', 'mineru'],
+  required: ['tools', 'openapi', 'mineru'],
   properties: {
     tools: { type: 'array', items: toolSettingSchema },
+    openapi: {
+      type: 'object',
+      required: ['enabled', 'methodModes'],
+      properties: {
+        enabled: { type: 'boolean' },
+        methodModes: {
+          type: 'object',
+          required: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+          properties: {
+            GET: { type: 'string', enum: ['disabled', 'direct', 'confirm'] },
+            POST: { type: 'string', enum: ['disabled', 'direct', 'confirm'] },
+            PUT: { type: 'string', enum: ['disabled', 'direct', 'confirm'] },
+            PATCH: { type: 'string', enum: ['disabled', 'direct', 'confirm'] },
+            DELETE: { type: 'string', enum: ['disabled', 'direct', 'confirm'] },
+          },
+        },
+      },
+    },
     mineru: mineruStatusSchema,
   },
 }
@@ -169,6 +188,7 @@ export default class AgentConfigurationsController {
   async show({ serialize }: HttpContext) {
     return serialize({
       tools: await getAiAgentToolSettings(),
+      openapi: await getAiAgentOpenApiToolSettings(),
       mineru: await getMineruConfigurationStatus(),
     })
   }
@@ -183,7 +203,7 @@ export default class AgentConfigurationsController {
   @ApiResponse({ status: 422, description: '工具配置无效', schema: errorResponseSchema })
   async updateConfiguration(ctx: HttpContext) {
     const payload = await updateAiAgentConfigurationValidator.validate(ctx.request.body())
-    const configuration = await updateAiAgentToolSettings(payload.tools)
+    const configuration = await updateAiAgentToolSettings(payload.tools, payload.openapi)
     await recordAuditEvent(ctx, {
       actorUserId: ctx.auth.getUserOrFail().id,
       action: 'agent.configuration_updated',
@@ -196,6 +216,7 @@ export default class AgentConfigurationsController {
     })
     return ctx.serialize({
       tools: await getAiAgentToolSettings(),
+      openapi: await getAiAgentOpenApiToolSettings(),
       mineru: await getMineruConfigurationStatus(),
     })
   }
@@ -243,6 +264,7 @@ export default class AgentConfigurationsController {
     })
     return ctx.serialize({
       tools: await getAiAgentToolSettings(),
+      openapi: await getAiAgentOpenApiToolSettings(),
       mineru: await getMineruConfigurationStatus(),
     })
   }

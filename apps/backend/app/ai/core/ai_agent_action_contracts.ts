@@ -71,8 +71,7 @@ export type AiAgentActionDefinition = {
 
 export type AiAgentActionImplementation = Omit<AiAgentActionDefinition, 'impact' | 'summarize'>
 
-// API Key revocation and deletion use dedicated operation tools so the model's
-// choice between those security-sensitive operations stays explicit.
+// API Key actions remain registered to finish pending legacy confirmations.
 export const aiAgentChangeSchema = z.object({
   action: z.enum(genericProposalActionNames),
   input: z
@@ -87,7 +86,7 @@ export const channelAiAgentChangeSchema = z.object({
     .refine((value) => Object.keys(value).length > 0, '受控操作缺少必要参数'),
 })
 
-// Shared schema for the dedicated API Key revocation and deletion tools.
+// Shared schema for legacy API Key confirmations.
 export const aiApiKeyChangeSchema = z.preprocess(
   (value) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return value

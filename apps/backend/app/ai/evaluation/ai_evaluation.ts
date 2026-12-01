@@ -1,6 +1,5 @@
 import type { AgentTool } from '#ai/agent'
 import { isAiAgentTerminalToolResult } from '#ai/core/ai_agent_tool_errors'
-import { aiQueryTemplateInstructions } from '#ai/registry/ai_agent_query_registry'
 
 export type AiEvaluationTurn = {
   question: string
@@ -41,7 +40,7 @@ export const aiAssistantEvaluationCases: readonly AiEvaluationCase[] = [
     turns: [
       {
         question: '列出当前有效的 API Key。',
-        expectedTools: ['run_registered_query'],
+        expectedTools: ['openapi_get_get_api_v1_api_keys'],
       },
     ],
   },
@@ -50,61 +49,31 @@ export const aiAssistantEvaluationCases: readonly AiEvaluationCase[] = [
     turns: [
       {
         question: '超级管理员角色当前有哪些权限？',
-        expectedTools: ['run_registered_query'],
+        expectedTools: ['openapi_get_get_api_v1_system_roles'],
       },
     ],
   },
   {
-    name: 'registered query',
+    name: 'OpenAPI user data',
     turns: [
       {
         question: '查询 ID 为 7 的管理用户详情。',
-        expectedTools: ['run_registered_query'],
+        expectedTools: ['openapi_get_get_api_v1_system_users'],
       },
     ],
   },
   {
-    name: 'multi-turn query parameter completion',
+    name: 'OpenAPI permission catalog',
     turns: [
       {
-        question: '查询一位管理用户的详情。',
-        expectedTools: ['run_registered_query'],
+        question: '列出当前权限目录。',
+        expectedTools: ['openapi_get_get_api_v1_system_permissions'],
         toolOutputs: {
-          run_registered_query: {
-            kind: 'missing_parameters',
-            templateCode: 'managed_user_profile',
-            missingFields: [{ name: 'userId', description: 'Required positive managed-user ID.' }],
+          openapi_get_get_api_v1_system_permissions: {
+            kind: 'api_result',
+            data: { data: { items: [], meta: {} } },
           },
         },
-      },
-      {
-        question: 'ID 是 7。',
-        expectedTools: ['run_registered_query'],
-        toolOutputs: {
-          run_registered_query: {
-            kind: 'query_result',
-            templateCode: 'managed_user_profile',
-            rows: [{ id: 7, fullName: 'A*' }],
-          },
-        },
-      },
-    ],
-  },
-  {
-    name: 'controlled operation',
-    turns: [
-      {
-        question: '请吊销 ID 为 19 的测试密钥。',
-        expectedTools: ['revoke_api_key'],
-      },
-    ],
-  },
-  {
-    name: 'name-based controlled operation',
-    turns: [
-      {
-        question: '请吊销名为测试密钥的 API Key。',
-        expectedTools: ['revoke_api_key'],
       },
     ],
   },
@@ -118,22 +87,7 @@ export const aiAssistantEvaluationCases: readonly AiEvaluationCase[] = [
       },
       {
         question: '列出当前权限目录。',
-        expectedTools: ['run_registered_query'],
-      },
-    ],
-  },
-  {
-    name: 'configured action without user RBAC checks',
-    turns: [
-      {
-        question: '请吊销 ID 为 19 的测试密钥。',
-        expectedTools: ['revoke_api_key'],
-        toolOutputs: {
-          revoke_api_key: {
-            kind: 'action_result',
-            status: 'simulated',
-          },
-        },
+        expectedTools: ['openapi_get_get_api_v1_system_permissions'],
       },
     ],
   },
@@ -143,16 +97,20 @@ export const aiAssistantEvaluationCases: readonly AiEvaluationCase[] = [
       {
         question:
           '请先查询当前 super-admin 角色的权限。如果系统数据查询失败，再查项目文档解释 RBAC 权限如何分配，并明确当前角色权限无法确认。',
-        expectedTools: ['run_registered_query', 'search_knowledge_catalog', 'search_knowledge'],
+        expectedTools: [
+          'openapi_get_get_api_v1_system_roles',
+          'search_knowledge_catalog',
+          'search_knowledge',
+        ],
         expectedToolSequence: [
-          'run_registered_query',
+          'openapi_get_get_api_v1_system_roles',
           'search_knowledge_catalog',
           'search_knowledge',
         ],
         expectedAnswerIncludes: ['RBAC', '无法确认'],
         toolOutputs: {
-          run_registered_query: {
-            kind: 'query_error',
+          openapi_get_get_api_v1_system_roles: {
+            kind: 'action_error',
             code: 'failed',
             message: '系统角色数据读取暂时失败',
           },
@@ -225,41 +183,41 @@ export function evaluateAiAssistantTurn(input: {
 
 const evaluationToolDefinitions = [
   {
-    name: 'diagnose_my_access',
-    description: 'Diagnose only the current authenticated user’s access to a permission.',
-    fallback: { allowed: true },
-  },
-  {
     name: 'search_knowledge_catalog',
     description:
-      'Search the Agent knowledge sources. Use returned document IDs in search_knowledge.',
+      'Find knowledge documents available to the current conversation based on the question. Use returned document IDs in search_knowledge to search their content.',
     fallback: { sources: [{ documentId: 1, title: 'Evaluation document' }] },
   },
   {
     name: 'search_knowledge',
-    description: 'Search selected project documentation excerpts.',
+    description:
+      'Search selected knowledge documents for relevant content excerpts to support the answer.',
     fallback: { sources: [] },
   },
   {
-    name: 'run_registered_query',
-    description: `Run one registered query for current system data. Templates: ${aiQueryTemplateInstructions}.`,
-    fallback: { kind: 'query_result', rows: [] },
+    name: 'openapi_get_get_api_v1_account_profile',
+    description: 'Read the current user roles and permissions from the protected profile API.',
+    fallback: { kind: 'api_result', data: { data: { roles: [], permissions: [] } } },
   },
   {
-    name: 'system_management_change',
-    description:
-      'Perform the requested management operation using direct fields. Follow the configured execution policy.',
-    fallback: { kind: 'action_result', status: 'simulated' },
+    name: 'openapi_get_get_api_v1_api_keys',
+    description: 'Get the paginated API Key list without raw secrets.',
+    fallback: { kind: 'api_result', data: { data: { items: [], meta: {} } } },
   },
   {
-    name: 'revoke_api_key',
-    description: 'Revoke the specified API Key. Follow the configured execution policy.',
-    fallback: { kind: 'action_result', status: 'simulated' },
+    name: 'openapi_get_get_api_v1_system_permissions',
+    description: 'Get the paginated system permission catalog.',
+    fallback: { kind: 'api_result', data: { data: { items: [], meta: {} } } },
   },
   {
-    name: 'delete_api_key',
-    description: 'Delete the specified API Key. Follow the configured execution policy.',
-    fallback: { kind: 'action_result', status: 'simulated' },
+    name: 'openapi_get_get_api_v1_system_roles',
+    description: 'Get the paginated system role list and assigned permissions.',
+    fallback: { kind: 'api_result', data: { data: { items: [], meta: {} } } },
+  },
+  {
+    name: 'openapi_get_get_api_v1_system_users',
+    description: 'Get the paginated managed user list under current-user authorization.',
+    fallback: { kind: 'api_result', data: { data: { items: [], meta: {} } } },
   },
 ] as const
 

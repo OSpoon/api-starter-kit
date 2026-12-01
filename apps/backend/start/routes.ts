@@ -91,7 +91,7 @@ router.get('/api/v1/health/ready', [HealthController, 'ready'])
 // OpenAPI docs (Scalar UI) are served directly by the backend on its own port.
 // Enable via OPENAPI_DOCS_ENABLED=true; the route is not registered when disabled.
 if (process.env.OPENAPI_DOCS_ENABLED === 'true') {
-  async function buildApiKeyDocument() {
+  async function buildPublishedOpenApiDocument() {
     const document = await openapi.buildDocument()
     const paths = structuredClone(document.paths) as typeof document.paths
     // The loader retains one path per controller method; these routes share the embed handlers.
@@ -130,15 +130,6 @@ if (process.env.OPENAPI_DOCS_ENABLED === 'true') {
         }
       }
     }
-    for (const path of Object.keys(paths)) {
-      if (
-        !path.startsWith('/api/v1/integrations/ai-chat/') &&
-        !path.startsWith('/api/v1/embed/ai-chat/')
-      ) {
-        delete paths[path]
-      }
-    }
-
     const operationTags = {
       integration: {
         name: '外部系统集成',
@@ -152,6 +143,9 @@ if (process.env.OPENAPI_DOCS_ENABLED === 'true') {
     const tags = new Set<string>()
     for (const [path, pathItem] of Object.entries(paths)) {
       if (!pathItem) continue
+      const isEmbedPath = path.startsWith('/api/v1/embed/ai-chat/')
+      const isIntegrationPath = path.startsWith('/api/v1/integrations/ai-chat/')
+      if (!isEmbedPath && !isIntegrationPath) continue
       for (const method of [
         'get',
         'put',
@@ -164,12 +158,10 @@ if (process.env.OPENAPI_DOCS_ENABLED === 'true') {
       ] as const) {
         const operation = pathItem[method]
         if (!operation) continue
-        const tag = path.startsWith('/api/v1/embed/ai-chat/')
-          ? operationTags.embed.name
-          : operationTags.integration.name
+        const tag = isEmbedPath ? operationTags.embed.name : operationTags.integration.name
         operation.tags = [tag]
         tags.add(tag)
-        operation.security = path.startsWith('/api/v1/embed/ai-chat/')
+        operation.security = isEmbedPath
           ? [{ integrationApiKey: [], embedSession: [] }]
           : [{ integrationApiKey: [] }]
         const seenParameters = new Set<string>()
@@ -196,11 +188,14 @@ if (process.env.OPENAPI_DOCS_ENABLED === 'true') {
       ...document,
       info: {
         ...document.info,
-        title: 'AI Assistant Integration API',
-        description: '第三方通过 X-API-Key 调用 AI 助手集成能力或嵌入式助手接口。',
+        title: 'API Starter Kit',
+        description: '全量后端 API 文档。受保护的接口仍需提供对应的用户 Bearer Token 或 API Key。',
       },
       paths,
-      tags: [operationTags.integration, operationTags.embed].filter(({ name }) => tags.has(name)),
+      tags: [
+        ...(document.tags ?? []),
+        ...[operationTags.integration, operationTags.embed].filter(({ name }) => tags.has(name)),
+      ],
     }
   }
 
@@ -217,7 +212,7 @@ if (process.env.OPENAPI_DOCS_ENABLED === 'true') {
       return response
         .status(200)
         .header('Content-Type', 'application/json')
-        .send(JSON.stringify(await buildApiKeyDocument()))
+        .send(JSON.stringify(await buildPublishedOpenApiDocument()))
     })
     .as('openapi.json')
   router
@@ -225,7 +220,7 @@ if (process.env.OPENAPI_DOCS_ENABLED === 'true') {
       return response
         .status(200)
         .header('Content-Type', 'application/yaml')
-        .send(YAML.stringify(await buildApiKeyDocument()))
+        .send(YAML.stringify(await buildPublishedOpenApiDocument()))
     })
     .as('openapi.yaml')
 }

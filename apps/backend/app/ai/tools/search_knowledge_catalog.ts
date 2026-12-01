@@ -61,7 +61,7 @@ export function createSearchKnowledgeCatalogTool(
     {
       name: 'search_knowledge_catalog',
       description:
-        'First stage of document knowledge retrieval. Search the knowledge-source catalog available to this Agent and return candidate documents without document excerpts. You must call this before search_knowledge; use the returned documentId values to choose the document scope for the second stage. Set limit when a broader result set is needed; the default is 12 and there is no application-defined maximum.',
+        'Find candidate knowledge documents available to this conversation based on the user question. Return document metadata only, without content excerpts. Call this before search_knowledge and use returned documentId values to select the scope for the content search. The default limit is 12; there is no application-defined maximum.',
       schema: z.object({
         query: z.string().trim().min(1),
         limit: z.number().int().positive().optional(),

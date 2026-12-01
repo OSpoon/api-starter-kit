@@ -24,6 +24,11 @@ const props = withDefaults(
 const { t } = useI18n()
 const markdownOptions = { registerDefaultPlugins: false }
 const markdownPlugins = [linkify(), security(), taskList()]
+const safeContent = computed(() =>
+  props.content
+    .replace(/!?\[([^\]]*)\]\(\s*<?file:\/\/[^)]*\)/gi, '$1')
+    .replace(/\bfile:\/\/[^\s<>)]+/gi, '')
+)
 
 const isWaiting = computed(
   () =>
@@ -43,14 +48,14 @@ const isError = computed(() => props.status === 'error')
   <div v-else class="ai-message-content-markdown" :class="{ 'ai-message-content-error': isError }">
     <Suspense>
       <Markdown
-        :value="content"
+        :value="safeContent"
         :options="markdownOptions"
         :plugins="markdownPlugins"
         :streaming="isStreaming"
         :caret="isStreaming"
       />
       <template #fallback>
-        <div class="comark-content">{{ content }}</div>
+        <div class="comark-content">{{ safeContent }}</div>
       </template>
     </Suspense>
   </div>

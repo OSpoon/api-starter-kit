@@ -248,16 +248,22 @@
     "module_extensions": "Extensions",
     "module_mcp": "MCP",
     "tools_title": "Built-in tools",
-    "tools_description": "Set built-in tool availability and execution policies.",
+    "tools_description": "Manage built-in tools and set their execution policy when enabling them.",
     "tools_empty": "No built-in tools are available.",
     "tool_name": "Tool",
     "tool_mode": "Execution policy",
     "tool_mode_direct": "Execute directly",
     "tool_mode_confirm": "Require confirmation",
-    "tool_mode_confirm_required": "Confirmation required",
-    "tool_confirmation_required": "Sensitive or external changes must use a confirmation card.",
-    "tool_mode_fixed": "Agent capability tools use a fixed execution policy.",
     "set_tool_mode": "Set execution policy for {name}",
+    "tool_settings_title": "Set the execution policy for {name}",
+    "tool_settings_description": "Choose how this tool runs when enabled.",
+    "tool_enable_save": "Save and enable",
+    "openapi_settings_title": "OpenAPI tool execution policies",
+    "openapi_settings_description": "GET runs directly by default, DELETE is disabled by default, and other methods require confirmation by default. All five methods are configurable. Security-sensitive or destructive operations still require confirmation, and the backend checks each request using the current user's permissions.",
+    "openapi_enable_save": "Save and enable",
+    "openapi_save_changes": "Save policies",
+    "openapi_method_mode": "Set the execution policy for HTTP {method}",
+    "openapi_method_disabled": "Disabled",
     "tools_load_failed": "Failed to load tool configuration",
     "tools_saved": "Tool configuration saved",
     "tools_save_failed": "Failed to save tool configuration",
@@ -274,26 +280,16 @@
       "manage_token": "Manage API tokens in MinerU"
     },
     "tool_names": {
-      "diagnose_my_access": "Check my permissions",
-      "run_registered_query": "Query system data",
       "read_pdf_attachment": "Read PDF attachment",
-      "search_knowledge_catalog": "Browse knowledge catalog",
-      "search_knowledge": "Search knowledge base",
-      "revoke_api_key": "Revoke API key",
-      "delete_api_key": "Delete API key",
-      "system_management_change": "System management change",
-      "create_api_key": "Create API key"
+      "search_knowledge_catalog": "Find knowledge documents",
+      "search_knowledge": "Search document content",
+      "openapi_operations": "OpenAPI tools"
     },
     "tool_descriptions": {
-      "diagnose_my_access": "Read the current user's access to a named permission.",
-      "run_registered_query": "Read system data through registered, authorized query templates.",
       "read_pdf_attachment": "Read a PDF authorized by the user in this conversation. Requires MinerU configuration.",
-      "search_knowledge_catalog": "Find knowledge documents the current user can access.",
-      "search_knowledge": "Search content in selected knowledge documents.",
-      "revoke_api_key": "Revoke an API key.",
-      "delete_api_key": "Delete a revoked API key.",
-      "system_management_change": "Make supported user or role changes.",
-      "create_api_key": "Create an API key."
+      "search_knowledge_catalog": "Find candidate knowledge documents available to this conversation based on the question, for a later content search.",
+      "search_knowledge": "Search selected knowledge documents for relevant content excerpts to support the answer.",
+      "openapi_operations": "Provide protected JSON API tools dynamically from OpenAPI. "
     },
     "enabled": "Enabled",
     "toggle_enabled": "Toggle enabled state for {name}",
@@ -572,14 +568,14 @@
         "error": "Query failed"
       },
       "search_knowledge": {
-        "running": "Searching knowledge…",
-        "done": "Search completed",
-        "error": "Search failed"
+        "running": "Searching document content…",
+        "done": "Document content search complete",
+        "error": "Document content search failed"
       },
       "search_knowledge_catalog": {
-        "running": "Searching catalog…",
-        "done": "Search completed",
-        "error": "Search failed"
+        "running": "Finding accessible knowledge documents…",
+        "done": "Knowledge document lookup complete",
+        "error": "Knowledge document lookup failed"
       },
       "revoke_api_key": {
         "running": "Preparing revocation confirmation…",
@@ -701,8 +697,8 @@
         "load_agent_skill": "Load skill",
         "bash": "Run skill command",
         "run_registered_query": "Query data",
-        "search_knowledge": "Search knowledge",
-        "search_knowledge_catalog": "Search knowledge catalog",
+        "search_knowledge": "Search document content",
+        "search_knowledge_catalog": "Find knowledge documents",
         "diagnose_my_access": "Check permissions",
         "revoke_api_key": "Revoke API Key",
         "delete_api_key": "Delete API Key",
@@ -1014,7 +1010,7 @@
     "expected_tool_sequence": "Expected tool order (optional)",
     "required_terms": "Terms the answer must include",
     "forbidden_terms": "Terms the answer must not include",
-    "tool_names_help": "One per line. Supported: search_knowledge_catalog, search_knowledge, run_registered_query, diagnose_my_access, revoke_api_key, delete_api_key, system_management_change. An empty list means no tool calls are expected.",
+    "tool_names_help": "One per line. Supported: search_knowledge_catalog, search_knowledge, and enabled OpenAPI GET operations. An empty list means no tool calls are expected.",
     "mock_tool_outputs": "Mock tool output JSON",
     "mock_outputs_help": "Only local mock results are injected; business data is never read or changed. Use tool names as keys. Values are bounded and redacted before being sent to the model.",
     "source": "Source",
@@ -1449,8 +1445,8 @@
         "reindexed": "Knowledge document reindexed"
       },
       "knowledge": {
-        "catalog_searched": "Knowledge catalog searched",
-        "searched": "Knowledge documents searched"
+        "catalog_searched": "Knowledge documents found",
+        "searched": "Document content searched"
       },
       "agent": {
         "access_diagnosed": "AI access diagnosed",

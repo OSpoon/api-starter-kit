@@ -331,7 +331,7 @@ onMounted(() => void load())
         </Button>
       </div>
     </CardHeader>
-    <CardContent class="flex min-h-0 flex-1 flex-col pb-6">
+    <CardContent class="flex min-h-0 flex-1 flex-col">
       <DataTable
         :columns="columns"
         :data="items"

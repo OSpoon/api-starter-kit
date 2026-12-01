@@ -26,6 +26,18 @@ export const updateAiAgentConfigurationValidator = vine.compile(
       )
       .minLength(builtInAiAgentToolNames.length - 1)
       .maxLength(builtInAiAgentToolNames.length),
+    openapi: vine
+      .object({
+        enabled: vine.boolean(),
+        methodModes: vine.object({
+          GET: vine.enum(['disabled', 'direct', 'confirm'] as const),
+          POST: vine.enum(['disabled', 'direct', 'confirm'] as const),
+          PUT: vine.enum(['disabled', 'direct', 'confirm'] as const),
+          PATCH: vine.enum(['disabled', 'direct', 'confirm'] as const),
+          DELETE: vine.enum(['disabled', 'direct', 'confirm'] as const),
+        }),
+      })
+      .optional(),
   })
 )
 

@@ -81,8 +81,17 @@ export interface AgentToolSetting {
   requiresConfirmation: boolean
 }
 
+export type AgentOpenApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+export type AgentOpenApiMethodMode = 'direct' | 'confirm' | 'disabled'
+
+export interface AgentOpenApiToolConfiguration {
+  enabled: boolean
+  methodModes: Record<AgentOpenApiMethod, AgentOpenApiMethodMode>
+}
+
 export interface AgentToolConfiguration {
   tools: AgentToolSetting[]
+  openapi: AgentOpenApiToolConfiguration
   mineru: { source: 'web' | null; maskedToken: string | null }
 }
 
@@ -179,12 +188,16 @@ export async function getAgentTools(token: string | null) {
   )
 }
 
-export async function updateAgentTools(token: string | null, tools: AgentToolSetting[]) {
+export async function updateAgentTools(
+  token: string | null,
+  tools: AgentToolSetting[],
+  openapi: AgentOpenApiToolConfiguration
+) {
   return readItem(
     await apiRequest<ApiEnvelope<AgentToolConfiguration>>('/api/v1/system/agent-config', {
       method: 'PUT',
       token,
-      body: JSON.stringify({ tools }),
+      body: JSON.stringify({ tools, openapi }),
     })
   )
 }

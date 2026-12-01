@@ -224,7 +224,7 @@ onMounted(() => void load())
         <RefreshCw class="size-4" :class="{ 'animate-spin': loading }" />
       </Button>
     </CardHeader>
-    <CardContent class="flex min-h-0 flex-1 flex-col gap-4 pb-6">
+    <CardContent class="flex min-h-0 flex-1 flex-col gap-4">
       <form class="flex flex-wrap items-end gap-2" @submit.prevent="requestInstall">
         <div class="min-w-64 flex-1 space-y-2">
           <Label for="pi-extension-package-source">
