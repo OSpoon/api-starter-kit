@@ -2,7 +2,6 @@
 import type { SelectContentEmits, SelectContentProps } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
 import { SelectContent, SelectPortal, SelectViewport, useForwardPropsEmits } from 'reka-ui'
-import { useOverlayPortal } from '@/lib/overlay-portal'
 import { cn } from '@/lib/utils'
 import { SelectScrollDownButton, SelectScrollUpButton } from '.'
 
@@ -21,12 +20,10 @@ const emits = defineEmits<SelectContentEmits>()
 const delegatedProps = reactiveOmit(props, 'class')
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
-
-const { portalTo, disablePortal } = useOverlayPortal()
 </script>
 
 <template>
-  <SelectPortal :to="portalTo" :disabled="disablePortal">
+  <SelectPortal>
     <SelectContent
       data-slot="select-content"
       v-bind="{ ...$attrs, ...forwarded }"

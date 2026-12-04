@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Eye, Plus, RefreshCw } from '@lucide/vue'
+import { Eye, Pencil, Plus, RefreshCw, Trash2 } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { h } from 'vue'
 import { toast } from 'vue-sonner'
@@ -49,6 +49,7 @@ const configurationOpen = ref(false)
 const toolsOpen = ref(false)
 const currentConfiguration = ref<AgentMcpConfigurationDocument>({ mcpServers: {} })
 const pendingConfiguration = ref<AgentMcpConfigurationDocument | null>(null)
+const editingServerName = ref<string | null>(null)
 const selectedServer = ref<AgentMcpServer | null>(null)
 const selectedRuntime = computed(() =>
   selectedServer.value ? runtime.value[selectedServer.value.id] : undefined
@@ -99,9 +100,10 @@ async function load(nextPage = page.value) {
   }
 }
 
-async function openConfiguration() {
+async function openConfiguration(server: AgentMcpServer | null = null) {
   try {
     currentConfiguration.value = await getAgentMcpConfiguration(auth.token)
+    editingServerName.value = server?.name ?? null
     configurationOpen.value = true
   } catch (error) {
     toast.error(error instanceof Error ? error.message : t('agent_config.mcp_load_failed'))
@@ -119,6 +121,25 @@ function saveConfiguration(next: AgentMcpConfigurationDocument) {
     return
   }
   void persistConfiguration(next)
+}
+
+async function removeServer(name: string) {
+  if (saving.value) return
+  saving.value = true
+  try {
+    currentConfiguration.value = await getAgentMcpConfiguration(auth.token)
+    if (!(name in currentConfiguration.value.mcpServers)) {
+      await load()
+      return
+    }
+    const next = { ...currentConfiguration.value.mcpServers }
+    delete next[name]
+    saveConfiguration({ mcpServers: next })
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : t('agent_config.mcp_load_failed'))
+  } finally {
+    saving.value = false
+  }
 }
 
 async function persistConfiguration(configuration: AgentMcpConfigurationDocument) {
@@ -293,6 +314,30 @@ const columns = computed<ColumnDef<AgentMcpServer>[]>(() => [
           },
           () => h(Eye, { class: 'size-4' })
         ),
+        h(
+          Button,
+          {
+            variant: 'ghost',
+            size: 'icon',
+            title: t('agent_config.mcp_edit_server'),
+            'aria-label': t('agent_config.mcp_edit_server'),
+            disabled: !can('agent-config:update') || loading.value || saving.value,
+            onClick: () => void openConfiguration(row.original),
+          },
+          () => h(Pencil, { class: 'size-4' })
+        ),
+        h(
+          Button,
+          {
+            variant: 'ghost',
+            size: 'icon',
+            title: t('agent_config.mcp_remove_server'),
+            'aria-label': t('agent_config.mcp_remove_server'),
+            disabled: !can('agent-config:update') || loading.value || saving.value,
+            onClick: () => removeServer(row.original.name),
+          },
+          () => h(Trash2, { class: 'size-4 text-destructive' })
+        ),
       ]),
   },
 ])
@@ -327,7 +372,7 @@ onMounted(() => void load())
           :disabled="!can('agent-config:update') || saving"
           @click="openConfiguration"
         >
-          <Plus class="size-4" />{{ t('agent_config.mcp_configuration_title') }}
+          <Plus class="size-4" />{{ t('agent_config.mcp_add_server') }}
         </Button>
       </div>
     </CardHeader>
@@ -346,6 +391,13 @@ onMounted(() => void load())
   <AgentMcpDialog
     v-model:open="configurationOpen"
     :configuration="currentConfiguration"
+    :server-name="editingServerName"
+    :environment-configured="
+      items.find((item) => item.name === editingServerName)?.environmentConfigured ?? false
+    "
+    :headers-configured="
+      items.find((item) => item.name === editingServerName)?.headersConfigured ?? false
+    "
     :saving="saving"
     @save="saveConfiguration"
   />
