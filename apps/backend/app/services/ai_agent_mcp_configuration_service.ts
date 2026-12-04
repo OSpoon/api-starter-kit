@@ -10,6 +10,7 @@ import AiAgentConfiguration, {
 } from '#models/ai_agent_configuration'
 
 export type AiAgentMcpServer = AiAgentMcpServerConfiguration & { name: string }
+export type AiAgentMcpToolExecutionMode = 'direct' | 'confirm'
 
 export type AiAgentMcpReconnectConfiguration = {
   initialDelayMs?: number
@@ -19,6 +20,7 @@ export type AiAgentMcpReconnectConfiguration = {
 
 export type AiAgentMcpProcessConfiguration =
   | {
+      id?: string
       type?: 'stdio'
       description?: string
       enabled?: boolean
@@ -27,6 +29,8 @@ export type AiAgentMcpProcessConfiguration =
       args: string[]
       cwd?: string | null
       environment?: Record<string, string>
+      removeEnvironmentKeys?: string[]
+      removeHeaderNames?: string[]
       inheritEnv?: boolean
       stderr?: 'pipe' | 'inherit'
       maxMessageBytes?: number
@@ -34,12 +38,15 @@ export type AiAgentMcpProcessConfiguration =
       closeTimeoutMs?: number
     }
   | {
+      id?: string
       type?: 'http' | 'streamable-http'
       description?: string
       enabled?: boolean
       timeout?: number
       url: string
       headers?: Record<string, string>
+      removeEnvironmentKeys?: string[]
+      removeHeaderNames?: string[]
       openGetStream?: boolean
       maxMessageBytes?: number
       reconnect?: AiAgentMcpReconnectConfiguration
@@ -182,6 +189,20 @@ export function decryptAiAgentMcpSecrets(encryptedSecrets: string | null | undef
   }
 }
 
+function updateAiAgentMcpSecrets(
+  stored: string | null | undefined,
+  updates: Record<string, string>,
+  removeKeys: string[],
+  supplied: boolean
+) {
+  if (!supplied && !removeKeys.length) return stored ?? null
+  if (supplied && !Object.keys(updates).length && !removeKeys.length) return null
+  const secrets = { ...decryptAiAgentMcpSecrets(stored) }
+  for (const key of removeKeys) delete secrets[key]
+  Object.assign(secrets, updates)
+  return encryptAiAgentMcpSecrets(secrets)
+}
+
 export function serializeAiAgentMcpServer(server: AiAgentMcpServer) {
   const transport = server.transport ?? 'stdio'
   return {
@@ -275,11 +296,14 @@ export async function getAiAgentMcpConfiguration() {
           return [
             name,
             {
+              id: server.id,
               type: 'http',
               url: server.url ?? '',
               description: server.description,
               timeout: server.timeout,
               enabled: server.enabled,
+              environmentKeys: Object.keys(decryptAiAgentMcpSecrets(server.environment) ?? {}),
+              headerNames: Object.keys(decryptAiAgentMcpSecrets(server.headers) ?? {}),
               openGetStream: server.openGetStream,
               maxMessageBytes: server.maxMessageBytes,
               reconnect: server.reconnect,
@@ -289,11 +313,14 @@ export async function getAiAgentMcpConfiguration() {
         return [
           name,
           {
+            id: server.id,
             type: 'stdio',
             command: server.command ?? '',
             description: server.description,
             timeout: server.timeout,
             enabled: server.enabled,
+            environmentKeys: Object.keys(decryptAiAgentMcpSecrets(server.environment) ?? {}),
+            headerNames: Object.keys(decryptAiAgentMcpSecrets(server.headers) ?? {}),
             args: server.args ?? [],
             cwd: server.cwd ?? null,
             inheritEnv: server.inheritEnv ?? false,
@@ -317,7 +344,10 @@ export async function replaceAiAgentMcpConfiguration(
     for (const [name, input] of Object.entries(entries)) {
       if (!name.trim()) throw new Error('MCP 服务名称无效')
       const processConfiguration = assertAiAgentMcpConfiguration(input)
-      const existing = servers[name]
+      const existing = input.id
+        ? Object.values(servers).find((server) => server.id === input.id)
+        : servers[name]
+      if (input.id && !existing) throw new AiAgentMcpServerNotFoundError()
       const existingTransport = existing?.transport ?? 'stdio'
       if (processConfiguration.type === 'http') {
         const headersSupplied = 'headers' in input && input.headers !== undefined
@@ -325,6 +355,7 @@ export async function replaceAiAgentMcpConfiguration(
           !existing ||
           existingTransport !== 'http' ||
           headersSupplied ||
+          Boolean(input.removeHeaderNames?.length) ||
           existing.url !== processConfiguration.url ||
           existing.timeout !== processConfiguration.timeout ||
           existing.openGetStream !== processConfiguration.openGetStream ||
@@ -340,10 +371,19 @@ export async function replaceAiAgentMcpConfiguration(
           openGetStream: processConfiguration.openGetStream,
           maxMessageBytes: processConfiguration.maxMessageBytes,
           reconnect: processConfiguration.reconnect,
-          headers:
-            !headersSupplied && existingTransport === 'http'
-              ? (existing?.headers ?? null)
-              : encryptAiAgentMcpSecrets(processConfiguration.headers),
+          toolExecutionModes: existing?.toolExecutionModes,
+          headers: updateAiAgentMcpSecrets(
+            existing?.headers,
+            processConfiguration.headers,
+            input.removeHeaderNames ?? [],
+            headersSupplied
+          ),
+          environment: updateAiAgentMcpSecrets(
+            existing?.environment,
+            {},
+            input.removeEnvironmentKeys ?? [],
+            false
+          ),
           enabled: processConfiguration.enabled ?? existing?.enabled ?? false,
           updatedAt: now,
         }
@@ -353,6 +393,7 @@ export async function replaceAiAgentMcpConfiguration(
           !existing ||
           existingTransport !== 'stdio' ||
           environmentSupplied ||
+          Boolean(input.removeEnvironmentKeys?.length) ||
           existing.command !== processConfiguration.command ||
           existing.timeout !== processConfiguration.timeout ||
           existing.cwd !== (processConfiguration.cwd ?? null) ||
@@ -375,10 +416,19 @@ export async function replaceAiAgentMcpConfiguration(
           maxMessageBytes: processConfiguration.maxMessageBytes,
           maxStderrBytes: processConfiguration.maxStderrBytes,
           closeTimeoutMs: processConfiguration.closeTimeoutMs,
-          environment:
-            !environmentSupplied && existingTransport === 'stdio'
-              ? (existing?.environment ?? null)
-              : encryptAiAgentMcpSecrets(processConfiguration.environment),
+          toolExecutionModes: existing?.toolExecutionModes,
+          environment: updateAiAgentMcpSecrets(
+            existing?.environment,
+            processConfiguration.environment,
+            input.removeEnvironmentKeys ?? [],
+            environmentSupplied
+          ),
+          headers: updateAiAgentMcpSecrets(
+            existing?.headers,
+            {},
+            input.removeHeaderNames ?? [],
+            false
+          ),
           enabled: processConfiguration.enabled ?? existing?.enabled ?? false,
           updatedAt: now,
         }
@@ -404,4 +454,21 @@ export async function updateAiAgentMcpServer(id: string, input: { enabled: boole
 
 export async function getAiAgentMcpServer(id: string) {
   return serverFromConfiguration(await readMcpServers(), id)
+}
+
+export async function setAiAgentMcpToolExecutionMode(
+  serverId: string,
+  toolName: string,
+  mode: AiAgentMcpToolExecutionMode
+) {
+  return mutateMcpServers((servers) => {
+    const server = serverFromConfiguration(servers, serverId)
+    const configuration = servers[server.name]!
+    configuration.toolExecutionModes = {
+      ...(configuration.toolExecutionModes ?? {}),
+      [toolName]: mode,
+    }
+    configuration.updatedAt = new Date().toISOString()
+    return { toolName, mode }
+  })
 }

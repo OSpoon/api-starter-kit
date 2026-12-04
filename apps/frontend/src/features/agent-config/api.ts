@@ -134,7 +134,10 @@ export interface AgentMcpTool {
   execution?: { taskSupport?: 'forbidden' | 'optional' | 'required'; [key: string]: unknown }
   meta?: Record<string, unknown>
   readOnlyHint: boolean
+  executionMode: 'direct' | 'confirm'
 }
+
+export type AgentMcpToolExecutionMode = AgentMcpTool['executionMode']
 
 export interface AgentMcpCapabilities {
   tools: boolean
@@ -158,8 +161,13 @@ export interface AgentMcpServer {
   updatedAt: string
 }
 
-export type AgentMcpProcessConfiguration = Record<string, unknown> &
-  (
+export type AgentMcpProcessConfiguration = Record<string, unknown> & {
+  id?: string
+  environmentKeys?: string[]
+  headerNames?: string[]
+  removeEnvironmentKeys?: string[]
+  removeHeaderNames?: string[]
+} & (
     | { type?: 'stdio'; command: string; args?: string[] }
     | { type?: 'http' | 'streamable-http'; url: string }
   )
@@ -288,6 +296,20 @@ export async function discoverAgentMcpTools(token: string | null, id: string) {
       method: 'POST',
       token,
     })
+  )
+}
+
+export async function updateAgentMcpToolExecutionMode(
+  token: string | null,
+  id: string,
+  toolName: string,
+  mode: AgentMcpToolExecutionMode
+) {
+  return readItem(
+    await apiRequest<ApiEnvelope<{ toolName: string; mode: AgentMcpToolExecutionMode }>>(
+      `/api/v1/system/agent-config/mcp-servers/${encodeURIComponent(id)}/tool-execution-mode`,
+      { method: 'PUT', token, body: JSON.stringify({ toolName, mode }) }
+    )
   )
 }
 

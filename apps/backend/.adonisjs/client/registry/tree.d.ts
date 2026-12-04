@@ -101,6 +101,7 @@ export interface ApiDefinition {
     mcpConfiguration: typeof routes['agent_configurations.mcp_configuration']
     updateMcpConfiguration: typeof routes['agent_configurations.update_mcp_configuration']
     updateMcpServer: typeof routes['agent_configurations.update_mcp_server']
+    updateMcpToolExecutionMode: typeof routes['agent_configurations.update_mcp_tool_execution_mode']
     discoverMcpTools: typeof routes['agent_configurations.discover_mcp_tools']
   }
   agentConfig: {

@@ -71,6 +71,7 @@ export type ScannedRoutes = {
     'agent_configurations.mcp_configuration': { paramsTuple?: []; params?: {} }
     'agent_configurations.update_mcp_configuration': { paramsTuple?: []; params?: {} }
     'agent_configurations.update_mcp_server': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent_configurations.update_mcp_tool_execution_mode': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent_configurations.discover_mcp_tools': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'im_configurations.index': { paramsTuple?: []; params?: {} }
     'im_configurations.store': { paramsTuple?: []; params?: {} }
@@ -320,6 +321,7 @@ export type ScannedRoutes = {
     'agent_configurations.update_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
     'agent_configurations.update_mcp_configuration': { paramsTuple?: []; params?: {} }
     'agent_configurations.update_mcp_server': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent_configurations.update_mcp_tool_execution_mode': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'im_configurations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'knowledge_documents.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'users.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

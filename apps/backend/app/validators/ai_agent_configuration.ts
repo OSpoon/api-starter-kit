@@ -93,6 +93,7 @@ const mcpReconnectConfiguration = vine.object({
 })
 
 const stdioMcpServerConfiguration = vine.object({
+  id: vine.string().uuid().optional(),
   type: vine.enum(['stdio'] as const).optional(),
   ...mcpCommonConfiguration,
   command: vine
@@ -115,6 +116,8 @@ const stdioMcpServerConfiguration = vine.object({
       }
     })
     .optional(),
+  removeEnvironmentKeys: vine.array(vine.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/)).optional(),
+  removeHeaderNames: vine.array(vine.string().regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/)).optional(),
   inheritEnv: vine.boolean().optional(),
   stderr: vine.enum(['pipe', 'inherit'] as const).optional(),
   maxMessageBytes: mcpMessageBytes(),
@@ -123,6 +126,7 @@ const stdioMcpServerConfiguration = vine.object({
 })
 
 const httpMcpServerConfiguration = vine.object({
+  id: vine.string().uuid().optional(),
   type: vine.enum(['http', 'streamable-http'] as const).optional(),
   ...mcpCommonConfiguration,
   url: vine
@@ -132,6 +136,8 @@ const httpMcpServerConfiguration = vine.object({
     .url({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
     .use(validMcpHttpUrl()),
   headers: mcpHeaders.optional(),
+  removeEnvironmentKeys: vine.array(vine.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/)).optional(),
+  removeHeaderNames: vine.array(vine.string().regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/)).optional(),
   openGetStream: vine.boolean().optional(),
   maxMessageBytes: mcpMessageBytes(),
   reconnect: mcpReconnectConfiguration.optional(),
@@ -158,6 +164,18 @@ export const updateAiAgentMcpConfigurationValidator = vine.compile(
 
 export const updateAiAgentMcpServerValidator = vine.compile(
   vine.object({ enabled: vine.boolean() })
+)
+
+export const updateAiAgentMcpToolExecutionModeValidator = vine.compile(
+  vine.object({
+    toolName: vine
+      .string()
+      .trim()
+      .minLength(1)
+      .maxLength(256)
+      .regex(/^[^\0]+$/),
+    mode: vine.enum(['direct', 'confirm'] as const),
+  })
 )
 
 export const aiAgentMcpServerIdValidator = vine.compile(

@@ -9,6 +9,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import {
   ApiBody,
   ApiOperation,
+  ApiParam,
   ApiQuery,
   ApiResponse,
   ApiSecurity,
@@ -25,6 +26,7 @@ import {
   listAiAgentMcpServers,
   replaceAiAgentMcpConfiguration,
   serializeAiAgentMcpServer,
+  setAiAgentMcpToolExecutionMode,
   updateAiAgentMcpServer,
 } from '#services/ai_agent_mcp_configuration_service'
 import { discoverAiAgentMcpServer } from '#services/ai_agent_mcp_service'
@@ -58,6 +60,7 @@ import {
   updateAiAgentConfigurationValidator,
   updateAiAgentMcpConfigurationValidator,
   updateAiAgentMcpServerValidator,
+  updateAiAgentMcpToolExecutionModeValidator,
   updateAiAgentSkillValidator,
   updateMineruTokenValidator,
 } from '#validators/ai_agent_configuration'
@@ -526,7 +529,7 @@ export default class AgentConfigurationsController {
   @ApiOperation({ summary: '获取共享 MCP 服务配置' })
   @ApiResponse({
     status: 200,
-    description: '返回 stdio 或 Streamable HTTP 配置；不包含环境变量或请求头值',
+    description: '返回 stdio 或 Streamable HTTP 配置及已保存密钥名称；不包含环境变量或请求头值',
     schema: dataEnvelope({
       type: 'object',
       required: ['mcpServers'],
@@ -537,8 +540,17 @@ export default class AgentConfigurationsController {
             oneOf: [
               {
                 type: 'object',
-                required: ['type', 'command', 'args', 'cwd'],
+                required: [
+                  'id',
+                  'type',
+                  'command',
+                  'args',
+                  'cwd',
+                  'environmentKeys',
+                  'headerNames',
+                ],
                 properties: {
+                  id: { type: 'string', format: 'uuid' },
                   type: { type: 'string', enum: ['stdio'] },
                   description: { type: 'string' },
                   enabled: { type: 'boolean' },
@@ -548,6 +560,8 @@ export default class AgentConfigurationsController {
                   cwd: { type: 'string', nullable: true },
                   inheritEnv: { type: 'boolean' },
                   stderr: { type: 'string', enum: ['pipe', 'inherit'] },
+                  environmentKeys: { type: 'array', items: { type: 'string' } },
+                  headerNames: { type: 'array', items: { type: 'string' } },
                   maxMessageBytes: { type: 'integer', minimum: 1 },
                   maxStderrBytes: { type: 'integer', minimum: 1 },
                   closeTimeoutMs: { type: 'integer', minimum: 0 },
@@ -555,13 +569,16 @@ export default class AgentConfigurationsController {
               },
               {
                 type: 'object',
-                required: ['type', 'url'],
+                required: ['id', 'type', 'url', 'environmentKeys', 'headerNames'],
                 properties: {
+                  id: { type: 'string', format: 'uuid' },
                   type: { type: 'string', enum: ['http', 'streamable-http'] },
                   description: { type: 'string' },
                   enabled: { type: 'boolean' },
                   timeout: { type: 'number', minimum: 0, exclusiveMinimum: true },
                   url: { type: 'string', format: 'uri' },
+                  environmentKeys: { type: 'array', items: { type: 'string' } },
+                  headerNames: { type: 'array', items: { type: 'string' } },
                   openGetStream: { type: 'boolean' },
                   maxMessageBytes: { type: 'integer', minimum: 1 },
                   reconnect: {
@@ -587,7 +604,7 @@ export default class AgentConfigurationsController {
   @ApiOperation({
     summary: '替换共享 MCP 服务配置',
     description:
-      '支持 pi-mcp 的 stdio 与 Streamable HTTP 字段，包括 description、enabled 和 timeout。env 与 headers 会加密保存且不会回显；省略时保留已保存的对应密钥，传空对象时清除。',
+      '支持 pi-mcp 的 stdio 与 Streamable HTTP 字段，包括 description、enabled 和 timeout。编辑时传入 id 以更新同一服务（可改名或切换类型），新增时省略 id。env 与 headers 会加密保存且不会回显；传入变量按名称合并，removeEnvironmentKeys/removeHeaderNames 用于删除单项，传空对象时清除全部。',
   })
   @ApiBody({ type: () => updateAiAgentMcpConfigurationValidator, required: true })
   @ApiResponse({
@@ -604,6 +621,11 @@ export default class AgentConfigurationsController {
     description: '传输类型、命令、参数、URL、环境变量或请求头无效',
     schema: errorResponseSchema,
   })
+  @ApiResponse({
+    status: 404,
+    description: '待编辑的 MCP 服务已不存在',
+    schema: errorResponseSchema,
+  })
   async updateMcpConfiguration(ctx: HttpContext) {
     const payload = await updateAiAgentMcpConfigurationValidator.validate(ctx.request.body())
     const entries = Object.fromEntries(
@@ -611,17 +633,21 @@ export default class AgentConfigurationsController {
         name,
         server.type === 'http' || server.type === 'streamable-http' || 'url' in server
           ? {
+              id: server.id,
               type: 'http' as const,
               description: server.description,
               enabled: server.enabled,
               timeout: server.timeout,
               url: server.url,
               headers: server.headers,
+              removeEnvironmentKeys: server.removeEnvironmentKeys,
+              removeHeaderNames: server.removeHeaderNames,
               openGetStream: server.openGetStream,
               maxMessageBytes: server.maxMessageBytes,
               reconnect: server.reconnect,
             }
           : {
+              id: server.id,
               type: 'stdio' as const,
               description: server.description,
               enabled: server.enabled,
@@ -630,6 +656,8 @@ export default class AgentConfigurationsController {
               args: server.args ?? [],
               cwd: server.cwd,
               environment: server.env,
+              removeEnvironmentKeys: server.removeEnvironmentKeys,
+              removeHeaderNames: server.removeHeaderNames,
               inheritEnv: server.inheritEnv,
               stderr: server.stderr,
               maxMessageBytes: server.maxMessageBytes,
@@ -671,10 +699,64 @@ export default class AgentConfigurationsController {
     return ctx.serialize(server)
   }
 
+  @ApiOperation({
+    summary: '更新 MCP 工具执行方式',
+    description:
+      '直接执行或确认执行会保存为逐工具设置；新发现的工具以 MCP readOnlyHint 作为初始方式。',
+  })
+  @ApiParam({
+    name: 'id',
+    schema: { type: 'string', minLength: 1, maxLength: 64, pattern: /^[^/\\\0]+$/.source },
+  })
+  @ApiBody({
+    required: true,
+    schema: {
+      type: 'object',
+      required: ['toolName', 'mode'],
+      properties: {
+        toolName: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 256,
+          pattern: /^[^\0]+$/.source,
+        },
+        mode: { type: 'string', enum: ['direct', 'confirm'] },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: '已保存的 MCP 工具执行方式',
+    schema: dataEnvelope({
+      type: 'object',
+      required: ['toolName', 'mode'],
+      properties: {
+        toolName: { type: 'string' },
+        mode: { type: 'string', enum: ['direct', 'confirm'] },
+      },
+    }),
+  })
+  @ApiResponse({ status: 403, description: '无权更新 MCP 配置', schema: errorResponseSchema })
+  @ApiResponse({ status: 404, description: 'MCP 服务不存在', schema: errorResponseSchema })
+  @ApiResponse({ status: 422, description: '工具名称或执行方式无效', schema: errorResponseSchema })
+  async updateMcpToolExecutionMode(ctx: HttpContext) {
+    const payload = await updateAiAgentMcpToolExecutionModeValidator.validate(ctx.request.body())
+    const { id } = await aiAgentMcpServerIdValidator.validate({ id: ctx.request.param('id') })
+    const result = await setAiAgentMcpToolExecutionMode(id, payload.toolName, payload.mode)
+    await recordAuditEvent(ctx, {
+      actorUserId: ctx.auth.getUserOrFail().id,
+      action: 'agent.mcp_tool_execution_mode_updated',
+      targetType: 'mcp_server_tool',
+      targetId: `${id}:${payload.toolName}`,
+      metadata: { mode: payload.mode },
+    })
+    return ctx.serialize(result)
+  }
+
   @ApiOperation({ summary: '启动 MCP 服务并读取其工具目录' })
   @ApiResponse({
     status: 200,
-    description: 'MCP 工具名称、说明、完整参数与返回 schema、annotations、execution 和扩展元数据',
+    description: 'MCP 工具名称、说明、执行方式和只读标记',
     schema: dataEnvelope({
       type: 'object',
       required: ['tools', 'capabilities', 'server'],
@@ -692,7 +774,7 @@ export default class AgentConfigurationsController {
           type: 'array',
           items: {
             type: 'object',
-            required: ['name', 'description', 'inputSchema', 'readOnlyHint'],
+            required: ['name', 'description', 'inputSchema', 'readOnlyHint', 'executionMode'],
             properties: {
               name: { type: 'string' },
               title: { type: 'string' },
@@ -703,6 +785,7 @@ export default class AgentConfigurationsController {
               execution: { type: 'object', additionalProperties: true },
               meta: { type: 'object', additionalProperties: true },
               readOnlyHint: { type: 'boolean' },
+              executionMode: { type: 'string', enum: ['direct', 'confirm'] },
             },
           },
         },

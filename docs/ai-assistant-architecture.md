@@ -25,7 +25,7 @@ flowchart TB
 - 内置工具、查询、操作和技能通过现有 registry 接入；技能内容是非可信输入，不能定义权限或替代工具契约。
 - OpenAPI registry 在运行时读取 backend 构建的完整 OpenAPI document，不生成工具源码；公开 `/api-docs` 也列出全部 API。工具仅注册 `/api/v1` 下带 Bearer 安全定义并支持 JSON 请求与响应的 GET、POST、PUT、PATCH、DELETE 操作。登录、集成、嵌入、聊天、Agent 配置、凭证/账户安全和媒体接口仍排除；系统权限查询通过现有 API 开放，后端每次请求仍按当前用户权限校验。内置工具页按 HTTP 动词配置禁用、直接执行或确认后执行，默认 GET 直接执行、DELETE 禁用、其他动词确认后执行；破坏性操作、API Key 变更和 AI 自动化/评估写入仍强制确认。执行时请求固定的 `APP_URL` 并转发当前用户 Bearer Token，使原 API 继续执行认证、Vine 校验和 Bouncer 权限判断；返回数据脱敏并限制在 96 KiB，操作记录审计日志。当前用户资料仅将角色和权限交给模型；审计日志移除 IP、User-Agent、metadata 和操作者邮箱。API Key 创建时原始密钥只经一次性凭据披露通道返回，不进入模型上下文。
 - 所有 Agent 会话都使用 Pi Coding Agent SDK。Pi 使用统一根目录 `PI_AGENT_HOME`，默认在 `apps/backend/storage/pi`；子目录 `agent/` 保存设置和由助手配置页管理的扩展包，`skills/` 保存应用管理的技能，`mcp/` 保存 MCP 工具输出；会话对话历史仍持久化在数据库。生产 Compose 对 agent 根提供持久可写目录，并将原有 `assistant-skills` 持久卷挂载到 `skills/`。扩展包通过 Pi 包管理器安装、移除和更新，配置精确 npm 版本；backend 强制离线加载，避免会话启动时联网更新。Pi 和当前集成均不提供扩展沙箱：扩展模块在 backend 进程内运行，具有服务进程权限；安装前必须审查源码。技能脚本使用独立 OS 沙箱，但该沙箱不约束扩展模块。Pi extension 注册的工具会加入会话供模型调用；与应用工具重名时拒绝加载，避免覆盖应用工具。SDK 不加载 Pi skills、prompt templates、themes、context files 或自带 coding tools。
-- MCP 支持管理员配置的 stdio 子进程和 Streamable HTTP。stdio 进程以 backend 用户身份运行且不经过技能 sandbox；HTTP 请求由 backend 发起。只配置可信程序和服务地址。工具声明 `readOnlyHint: true` 时直接执行，其他调用需用户确认。
+- MCP 支持管理员配置的 stdio 子进程和 Streamable HTTP。stdio 进程以 backend 用户身份运行且不经过技能 sandbox；HTTP 请求由 backend 发起。只配置可信程序和服务地址。每个工具可设置为直接执行或确认执行；新工具默认根据 `readOnlyHint` 初始化，之后以保存的逐工具策略为准。
 
 ## 提示词与工具描述的维护入口
 

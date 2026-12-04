@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import type { ColumnDef } from '@tanstack/vue-table'
 import { h } from 'vue'
+import { toast } from 'vue-sonner'
 
 import DataTable from '@/components/common/DataTable.vue'
+import DataTableFacetFilter from '@/components/common/DataTableFacetFilter.vue'
+import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
 import {
   Dialog,
   DialogContent,
@@ -10,13 +13,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import type {
-  AgentMcpCapabilities,
-  AgentMcpServer,
-  AgentMcpTool,
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  type AgentMcpCapabilities,
+  type AgentMcpServer,
+  type AgentMcpTool,
+  type AgentMcpToolExecutionMode,
+  updateAgentMcpToolExecutionMode,
 } from '@/features/agent-config/api'
+import { useAuthStore } from '@/stores/auth'
 
-defineProps<{
+const props = defineProps<{
   open: boolean
   server: AgentMcpServer | null
   tools: AgentMcpTool[]
@@ -25,93 +38,132 @@ defineProps<{
 }>()
 const emit = defineEmits<{
   'update:open': [value: boolean]
+  'tool-execution-mode-updated': [toolName: string, mode: AgentMcpToolExecutionMode]
 }>()
 const { t } = useI18n()
+const auth = useAuthStore()
+const search = ref('')
+const executionFilter = ref<string[]>([])
+const localTools = ref([...props.tools])
+const updatingToolNames = ref<string[]>([])
+const executionOptions = computed(() => [
+  { value: 'direct', label: t('agent_config.mcp_execution_direct') },
+  { value: 'confirm', label: t('agent_config.mcp_execution_confirm') },
+])
+const filteredTools = computed(() => {
+  const query = search.value.trim().toLocaleLowerCase()
+  return localTools.value.filter((tool) => {
+    const execution = tool.executionMode
+    const matchesSearch =
+      !query ||
+      [tool.name, tool.title, tool.description].some((value) =>
+        value?.toLocaleLowerCase().includes(query)
+      )
+    const matchesExecution =
+      !executionFilter.value.length || executionFilter.value.includes(execution)
+    return matchesSearch && matchesExecution
+  })
+})
+
+watch(
+  () => [props.open, props.server?.id] as const,
+  () => {
+    search.value = ''
+    executionFilter.value = []
+    localTools.value = [...props.tools]
+  }
+)
+
+watch(
+  () => props.tools,
+  (tools) => {
+    localTools.value = [...tools]
+  }
+)
+
+async function saveExecutionMode(tool: AgentMcpTool, mode: AgentMcpToolExecutionMode) {
+  if (!props.server || mode === tool.executionMode) return
+  updatingToolNames.value = [...updatingToolNames.value, tool.name]
+  try {
+    await updateAgentMcpToolExecutionMode(auth.token, props.server.id, tool.name, mode)
+    localTools.value = localTools.value.map((item) =>
+      item.name === tool.name ? { ...item, executionMode: mode } : item
+    )
+    emit('tool-execution-mode-updated', tool.name, mode)
+    toast.success(t('agent_config.mcp_tool_execution_mode_saved'))
+  } catch (error) {
+    toast.error(
+      error instanceof Error ? error.message : t('agent_config.mcp_tool_execution_mode_save_failed')
+    )
+  } finally {
+    updatingToolNames.value = updatingToolNames.value.filter((name) => name !== tool.name)
+  }
+}
 
 const columns = computed<ColumnDef<AgentMcpTool>[]>(() => [
   {
-    id: 'tool',
-    meta: { label: t('agent_config.tool_name') },
-    header: () => t('agent_config.tool_name'),
-    cell: ({ row }) =>
-      h('div', { class: 'min-w-0 space-y-1' }, [
-        h('div', { class: 'break-all font-medium' }, row.original.name),
-        ...(row.original.title
-          ? [h('p', { class: 'whitespace-normal text-xs font-medium' }, row.original.title)]
-          : []),
-        h(
-          'p',
-          { class: 'whitespace-pre-wrap break-words text-xs text-muted-foreground' },
-          row.original.description
-        ),
-      ]),
+    id: 'name',
+    meta: { label: t('agent_config.mcp_tool_name') },
+    header: () => t('agent_config.mcp_tool_name'),
+    cell: ({ row }) => h('div', { class: 'break-all font-medium' }, row.original.name),
   },
   {
-    id: 'inputSchema',
-    meta: { label: t('agent_config.mcp_input_schema') },
-    header: () => t('agent_config.mcp_input_schema'),
+    id: 'description',
+    meta: { label: t('agent_config.mcp_tool_description') },
+    header: () => t('agent_config.mcp_tool_description'),
     cell: ({ row }) =>
-      h('details', { class: 'max-w-sm' }, [
-        h('summary', { class: 'cursor-pointer text-sm' }, t('agent_config.mcp_view_schema')),
-        h(
-          'pre',
-          { class: 'max-h-60 overflow-auto whitespace-pre-wrap break-all text-xs' },
-          JSON.stringify(row.original.inputSchema, null, 2)
-        ),
-      ]),
-  },
-  {
-    id: 'outputSchema',
-    meta: { label: t('agent_config.mcp_output_schema') },
-    header: () => t('agent_config.mcp_output_schema'),
-    cell: ({ row }) =>
-      row.original.outputSchema
-        ? h('details', { class: 'max-w-sm' }, [
-            h('summary', { class: 'cursor-pointer text-sm' }, t('agent_config.mcp_view_schema')),
-            h(
-              'pre',
-              { class: 'max-h-60 overflow-auto whitespace-pre-wrap break-all text-xs' },
-              JSON.stringify(row.original.outputSchema, null, 2)
-            ),
-          ])
-        : '—',
-  },
-  {
-    id: 'metadata',
-    meta: { label: t('agent_config.mcp_metadata') },
-    header: () => t('agent_config.mcp_metadata'),
-    cell: ({ row }) =>
-      h('details', { class: 'max-w-sm' }, [
-        h('summary', { class: 'cursor-pointer text-sm' }, t('agent_config.mcp_view_metadata')),
-        h(
-          'pre',
-          { class: 'max-h-60 overflow-auto whitespace-pre-wrap break-all text-xs' },
-          JSON.stringify(
-            {
-              annotations: row.original.annotations,
-              execution: row.original.execution,
-              meta: row.original.meta,
-            },
-            null,
-            2
-          )
-        ),
-      ]),
+      h(
+        'p',
+        {
+          class: 'line-clamp-3 whitespace-pre-wrap break-words text-xs text-muted-foreground',
+          title: row.original.description,
+        },
+        [row.original.title, row.original.description].filter(Boolean).join(' · ')
+      ),
   },
   {
     id: 'execution',
     meta: { label: t('agent_config.mcp_execution') },
     header: () => t('agent_config.mcp_execution'),
-    cell: ({ row }) =>
-      h(
-        'span',
-        { class: 'text-muted-foreground' },
-        t(
-          row.original.readOnlyHint
-            ? 'agent_config.mcp_readonly_direct'
-            : 'agent_config.mcp_confirm_before_execute'
-        )
-      ),
+    cell: ({ row }) => {
+      const tool = row.original
+      return h(
+        Select,
+        {
+          modelValue: tool.executionMode,
+          disabled: updatingToolNames.value.includes(tool.name),
+          'onUpdate:modelValue': (value: unknown) => {
+            if (value === 'direct' || value === 'confirm') {
+              void saveExecutionMode(tool, value)
+            }
+          },
+        },
+        {
+          default: () => [
+            h(
+              SelectTrigger,
+              {
+                class: 'h-8 w-36',
+                'aria-label': t('agent_config.mcp_set_execution_mode', { name: tool.name }),
+              },
+              { default: () => h(SelectValue) }
+            ),
+            h(
+              SelectContent,
+              {},
+              {
+                default: () => [
+                  h(SelectItem, { value: 'direct' }, () => t('agent_config.mcp_execution_direct')),
+                  h(SelectItem, { value: 'confirm' }, () =>
+                    t('agent_config.mcp_execution_confirm')
+                  ),
+                ],
+              }
+            ),
+          ],
+        }
+      )
+    },
   },
 ])
 </script>
@@ -141,11 +193,24 @@ const columns = computed<ColumnDef<AgentMcpTool>[]>(() => [
           v-if="tools.length || !error"
           class="min-h-0 flex-1"
           :columns="columns"
-          :data="tools"
-          :show-search="false"
+          :data="filteredTools"
           :show-view="false"
-          :empty-message="t('agent_config.mcp_tools_empty')"
-        />
+          :empty-message="tools.length ? t('common.no_data') : t('agent_config.mcp_tools_empty')"
+        >
+          <template #filters>
+            <DataTableTextFilter
+              id="mcp-tool-search"
+              v-model="search"
+              :label="t('agent_config.mcp_tool_search')"
+              :placeholder="t('agent_config.mcp_tool_search_placeholder')"
+            />
+            <DataTableFacetFilter
+              v-model="executionFilter"
+              :label="t('agent_config.mcp_execution')"
+              :options="executionOptions"
+            />
+          </template>
+        </DataTable>
       </div>
     </DialogContent>
   </Dialog>

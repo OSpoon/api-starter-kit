@@ -3,11 +3,21 @@ import { test } from '@japa/runner'
 import { assertAiAgentMcpConfiguration } from '#services/ai_agent_mcp_configuration_service'
 import {
   normalizeAiAgentMcpTool,
+  resolveAiAgentMcpToolExecutionMode,
   toAiAgentMcpLlmContent,
   validateAiAgentMcpArguments,
 } from '#services/ai_agent_mcp_service'
 
 test.group('AI agent MCP tool support', () => {
+  test('uses the read-only hint as the default and never enables direct execution for other tools', ({
+    assert,
+  }) => {
+    assert.equal(resolveAiAgentMcpToolExecutionMode(true), 'direct')
+    assert.equal(resolveAiAgentMcpToolExecutionMode(true, 'confirm'), 'confirm')
+    assert.equal(resolveAiAgentMcpToolExecutionMode(false), 'confirm')
+    assert.equal(resolveAiAgentMcpToolExecutionMode(false, 'direct'), 'direct')
+  })
+
   test('accepts Pi transport settings beyond the former application limits', ({ assert }) => {
     const http = assertAiAgentMcpConfiguration({
       type: 'http',

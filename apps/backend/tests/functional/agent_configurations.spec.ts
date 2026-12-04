@@ -18,6 +18,10 @@ import Permission from '#models/permission'
 import Role from '#models/role'
 import User from '#models/user'
 import { generateInitialPassword } from '#security/user_credentials'
+import {
+  decryptAiAgentMcpSecrets,
+  replaceAiAgentMcpConfiguration,
+} from '#services/ai_agent_mcp_configuration_service'
 import { loadAiAgentSkill, removeAiAgentSkill } from '#services/ai_agent_skill_service'
 import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
 import { getMineruToken, updateMineruToken } from '#services/mineru_configuration_service'
@@ -54,6 +58,218 @@ test.group('Agent configuration', (group) => {
       .bearerToken(token)
       .json({ tools: [] })
     denied.assertStatus(403)
+
+    const deniedMcpMode = await client
+      .put('/api/v1/system/agent-config/mcp-servers/missing/tool-execution-mode')
+      .bearerToken(token)
+      .json({ toolName: 'read_status', mode: 'confirm' })
+    deniedMcpMode.assertStatus(403)
+  })
+
+  test('persists MCP tool execution modes and preserves them when server config changes', async ({
+    client,
+    assert,
+  }) => {
+    const token = await createActor(['agent-config:update'])
+    const [server] = await replaceAiAgentMcpConfiguration({
+      'system-info': { type: 'stdio', command: 'node', args: [], enabled: true },
+    })
+    assert.isDefined(server)
+
+    const endpoint = `/api/v1/system/agent-config/mcp-servers/${server!.id}/tool-execution-mode`
+    const confirmed = await client
+      .put(endpoint)
+      .bearerToken(token)
+      .json({ toolName: 'read_status', mode: 'confirm' })
+    confirmed.assertStatus(200)
+    const confirmedData = confirmed.body() as {
+      data: { toolName: string; mode: string }
+    }
+    assert.deepEqual(confirmedData.data, {
+      toolName: 'read_status',
+      mode: 'confirm',
+    })
+
+    const changed = await replaceAiAgentMcpConfiguration({
+      'system-info': { type: 'stdio', command: 'node', args: ['--version'], enabled: true },
+    })
+    assert.equal(changed[0]?.id === server!.id, false)
+    const stored = await AiAgentConfiguration.findOrFail(1)
+    assert.deepEqual(stored.mcpServers['system-info']?.toolExecutionModes, {
+      read_status: 'confirm',
+    })
+
+    const reset = await client
+      .put(`/api/v1/system/agent-config/mcp-servers/${changed[0]!.id}/tool-execution-mode`)
+      .bearerToken(token)
+      .json({ toolName: 'read_status', mode: 'direct' })
+    reset.assertStatus(200)
+    const resetData = reset.body() as { data: { toolName: string; mode: string } }
+    assert.deepEqual(resetData.data, { toolName: 'read_status', mode: 'direct' })
+    const resetStored = await AiAgentConfiguration.findOrFail(1)
+    assert.deepEqual(resetStored.mcpServers['system-info']?.toolExecutionModes, {
+      read_status: 'direct',
+    })
+  })
+
+  test('edits an MCP service by identity when renaming and switching transport', async ({
+    client,
+    assert,
+  }) => {
+    const token = await createActor(['agent-config:read', 'agent-config:update'])
+    const [server] = await replaceAiAgentMcpConfiguration({
+      'old-name': {
+        type: 'stdio',
+        command: 'node',
+        args: [],
+        environment: { SERVICE_TOKEN: 'secret-value' },
+        enabled: true,
+      },
+    })
+    assert.isDefined(server)
+
+    const mode = await client
+      .put(`/api/v1/system/agent-config/mcp-servers/${server!.id}/tool-execution-mode`)
+      .bearerToken(token)
+      .json({ toolName: 'read_status', mode: 'confirm' })
+    mode.assertStatus(200)
+
+    const current = await client
+      .get('/api/v1/system/agent-config/mcp-servers/configuration')
+      .bearerToken(token)
+    current.assertStatus(200)
+    const currentData = current.body().data as {
+      mcpServers: Record<string, { id: string; environmentKeys: string[]; environment?: unknown }>
+    }
+    const currentConfiguration = currentData.mcpServers['old-name']
+    assert.equal(currentConfiguration.id, server!.id)
+    assert.deepEqual(currentConfiguration.environmentKeys, ['SERVICE_TOKEN'])
+    assert.notProperty(currentConfiguration, 'environment')
+
+    const addedVariable = await client
+      .put('/api/v1/system/agent-config/mcp-servers/configuration')
+      .bearerToken(token)
+      .json({
+        mcpServers: {
+          'old-name': {
+            id: server!.id,
+            type: 'stdio',
+            command: 'node',
+            args: [],
+            env: { EXTRA_VALUE: 'second-secret' },
+            enabled: true,
+          },
+        },
+      })
+    addedVariable.assertStatus(200)
+    const addedVariableData = addedVariable.body().data as {
+      items: Array<{ id: string }>
+    }
+    const stdioServer = addedVariableData.items[0]!
+    assert.notEqual(stdioServer.id, server!.id)
+    const updatedEnvironment = await AiAgentConfiguration.findOrFail(1)
+    assert.deepEqual(
+      decryptAiAgentMcpSecrets(updatedEnvironment.mcpServers['old-name']?.environment),
+      { SERVICE_TOKEN: 'secret-value', EXTRA_VALUE: 'second-secret' }
+    )
+
+    const updated = await client
+      .put('/api/v1/system/agent-config/mcp-servers/configuration')
+      .bearerToken(token)
+      .json({
+        mcpServers: {
+          renamed: {
+            id: stdioServer.id,
+            type: 'http',
+            url: 'https://example.com/mcp',
+            enabled: true,
+          },
+        },
+      })
+    updated.assertStatus(200)
+    const updatedData = updated.body().data as { items: Array<{ id: string; name: string }> }
+    const updatedServer = updatedData.items[0]!
+    assert.equal(updatedData.items.length, 1)
+    assert.equal(updatedServer.name, 'renamed')
+    assert.notEqual(updatedServer.id, stdioServer.id)
+
+    const stored = await AiAgentConfiguration.findOrFail(1)
+    assert.deepEqual(decryptAiAgentMcpSecrets(stored.mcpServers.renamed?.environment), {
+      SERVICE_TOKEN: 'secret-value',
+      EXTRA_VALUE: 'second-secret',
+    })
+    assert.deepEqual(stored.mcpServers.renamed?.toolExecutionModes, {
+      read_status: 'confirm',
+    })
+
+    const renamed = await client
+      .put('/api/v1/system/agent-config/mcp-servers/configuration')
+      .bearerToken(token)
+      .json({
+        mcpServers: {
+          'final-name': {
+            id: updatedServer.id,
+            type: 'http',
+            url: 'https://example.com/mcp',
+            enabled: true,
+          },
+        },
+      })
+    renamed.assertStatus(200)
+    const renamedData = renamed.body().data as { items: Array<{ id: string; name: string }> }
+    assert.equal(renamedData.items[0]?.name, 'final-name')
+    assert.equal(renamedData.items[0]?.id, updatedServer.id)
+
+    const removedVariable = await client
+      .put('/api/v1/system/agent-config/mcp-servers/configuration')
+      .bearerToken(token)
+      .json({
+        mcpServers: {
+          'final-name': {
+            id: updatedServer.id,
+            type: 'http',
+            url: 'https://example.com/mcp',
+            removeEnvironmentKeys: ['SERVICE_TOKEN'],
+            enabled: true,
+          },
+        },
+      })
+    removedVariable.assertStatus(200)
+    const finalConfiguration = await AiAgentConfiguration.findOrFail(1)
+    assert.deepEqual(
+      decryptAiAgentMcpSecrets(finalConfiguration.mcpServers['final-name']?.environment),
+      { EXTRA_VALUE: 'second-secret' }
+    )
+
+    const staleId = await client
+      .put('/api/v1/system/agent-config/mcp-servers/configuration')
+      .bearerToken(token)
+      .json({
+        mcpServers: {
+          stale: {
+            id: crypto.randomUUID(),
+            type: 'http',
+            url: 'https://example.com/mcp',
+          },
+        },
+      })
+    staleId.assertStatus(404)
+  })
+
+  test('documents MCP service identity and saved secret names in OpenAPI', async ({ assert }) => {
+    const document = await openapi.buildDocument()
+    const path = document.paths['/api/v1/system/agent-config/mcp-servers/configuration']
+    const request = JSON.stringify(path?.put?.requestBody)
+    const response = JSON.stringify(path?.get?.responses['200'])
+
+    assert.isDefined(path?.get)
+    assert.isDefined(path?.put)
+    assert.include(request, 'id')
+    assert.include(request, 'removeEnvironmentKeys')
+    assert.include(request, 'removeHeaderNames')
+    assert.include(response, 'environmentKeys')
+    assert.include(response, 'headerNames')
+    assert.property(path?.put?.responses ?? {}, '404')
   })
 
   test('uses method defaults and allows every OpenAPI method mode to be configured', async ({
@@ -118,6 +334,23 @@ test.group('Agent configuration', (group) => {
     assert.include(request, 'methodModes')
     assert.include(request, 'PATCH')
     assert.include(request, 'disabled')
+  })
+
+  test('documents MCP tool execution mode settings in the generated contract', async ({
+    assert,
+  }) => {
+    const document = await openapi.buildDocument()
+    const path = document.paths['/api/v1/system/agent-config/mcp-servers/{id}/tool-execution-mode']
+    const request = JSON.stringify(path?.put?.requestBody)
+    const response = JSON.stringify(path?.put?.responses['200'])
+
+    assert.isDefined(path?.put)
+    assert.deepEqual(path?.put?.security, [{ bearerAuth: [] }])
+    assert.include(JSON.stringify(path?.put?.parameters), 'id')
+    assert.include(request, 'toolName')
+    assert.include(request, 'direct')
+    assert.include(request, 'confirm')
+    assert.include(response, 'mode')
   })
 
   test('exposes API Key operations through the generated OpenAPI registry', async ({ assert }) => {

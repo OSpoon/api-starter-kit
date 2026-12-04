@@ -51,6 +51,8 @@ const visibleSecrets = ref(new Set<string>())
 const clearEnvironment = ref(false)
 const clearHeaders = ref(false)
 const serverExtras = ref<Record<string, unknown>>({})
+const removedEnvironmentKeys = ref<string[]>([])
+const removedHeaderNames = ref<string[]>([])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -89,18 +91,6 @@ function createSchema() {
           message: t('agent_config.mcp_name_conflict'),
         })
       }
-      if (
-        props.serverName &&
-        values.name !== props.serverName &&
-        (props.environmentConfigured || props.headersConfigured)
-      ) {
-        context.addIssue({
-          code: 'custom',
-          path: ['name'],
-          message: t('agent_config.mcp_name_change_with_secrets'),
-        })
-      }
-
       if (values.type === 'stdio') {
         if (!/^(?:\/.+|[A-Za-z0-9][A-Za-z0-9._+-]*)$/.test(values.command)) {
           context.addIssue({
@@ -215,17 +205,25 @@ const argumentFields = computed(() => args.fields.value)
 const environmentFields = computed(() => environment.fields.value)
 const headerFields = computed(() => headers.fields.value)
 const secretKind = computed(() => (form.values.type === 'stdio' ? 'env' : 'headers'))
-const transportLocked = computed(() => {
-  if (!props.serverName) return false
-  const current = props.configuration.mcpServers[props.serverName]
-  const isHttp = Boolean(
-    current && (current.type === 'http' || current.type === 'streamable-http' || 'url' in current)
-  )
-  return isHttp ? props.headersConfigured : props.environmentConfigured
-})
-const nameLocked = computed(() =>
-  Boolean(props.serverName && (props.environmentConfigured || props.headersConfigured))
-)
+
+function savedSecretNames(field: 'environmentKeys' | 'headerNames') {
+  const current = props.serverName ? props.configuration.mcpServers[props.serverName] : undefined
+  const names = current?.[field]
+  return Array.isArray(names)
+    ? names.filter((name): name is string => typeof name === 'string')
+    : []
+}
+
+const savedEnvironmentNames = computed(() => savedSecretNames('environmentKeys'))
+const savedHeaderNames = computed(() => savedSecretNames('headerNames'))
+
+function savedKeyRows(value: unknown): KeyValue[] {
+  return Array.isArray(value)
+    ? value
+        .filter((name): name is string => typeof name === 'string')
+        .map((name) => ({ name, value: '' }))
+    : []
+}
 
 function configValues(configuration: AgentMcpConfigurationDocument, name: string | null) {
   const current = name ? configuration.mcpServers[name] : undefined
@@ -238,6 +236,8 @@ function configValues(configuration: AgentMcpConfigurationDocument, name: string
     : []
   const currentEnvironment = record.env ?? record.environment
   const currentHeaders = record.headers
+  const environmentRows = keyValueRows(currentEnvironment)
+  const headerRows = keyValueRows(currentHeaders)
   return {
     quickInput: '',
     type: isHttp ? ('http' as const) : ('stdio' as const),
@@ -245,8 +245,19 @@ function configValues(configuration: AgentMcpConfigurationDocument, name: string
     command: typeof record.command === 'string' ? record.command : '',
     url: typeof record.url === 'string' ? record.url : '',
     args: currentArgs.map((value) => ({ value })),
-    env: keyValueRows(currentEnvironment),
-    headers: [...keyValueRows(currentHeaders), { name: '', value: '' }],
+    env: [
+      ...environmentRows,
+      ...savedKeyRows(record.environmentKeys).filter(
+        ({ name }) => !environmentRows.some((row) => row.name === name)
+      ),
+    ],
+    headers: [
+      ...headerRows,
+      ...savedKeyRows(record.headerNames).filter(
+        ({ name }) => !headerRows.some((row) => row.name === name)
+      ),
+      { name: '', value: '' },
+    ],
   }
 }
 
@@ -259,6 +270,8 @@ watch(
       clearEnvironment.value = false
       clearHeaders.value = false
       serverExtras.value = {}
+      removedEnvironmentKeys.value = []
+      removedHeaderNames.value = []
       return
     }
     form.resetForm({ values: configValues(configuration, serverName) })
@@ -266,6 +279,8 @@ watch(
     clearEnvironment.value = false
     clearHeaders.value = false
     serverExtras.value = {}
+    removedEnvironmentKeys.value = []
+    removedHeaderNames.value = []
   }
 )
 
@@ -316,17 +331,25 @@ function applyServerInput(value = form.values.quickInput) {
   }
   const config = parsed.configuration
   const isHttp = config.type === 'http' || config.type === 'streamable-http' || 'url' in config
-  if (transportLocked.value && isHttp !== (form.values.type === 'http')) {
-    toast.error(t('agent_config.mcp_transport_locked_hint'))
-    return
-  }
   serverExtras.value = { ...config }
-  for (const key of ['type', 'name', 'command', 'args', 'url', 'env', 'environment', 'headers']) {
+  for (const key of [
+    'id',
+    'type',
+    'name',
+    'command',
+    'args',
+    'url',
+    'env',
+    'environment',
+    'environmentKeys',
+    'headers',
+    'headerNames',
+  ]) {
     delete serverExtras.value[key]
   }
   form.setFieldValue('type', isHttp ? 'http' : 'stdio')
   const name = parsed.name ?? (typeof config.name === 'string' ? config.name : undefined)
-  if (name && !nameLocked.value) form.setFieldValue('name', name)
+  if (name) form.setFieldValue('name', name)
   form.setFieldValue('command', typeof config.command === 'string' ? config.command : '')
   form.setFieldValue('url', typeof config.url === 'string' ? config.url : '')
   form.setFieldValue(
@@ -338,10 +361,14 @@ function applyServerInput(value = form.values.quickInput) {
       : []
   )
   const nextEnvironment = config.env ?? config.environment
-  form.setFieldValue('env', keyValueRows(nextEnvironment))
-  form.setFieldValue('headers', [...keyValueRows(config.headers), { name: '', value: '' }])
-  clearEnvironment.value = isRecord(nextEnvironment) && Object.keys(nextEnvironment).length === 0
-  clearHeaders.value = isRecord(config.headers) && Object.keys(config.headers).length === 0
+  if ('env' in config || 'environment' in config) {
+    form.setFieldValue('env', keyValueRows(nextEnvironment))
+    clearEnvironment.value = isRecord(nextEnvironment) && Object.keys(nextEnvironment).length === 0
+  }
+  if ('headers' in config) {
+    form.setFieldValue('headers', [...keyValueRows(config.headers), { name: '', value: '' }])
+    clearHeaders.value = isRecord(config.headers) && Object.keys(config.headers).length === 0
+  }
   form.setFieldValue('quickInput', '')
 }
 
@@ -363,10 +390,8 @@ function toggleSecret(key: string) {
 function toggleClearSecrets() {
   if (secretKind.value === 'env') {
     clearEnvironment.value = !clearEnvironment.value
-    if (clearEnvironment.value) form.setFieldValue('env', [])
   } else {
     clearHeaders.value = !clearHeaders.value
-    if (clearHeaders.value) form.setFieldValue('headers', [{ name: '', value: '' }])
   }
 }
 
@@ -380,10 +405,33 @@ function addHeader() {
   clearHeaders.value = false
 }
 
-function secretRecord(rows: KeyValue[]) {
+function removeEnvironment(index: number) {
+  const name = form.values.env[index]?.name.trim()
+  if (name && savedEnvironmentNames.value.includes(name)) {
+    removedEnvironmentKeys.value = [...new Set([...removedEnvironmentKeys.value, name])]
+  }
+  environment.remove(index)
+}
+
+function removeHeader(index: number) {
+  const name = form.values.headers[index]?.name.trim()
+  if (name && savedHeaderNames.value.includes(name)) {
+    removedHeaderNames.value = [...new Set([...removedHeaderNames.value, name])]
+  }
+  headers.remove(index)
+}
+
+function secretRecord(rows: KeyValue[], savedNames: string[]) {
   return Object.fromEntries(
-    rows.filter((row) => row.name.trim()).map((row) => [row.name.trim(), row.value])
+    rows
+      .filter((row) => row.name.trim() && (!savedNames.includes(row.name.trim()) || row.value))
+      .map((row) => [row.name.trim(), row.value])
   )
+}
+
+function keysToRemove(removed: string[], rows: KeyValue[]) {
+  const currentNames = new Set(rows.map(({ name }) => name.trim()).filter(Boolean))
+  return removed.filter((name) => !currentNames.has(name))
 }
 
 function submitInvalid({ errors }: { errors: Record<string, string | undefined> }) {
@@ -395,17 +443,26 @@ const submit = form.handleSubmit((values) => {
   if (props.serverName) delete entries[props.serverName]
   const old = props.serverName ? props.configuration.mcpServers[props.serverName] : undefined
   const entry: Record<string, unknown> = { ...(old ?? {}), ...serverExtras.value }
+  delete entry.environmentKeys
+  delete entry.headerNames
 
   if (values.type === 'stdio') {
     for (const key of ['url', 'headers', 'openGetStream', 'reconnect']) delete entry[key]
     entry.type = 'stdio'
     entry.command = values.command.trim()
     entry.args = values.args.map(({ value }) => value).filter((value) => value.trim())
-    const secretValues = secretRecord(values.env)
-    if (clearEnvironment.value) entry.env = {}
-    else if (Object.keys(secretValues).length) entry.env = secretValues
-    else if (props.environmentConfigured && old?.type === 'stdio') delete entry.env
-    else if (!props.serverName) delete entry.env
+    const secretValues = secretRecord(values.env, savedEnvironmentNames.value)
+    if (clearEnvironment.value) {
+      entry.env = {}
+      delete entry.removeEnvironmentKeys
+    } else {
+      if (Object.keys(secretValues).length) entry.env = secretValues
+      else delete entry.env
+      const removals = keysToRemove(removedEnvironmentKeys.value, values.env)
+      if (removals.length) entry.removeEnvironmentKeys = removals
+      else delete entry.removeEnvironmentKeys
+    }
+    delete entry.removeHeaderNames
   } else {
     for (const key of [
       'command',
@@ -417,17 +474,23 @@ const submit = form.handleSubmit((values) => {
       'stderr',
       'maxStderrBytes',
       'closeTimeoutMs',
+      'removeEnvironmentKeys',
     ]) {
       delete entry[key]
     }
     entry.type = 'http'
     entry.url = values.url.trim()
-    const secretValues = secretRecord(values.headers)
-    if (clearHeaders.value) entry.headers = {}
-    else if (Object.keys(secretValues).length) entry.headers = secretValues
-    else if (props.headersConfigured && (old?.type === 'http' || old?.type === 'streamable-http')) {
-      delete entry.headers
-    } else if (!props.serverName) delete entry.headers
+    const secretValues = secretRecord(values.headers, savedHeaderNames.value)
+    if (clearHeaders.value) {
+      entry.headers = {}
+      delete entry.removeHeaderNames
+    } else {
+      if (Object.keys(secretValues).length) entry.headers = secretValues
+      else delete entry.headers
+      const removals = keysToRemove(removedHeaderNames.value, values.headers)
+      if (removals.length) entry.removeHeaderNames = removals
+      else delete entry.removeHeaderNames
+    }
   }
 
   entries[values.name.trim()] = entry as AgentMcpConfigurationDocument['mcpServers'][string]
@@ -471,7 +534,7 @@ const submit = form.handleSubmit((values) => {
               <FormField v-slot="{ componentField }" name="type" :validate-on-blur="false">
                 <FormItem>
                   <FormLabel>{{ t('agent_config.mcp_server_type') }}</FormLabel>
-                  <Select v-bind="componentField" :disabled="transportLocked">
+                  <Select v-bind="componentField">
                     <FormControl>
                       <SelectTrigger class="w-full">
                         <SelectValue />
@@ -482,9 +545,6 @@ const submit = form.handleSubmit((values) => {
                       <SelectItem value="http">{{ t('agent_config.mcp_type_http') }}</SelectItem>
                     </SelectContent>
                   </Select>
-                  <p v-if="transportLocked" class="text-xs text-muted-foreground">
-                    {{ t('agent_config.mcp_transport_locked_hint') }}
-                  </p>
                   <FormMessage />
                 </FormItem>
               </FormField>
@@ -493,15 +553,9 @@ const submit = form.handleSubmit((values) => {
                 <FormItem>
                   <FormLabel>{{ t('agent_config.mcp_name') }}</FormLabel>
                   <FormControl>
-                    <Input v-bind="componentField" autocomplete="off" :disabled="nameLocked" />
+                    <Input v-bind="componentField" autocomplete="off" />
                   </FormControl>
                   <FormMessage />
-                  <p
-                    v-if="serverName && (environmentConfigured || headersConfigured)"
-                    class="text-xs text-muted-foreground"
-                  >
-                    {{ t('agent_config.mcp_name_change_with_secrets_hint') }}
-                  </p>
                 </FormItem>
               </FormField>
 
@@ -598,6 +652,9 @@ const submit = form.handleSubmit((values) => {
                           <Input
                             v-bind="componentField"
                             autocomplete="off"
+                            :readonly="
+                              savedEnvironmentNames.includes(form.values.env[index]?.name ?? '')
+                            "
                             :placeholder="t('agent_config.mcp_key_label')"
                             :aria-label="`${t('agent_config.mcp_key_label')} ${index + 1}`"
                           />
@@ -616,7 +673,11 @@ const submit = form.handleSubmit((values) => {
                             v-bind="componentField"
                             :type="visibleSecrets.has(String(field.key)) ? 'text' : 'password'"
                             autocomplete="new-password"
-                            :placeholder="t('agent_config.mcp_value_label')"
+                            :placeholder="
+                              savedEnvironmentNames.includes(form.values.env[index]?.name ?? '')
+                                ? t('agent_config.mcp_saved_value_placeholder')
+                                : t('agent_config.mcp_value_label')
+                            "
                             :aria-label="`${t('agent_config.mcp_value_label')} ${index + 1}`"
                           />
                         </FormControl>
@@ -624,6 +685,7 @@ const submit = form.handleSubmit((values) => {
                       </FormItem>
                     </FormField>
                     <Button
+                      v-if="form.values.env[index]?.value"
                       type="button"
                       variant="ghost"
                       size="icon"
@@ -648,7 +710,7 @@ const submit = form.handleSubmit((values) => {
                       size="sm"
                       class="h-9"
                       :aria-label="t('agent_config.mcp_remove_environment', { index: index + 1 })"
-                      @click="environment.remove(index)"
+                      @click="removeEnvironment(index)"
                     >
                       <Trash2 class="size-4" />{{ t('agent_config.mcp_remove_row') }}
                     </Button>
@@ -711,6 +773,9 @@ const submit = form.handleSubmit((values) => {
                           <Input
                             v-bind="componentField"
                             autocomplete="off"
+                            :readonly="
+                              savedHeaderNames.includes(form.values.headers[index]?.name ?? '')
+                            "
                             :placeholder="t('agent_config.mcp_key_label')"
                             :aria-label="`${t('agent_config.mcp_key_label')} ${index + 1}`"
                           />
@@ -729,7 +794,11 @@ const submit = form.handleSubmit((values) => {
                             v-bind="componentField"
                             :type="visibleSecrets.has(String(field.key)) ? 'text' : 'password'"
                             autocomplete="new-password"
-                            :placeholder="t('agent_config.mcp_value_label')"
+                            :placeholder="
+                              savedHeaderNames.includes(form.values.headers[index]?.name ?? '')
+                                ? t('agent_config.mcp_saved_value_placeholder')
+                                : t('agent_config.mcp_value_label')
+                            "
                             :aria-label="`${t('agent_config.mcp_value_label')} ${index + 1}`"
                           />
                         </FormControl>
@@ -737,6 +806,7 @@ const submit = form.handleSubmit((values) => {
                       </FormItem>
                     </FormField>
                     <Button
+                      v-if="form.values.headers[index]?.value"
                       type="button"
                       variant="ghost"
                       size="icon"
@@ -761,7 +831,7 @@ const submit = form.handleSubmit((values) => {
                       size="sm"
                       class="h-9"
                       :aria-label="t('agent_config.mcp_remove_header', { index: index + 1 })"
-                      @click="headers.remove(index)"
+                      @click="removeHeader(index)"
                     >
                       <Trash2 class="size-4" />{{ t('agent_config.mcp_remove_row') }}
                     </Button>

@@ -1,38 +1,63 @@
 <script setup lang="ts">
 import { Download, RefreshCw, SquarePen, Trash2 } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
+import { toTypedSchema } from '@vee-validate/zod'
+import { useForm } from 'vee-validate'
 import { h } from 'vue'
 import { toast } from 'vue-sonner'
+import { z } from 'zod'
 
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import { Badge, badgeToneClass } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import type { AgentPiExtensionPackage } from '@/features/agent-config/api'
 import {
   installAgentPiExtension,
   listAgentPiExtensions,
   removeAgentPiExtension,
 } from '@/features/agent-config/api'
+import { firstFormError } from '@/lib/form-validation'
 import { usePermission } from '@/lib/permission'
 import { useAuthStore } from '@/stores/auth'
 
+const props = defineProps<{ active: boolean }>()
 const { t } = useI18n()
 const auth = useAuthStore()
 const { can } = usePermission()
 const items = ref<AgentPiExtensionPackage[]>([])
 const page = ref(1)
 const pageCount = ref(1)
-const source = ref('')
 const pendingInstallSource = ref<string | null>(null)
 const pendingDelete = ref<AgentPiExtensionPackage | null>(null)
 const installConfirmOpen = ref(false)
 const deleteConfirmOpen = ref(false)
 const loading = ref(false)
 const saving = ref(false)
+
+const sourceSchema = toTypedSchema(
+  z.object({
+    source: z
+      .string()
+      .trim()
+      .min(1, t('agent_config.extensions_source_required'))
+      .regex(
+        /^npm:(?:@[^/@]+\/[^/@]+|[^/@]+)@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/,
+        t('agent_config.extensions_source_invalid')
+      ),
+  })
+)
+const form = useForm({ validationSchema: sourceSchema, initialValues: { source: '' } })
+
+watch(
+  () => props.active,
+  (active) => {
+    if (!active) form.resetForm({ values: { source: form.values.source } })
+  }
+)
 
 async function load(nextPage = page.value) {
   loading.value = true
@@ -48,15 +73,13 @@ async function load(nextPage = page.value) {
   }
 }
 
-function requestInstall() {
-  const value = source.value.trim()
-  if (!value) {
-    toast.error(t('agent_config.extensions_source_required'))
-    return
-  }
-  pendingInstallSource.value = value
-  installConfirmOpen.value = true
-}
+const requestInstall = form.handleSubmit(
+  ({ source }) => {
+    pendingInstallSource.value = source
+    installConfirmOpen.value = true
+  },
+  ({ errors }) => toast.error(firstFormError(errors, t('common.form_check_errors')))
+)
 
 async function confirmInstall() {
   const packageSource = pendingInstallSource.value
@@ -66,7 +89,7 @@ async function confirmInstall() {
     await installAgentPiExtension(auth.token, packageSource)
     pendingInstallSource.value = null
     installConfirmOpen.value = false
-    source.value = ''
+    form.resetForm()
     await load(1)
     toast.success(t('agent_config.extensions_installed'))
   } catch (error) {
@@ -79,7 +102,7 @@ async function confirmInstall() {
 }
 
 function beginUpdate(packageItem: AgentPiExtensionPackage) {
-  source.value = packageItem.source
+  form.setFieldValue('source', packageItem.source)
 }
 
 async function confirmDelete() {
@@ -226,21 +249,25 @@ onMounted(() => void load())
     </CardHeader>
     <CardContent class="flex min-h-0 flex-1 flex-col gap-4">
       <form class="flex flex-wrap items-end gap-2" @submit.prevent="requestInstall">
-        <div class="min-w-64 flex-1 space-y-2">
-          <Label for="pi-extension-package-source">
-            {{ t('agent_config.extensions_source_label') }}
-          </Label>
-          <Input
-            id="pi-extension-package-source"
-            v-model="source"
-            class="font-mono"
-            :placeholder="t('agent_config.extensions_source_placeholder')"
-            :disabled="!can('agent-config:update') || loading || saving"
-          />
-        </div>
+        <FormField v-slot="{ componentField }" name="source" :validate-on-blur="false">
+          <FormItem class="min-w-64 flex-1 space-y-2">
+            <FormLabel>{{ t('agent_config.extensions_source_label') }}</FormLabel>
+            <FormControl>
+              <Input
+                v-bind="componentField"
+                class="font-mono"
+                :placeholder="t('agent_config.extensions_source_placeholder')"
+                :disabled="!can('agent-config:update') || loading || saving"
+              />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        </FormField>
         <Button
           type="submit"
-          :disabled="!can('agent-config:update') || loading || saving || !source.trim()"
+          :disabled="
+            !can('agent-config:update') || loading || saving || !(form.values.source ?? '').trim()
+          "
         >
           <Download class="size-4" />{{ t('agent_config.extensions_install') }}
         </Button>

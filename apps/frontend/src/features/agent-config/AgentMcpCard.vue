@@ -17,6 +17,7 @@ import {
   type AgentMcpConfigurationDocument,
   type AgentMcpServer,
   type AgentMcpTool,
+  type AgentMcpToolExecutionMode,
   discoverAgentMcpTools,
   getAgentMcpConfiguration,
   listAgentMcpServers,
@@ -110,10 +111,30 @@ async function openConfiguration(server: AgentMcpServer | null = null) {
   }
 }
 
+function updateToolExecutionMode(toolName: string, mode: AgentMcpToolExecutionMode) {
+  const serverId = selectedServer.value?.id
+  const state = serverId ? runtime.value[serverId] : undefined
+  if (!serverId || !state) return
+  runtime.value[serverId] = {
+    ...state,
+    tools: state.tools.map((tool) =>
+      tool.name === toolName ? { ...tool, executionMode: mode } : tool
+    ),
+  }
+}
+
 function saveConfiguration(next: AgentMcpConfigurationDocument) {
-  const removedNames = Object.keys(currentConfiguration.value.mcpServers).filter(
-    (name) => !(name in next.mcpServers)
+  const nextIds = new Set(
+    Object.values(next.mcpServers)
+      .map((server) => server.id)
+      .filter((id): id is string => typeof id === 'string')
   )
+  const removedNames = Object.entries(currentConfiguration.value.mcpServers)
+    .filter(
+      ([name, server]) =>
+        !(name in next.mcpServers) && (typeof server.id !== 'string' || !nextIds.has(server.id))
+    )
+    .map(([name]) => name)
   if (removedNames.length) {
     pendingRemovalNames.value = removedNames
     pendingConfiguration.value = next
@@ -145,11 +166,14 @@ async function removeServer(name: string) {
 async function persistConfiguration(configuration: AgentMcpConfigurationDocument) {
   saving.value = true
   try {
-    await saveAgentMcpConfiguration(auth.token, configuration)
+    const { items } = await saveAgentMcpConfiguration(auth.token, configuration)
+    const idsByName = new Map(items.map(({ name, id }) => [name, id]))
     currentConfiguration.value = {
       mcpServers: Object.fromEntries(
         Object.entries(configuration.mcpServers).map(([name, server]) => {
           const saved = { ...server }
+          const id = idsByName.get(name)
+          if (id) saved.id = id
           delete saved.env
           delete saved.headers
           if (saved.oauth && typeof saved.oauth === 'object' && !Array.isArray(saved.oauth)) {
@@ -407,6 +431,7 @@ onMounted(() => void load())
     :tools="selectedRuntime?.tools ?? []"
     :capabilities="selectedRuntime?.capabilities"
     :error="selectedRuntime?.error"
+    @tool-execution-mode-updated="updateToolExecutionMode"
   />
   <ConfirmDialog
     v-model:open="removeOpen"

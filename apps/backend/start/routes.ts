@@ -445,6 +445,12 @@ router
           .put('agent-config/mcp-servers/:id', [AgentConfigurationsController, 'updateMcpServer'])
           .use(middleware.permission(['agent-config:update']))
         router
+          .put('agent-config/mcp-servers/:id/tool-execution-mode', [
+            AgentConfigurationsController,
+            'updateMcpToolExecutionMode',
+          ])
+          .use(middleware.permission(['agent-config:update']))
+        router
           .post('agent-config/mcp-servers/:id/discover', [
             AgentConfigurationsController,
             'discoverMcpTools',

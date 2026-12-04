@@ -175,6 +175,10 @@ const form = useForm({
   initialValues,
 })
 
+watch(activeModule, (module) => {
+  if (module !== 'models') form.resetForm({ values: form.values })
+})
+
 function applySavedConfiguration(config: LlmConfiguration) {
   form.resetForm({
     values: {
@@ -278,6 +282,7 @@ onMounted(load)
   <SettingsPageTemplate
     :title="t('agent_config.title')"
     :description="t('agent_config.description')"
+    navigation-width="8rem"
   >
     <template #navigation>
       <SettingsSectionNavigation
@@ -672,14 +677,14 @@ onMounted(load)
       <AgentToolsCard />
     </div>
     <div v-if="!loading" v-show="activeModule === 'skills'" class="flex min-h-0 flex-1 flex-col">
-      <AgentSkillsCard />
+      <AgentSkillsCard :active="activeModule === 'skills'" />
     </div>
     <div
       v-if="!loading"
       v-show="activeModule === 'extensions'"
       class="flex min-h-0 flex-1 flex-col"
     >
-      <AgentPiExtensionsCard />
+      <AgentPiExtensionsCard :active="activeModule === 'extensions'" />
     </div>
     <div v-if="!loading && activeModule === 'mcp'" class="flex min-h-0 flex-1 flex-col">
       <AgentMcpCard />

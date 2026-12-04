@@ -26,6 +26,7 @@ import {
   updateAgentSkill,
 } from './api'
 
+const props = defineProps<{ active: boolean }>()
 const { t } = useI18n()
 const auth = useAuthStore()
 const { can } = usePermission()
@@ -45,6 +46,13 @@ const schema = toTypedSchema(
   })
 )
 const form = useForm({ validationSchema: schema, initialValues: { source: '' } })
+
+watch(
+  () => props.active,
+  (active) => {
+    if (!active) form.resetForm({ values: { source: form.values.source } })
+  }
+)
 
 async function load(nextPage = page.value) {
   loading.value = true
@@ -275,7 +283,12 @@ onMounted(() => void load())
         <Button
           type="submit"
           class="md:mt-5.5"
-          :disabled="!can('agent-config:update') || installing || loading"
+          :disabled="
+            !can('agent-config:update') ||
+            installing ||
+            loading ||
+            (!selectedZip && !(form.values.source ?? '').trim())
+          "
         >
           <RefreshCw v-if="installing" class="size-4 animate-spin" />
           <Download v-else class="size-4" />
