@@ -136,6 +136,19 @@ business domain.
   capability, determine whether it is a system capability or a user-defined
   business capability.
 
+### Branch Workflow
+
+- Keep `main` as the integration branch. Before changing code or project
+  documentation, create a short-lived task branch from the latest `main`; do
+  not commit task changes directly to `main`.
+- Name feature branches `feat/<short-kebab-case>` and bug-fix branches
+  `fix/<short-kebab-case>`. Use `chore/<short-kebab-case>` for maintenance or
+  documentation work that is neither a feature nor a bug fix.
+- Keep each branch focused on one task and target `main` with a pull request.
+  Merge through the pull request, then delete the task branch.
+- Do not add long-lived `develop`, `release`, or `hotfix` branches. Urgent
+  production fixes use `fix/` branches and follow the same pull-request path.
+
 ### Before And During Changes
 
 Before editing:
