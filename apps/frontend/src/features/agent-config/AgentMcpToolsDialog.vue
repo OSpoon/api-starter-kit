@@ -171,7 +171,7 @@ const columns = computed<ColumnDef<AgentMcpTool>[]>(() => [
 <template>
   <Dialog :open="open" @update:open="emit('update:open', $event)">
     <DialogContent class="flex max-h-[85vh] flex-col gap-0 overflow-hidden sm:max-w-5xl">
-      <DialogHeader class="shrink-0">
+      <DialogHeader class="shrink-0 pb-4">
         <DialogTitle>{{ t('agent_config.mcp_tools') }} · {{ server?.name }}</DialogTitle>
         <DialogDescription>{{ t('agent_config.mcp_tools_description') }}</DialogDescription>
         <p v-if="capabilities" class="text-xs text-muted-foreground">
