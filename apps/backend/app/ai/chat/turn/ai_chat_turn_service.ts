@@ -22,11 +22,7 @@ import {
   shouldPreserveInterruptedRun,
 } from '#ai/chat/turn/ai_chat_turn_recovery'
 import { attachAgentRunConfirmations } from '#ai/core/ai_agent_confirmation'
-import {
-  isAiAgentReadTool,
-  isRecoverableAiAgentReadToolError,
-  sanitizeAiAgentToolErrorMessage,
-} from '#ai/core/ai_agent_tool_errors'
+import { isAiAgentReadTool, isAiAgentTerminalToolResult } from '#ai/core/ai_agent_tool_errors'
 import { releaseAiAgentRun } from '#ai/runtime/ai_agent_run_registry'
 import type AiChatConversation from '#models/ai_chat_conversation'
 import AiChatMessage, {
@@ -41,13 +37,18 @@ import {
 
 export function getTerminalToolAssistantContent(output: unknown, toolName: string) {
   if (!output || typeof output !== 'object' || !('kind' in output)) return null
-  if (isRecoverableAiAgentReadToolError(toolName, output)) return null
+  if (!isAiAgentTerminalToolResult(toolName, output)) return null
   const payload = output as { kind?: unknown; message?: unknown }
   if (payload.kind === 'action_error' || payload.kind === 'query_error') {
     const label = isAiAgentReadTool(toolName) ? '读取未完成' : '操作未完成'
     return typeof payload.message === 'string' ? `${label}：${payload.message}` : `${label}。`
   }
   return null
+}
+
+export function ensureTerminalAssistantContent(content: string, pendingConfirmation: boolean) {
+  if (content.trim() || pendingConfirmation) return content
+  return '本次回复未能完成，请稍后重试。'
 }
 
 export async function runAiChatAssistantTurn(input: {
@@ -461,16 +462,6 @@ export async function runAiChatAssistantTurn(input: {
           } else if (isChannelTurn) {
             await emit('channel_progress', { content: '正在整理结果…' })
           }
-          if (status.state === 'error' && status.detail?.action && status.message) {
-            const toolError = sanitizeAiAgentToolErrorMessage(status.message)
-            if (toolError) {
-              assistantContent =
-                getTerminalToolAssistantContent(
-                  { kind: 'action_error', message: toolError },
-                  status.name
-                ) ?? toolError
-            }
-          }
           const detail: AiChatRuntimeDetail = {
             kind: 'tool',
             name: status.name,
@@ -737,6 +728,11 @@ export async function runAiChatAssistantTurn(input: {
       }
     }
     aiFailureStage = 'assistant_message_persistence'
+    const terminalContent = ensureTerminalAssistantContent(assistantContent, pendingConfirmation)
+    if (terminalContent !== assistantContent) {
+      assistantContent = terminalContent
+      await emit('delta', { content: terminalContent })
+    }
     const assistantMessage = await persistAssistantMessage()
     if (!assistantMessage) {
       throw new Error('AI response did not contain assistant content')

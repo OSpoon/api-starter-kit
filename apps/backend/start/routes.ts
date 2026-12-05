@@ -5,26 +5,53 @@ import YAML from 'yaml'
 import { controllers } from '#generated/controllers'
 import { middleware } from '#start/kernel'
 
-const ApiKeysController = () => import('#controllers/api_keys_controller')
-const BackendLogsController = () => import('#controllers/backend_logs_controller')
-const DashboardController = () => import('#controllers/dashboard_controller')
-const HealthController = () => import('#controllers/health_controller')
-const AiChatController = () => import('#controllers/ai_chat_controller')
-const ChannelIdentitiesController = () => import('#controllers/channel_identities_controller')
-const AuditLogsController = () => import('#controllers/audit_logs_controller')
-const GithubOauthController = () => import('#controllers/github_oauth_controller')
-const KnowledgeDocumentsController = () => import('#controllers/knowledge_documents_controller')
-const PermissionsController = () => import('#controllers/permissions_controller')
-const RolesController = () => import('#controllers/roles_controller')
-const TwoFactorAuthController = () => import('#controllers/two_factor_auth_controller')
-const UsersController = () => import('#controllers/users_controller')
-const SystemStatusController = () => import('#controllers/system_status_controller')
-const LlmConfigurationsController = () => import('#controllers/llm_configurations_controller')
-const AgentConfigurationsController = () => import('#controllers/agent_configurations_controller')
-const ImConfigurationsController = () => import('#controllers/im_configurations_controller')
-const AiEvaluationsController = () => import('#controllers/ai_evaluations_controller')
-const AiAutomationsController = () => import('#controllers/ai_automations_controller')
-const MediaImagesController = () => import('#controllers/media_images_controller')
+const ApiKeysController = () => import('#controllers/api_keys/api_keys_controller')
+const BackendLogsController = () => import('#controllers/backend_logs/backend_logs_controller')
+const DashboardController = () => import('#controllers/dashboard/dashboard_controller')
+const HealthController = () => import('#controllers/health/health_controller')
+const AiChatController = () => import('#controllers/ai_chat/ai_chat_controller')
+const AiChatSupportController = () => import('#controllers/ai_chat/support_controller')
+const AiChatConfirmationController = () => import('#controllers/ai_chat/confirmation_controller')
+const AiChatMessagesController = () => import('#controllers/ai_chat/messages_controller')
+const AiChatMessageSendingController = () =>
+  import('#controllers/ai_chat/message_sending_controller')
+const ChannelIdentitiesController = () =>
+  import('#controllers/channel_identities/channel_identities_controller')
+const AuditLogsController = () => import('#controllers/audit_logs/audit_logs_controller')
+const GithubOauthController = () => import('#controllers/github_oauth/github_oauth_controller')
+const GithubOauthLoginController = () => import('#controllers/github_oauth/login_controller')
+const KnowledgeDocumentsController = () =>
+  import('#controllers/knowledge_documents/knowledge_documents_controller')
+const KnowledgeDocumentIngestionController = () =>
+  import('#controllers/knowledge_documents/ingestion_controller')
+const PermissionsController = () => import('#controllers/permissions/permissions_controller')
+const RolesController = () => import('#controllers/roles/roles_controller')
+const TwoFactorAuthController = () =>
+  import('#controllers/two_factor_auth/two_factor_auth_controller')
+const UsersController = () => import('#controllers/users/users_controller')
+const UserSecurityController = () => import('#controllers/users/security_controller')
+const SystemStatusController = () => import('#controllers/system_status/system_status_controller')
+const LlmConfigurationsController = () =>
+  import('#controllers/llm_configurations/llm_configurations_controller')
+const AgentConfigurationsController = () =>
+  import('#controllers/agent_configurations/agent_configurations_controller')
+const AgentSkillsController = () => import('#controllers/agent_configurations/skills_controller')
+const AgentExtensionsController = () =>
+  import('#controllers/agent_configurations/extensions_controller')
+const AgentMcpConfigurationsController = () =>
+  import('#controllers/agent_configurations/mcp_controller')
+const AgentMcpToolsController = () => import('#controllers/agent_configurations/tools_controller')
+const ImConfigurationsController = () =>
+  import('#controllers/im_configurations/im_configurations_controller')
+const AiEvaluationsController = () =>
+  import('#controllers/ai_evaluations/ai_evaluations_controller')
+const AiEvaluationRunsController = () => import('#controllers/ai_evaluations/runs_controller')
+const AiAutomationsController = () =>
+  import('#controllers/ai_automations/ai_automations_controller')
+const AiAutomationRunsController = () => import('#controllers/ai_automations/runs_controller')
+const AiAutomationManagementController = () =>
+  import('#controllers/ai_automations/management_controller')
+const MediaImagesController = () => import('#controllers/media_images/media_images_controller')
 
 function registerAiChatRoutes(mode: 'user' | 'api-key' | 'embed') {
   const isApiKey = mode !== 'user'
@@ -32,34 +59,40 @@ function registerAiChatRoutes(mode: 'user' | 'api-key' | 'embed') {
     mode === 'api-key' ? 'integrations/ai-chat' : `${mode === 'embed' ? 'embed' : ''}/ai-chat`
   const group = router
     .group(() => {
-      router.get('skills', [AiChatController, 'skills'])
+      router.get('skills', [AiChatSupportController, 'skills'])
       router.get('conversations', [AiChatController, 'index'])
-      router.get('usage', [AiChatController, 'usage']).use(middleware.permission(['ai-usage:read']))
+      router
+        .get('usage', [AiChatSupportController, 'usage'])
+        .use(middleware.permission(['ai-usage:read']))
       router.post('conversations', [AiChatController, 'store'])
       router.get('conversations/:id', [AiChatController, 'show'])
-      router.post('transcribe', [AiChatController, 'transcribe'])
-      router.post('conversations/:id/messages', [AiChatController, 'sendMessage'])
+      if (mode === 'user') {
+        router.patch('conversations/:id/approval-mode', [AiChatController, 'updateApprovalMode'])
+      }
+      router.post('transcribe', [AiChatSupportController, 'transcribe'])
+      router.post('conversations/:id/messages', [AiChatMessageSendingController, 'sendMessage'])
+      router.post('conversations/:id/stop', [AiChatMessagesController, 'stopMessage'])
       router.get('conversations/:id/messages/:messageId/image', [
-        AiChatController,
+        AiChatMessagesController,
         'showMessageImage',
       ])
-      router.post('conversations/:id/steer', [AiChatController, 'steer'])
-      router.post('conversations/:id/follow-up', [AiChatController, 'followUp'])
+      router.post('conversations/:id/steer', [AiChatMessagesController, 'steer'])
+      router.post('conversations/:id/follow-up', [AiChatMessagesController, 'followUp'])
       router.post('conversations/:id/confirmations/:confirmationId/confirm', [
-        AiChatController,
+        AiChatConfirmationController,
         'confirmAiAgentAction',
       ])
       router.post('conversations/:id/confirmations/:confirmationId/cancel', [
-        AiChatController,
+        AiChatConfirmationController,
         'cancelAiAgentAction',
       ])
       if (!isApiKey) {
         router.post('conversations/:id/confirmations/:confirmationId/confirm/stream', [
-          AiChatController,
+          AiChatConfirmationController,
           'confirmAiAgentActionStream',
         ])
         router.post('conversations/:id/confirmations/:confirmationId/cancel/stream', [
-          AiChatController,
+          AiChatConfirmationController,
           'cancelAiAgentActionStream',
         ])
       }
@@ -240,12 +273,16 @@ router
   .group(() => {
     router
       .group(() => {
-        router.post('signup', [controllers.NewAccount, 'store']).as('signup')
-        router.post('login', [controllers.AccessTokens, 'store']).as('login')
+        router.post('signup', [controllers.newAccount.NewAccount, 'store']).as('signup')
+        router.post('login', [controllers.accessTokens.AccessTokens, 'store']).as('login')
         router.get('github', [GithubOauthController, 'redirect']).as('github.redirect')
         router.get('github/callback', [GithubOauthController, 'callback']).as('github.callback')
-        router.post('github/exchange', [GithubOauthController, 'exchange']).as('github.exchange')
-        router.post('github/complete', [GithubOauthController, 'complete']).as('github.complete')
+        router
+          .post('github/exchange', [GithubOauthLoginController, 'exchange'])
+          .as('github.exchange')
+        router
+          .post('github/complete', [GithubOauthLoginController, 'complete'])
+          .as('github.complete')
         router.post('2fa/verify', [TwoFactorAuthController, 'verify']).as('2fa.verify')
       })
       .prefix('auth')
@@ -254,12 +291,14 @@ router
 
     router
       .group(() => {
-        router.get('profile', [controllers.Profile, 'show'])
-        router.put('password', [controllers.Profile, 'changePassword'])
-        router.post('github/unlink', [controllers.Profile, 'unlinkGithub']).as('github.unlink')
+        router.get('profile', [controllers.profile.Profile, 'show'])
+        router.put('password', [controllers.profile.Profile, 'changePassword'])
+        router
+          .post('github/unlink', [controllers.profile.Profile, 'unlinkGithub'])
+          .as('github.unlink')
         router.post('2fa/generate', [TwoFactorAuthController, 'generate']).as('2fa.generate')
         router.post('2fa/enable', [TwoFactorAuthController, 'enable']).as('2fa.enable')
-        router.post('2fa/disable', [controllers.Profile, 'disableTwoFactor'])
+        router.post('2fa/disable', [controllers.profile.Profile, 'disableTwoFactor'])
         router
           .post('channel-identities/bind', [ChannelIdentitiesController, 'bind'])
           .use(middleware.throttle({ max: 5, windowSeconds: 60, key: 'user' }))
@@ -275,7 +314,7 @@ router
             'unbindDingtalk',
           ])
           .use(middleware.throttle({ max: 5, windowSeconds: 60, key: 'user' }))
-        router.post('logout', [controllers.AccessTokens, 'destroy'])
+        router.post('logout', [controllers.accessTokens.AccessTokens, 'destroy'])
         router.post('github/link', [GithubOauthController, 'beginLink']).as('github.link')
       })
       .prefix('account')
@@ -308,9 +347,9 @@ router
     router
       .group(() => {
         router.get('ai-evaluations', [AiEvaluationsController, 'index'])
-        router.get('ai-evaluations/runs', [AiEvaluationsController, 'runsIndex'])
-        router.get('ai-evaluations/:id/history', [AiEvaluationsController, 'caseHistory'])
-        router.get('ai-evaluation-runs/:id', [AiEvaluationsController, 'showRun'])
+        router.get('ai-evaluations/runs', [AiEvaluationRunsController, 'runsIndex'])
+        router.get('ai-evaluations/:id/history', [AiEvaluationRunsController, 'caseHistory'])
+        router.get('ai-evaluation-runs/:id', [AiEvaluationRunsController, 'showRun'])
       })
       .prefix('system')
       .use(middleware.auth())
@@ -331,7 +370,7 @@ router
       .use(middleware.permission(['ai-evaluations:manage']))
 
     router
-      .post('system/ai-evaluations/runs', [AiEvaluationsController, 'run'])
+      .post('system/ai-evaluations/runs', [AiEvaluationRunsController, 'run'])
       .use(middleware.auth())
       .use(middleware.permission(['ai-evaluations:run']))
       .use(middleware.throttle({ max: 3, windowSeconds: 60, key: 'user' }))
@@ -345,22 +384,22 @@ router
           .post('ai-automations/preview', [AiAutomationsController, 'preview'])
           .use(middleware.permission(['ai-automations:manage']))
         router
-          .get('ai-automations/:id', [AiAutomationsController, 'show'])
+          .get('ai-automations/:id', [AiAutomationRunsController, 'show'])
           .use(middleware.permission(['ai-automations:read']))
         router
-          .post('ai-automations', [AiAutomationsController, 'store'])
+          .post('ai-automations', [AiAutomationManagementController, 'store'])
           .use(middleware.permission(['ai-automations:manage']))
         router
-          .put('ai-automations/:id', [AiAutomationsController, 'update'])
+          .put('ai-automations/:id', [AiAutomationManagementController, 'update'])
           .use(middleware.permission(['ai-automations:manage']))
         router
-          .patch('ai-automations/:id/enabled', [AiAutomationsController, 'setEnabled'])
+          .patch('ai-automations/:id/enabled', [AiAutomationManagementController, 'setEnabled'])
           .use(middleware.permission(['ai-automations:manage']))
         router
-          .delete('ai-automations/:id', [AiAutomationsController, 'destroy'])
+          .delete('ai-automations/:id', [AiAutomationManagementController, 'destroy'])
           .use(middleware.permission(['ai-automations:manage']))
         router
-          .post('ai-automations/:id/run', [AiAutomationsController, 'runNow'])
+          .post('ai-automations/:id/run', [AiAutomationRunsController, 'runNow'])
           .use(middleware.permission(['ai-automations:run']))
           .use(middleware.throttle({ max: 5, windowSeconds: 60, key: 'user' }))
       })
@@ -403,56 +442,59 @@ router
           .as('agent-config.llm.test')
           .use(middleware.permission(['agent-config:update']))
         router
-          .get('agent-config/skills', [AgentConfigurationsController, 'skills'])
+          .get('agent-config/skills', [AgentSkillsController, 'skills'])
           .use(middleware.permission(['agent-config:read']))
         router
-          .get('agent-config/extensions', [AgentConfigurationsController, 'extensions'])
+          .get('agent-config/extensions', [AgentExtensionsController, 'extensions'])
           .use(middleware.permission(['agent-config:read']))
         router
-          .post('agent-config/extensions', [AgentConfigurationsController, 'installExtension'])
+          .post('agent-config/extensions', [AgentExtensionsController, 'installExtension'])
           .use(middleware.permission(['agent-config:update']))
         router
-          .delete('agent-config/extensions', [AgentConfigurationsController, 'removeExtension'])
+          .delete('agent-config/extensions', [AgentExtensionsController, 'removeExtension'])
           .use(middleware.permission(['agent-config:update']))
         router
-          .post('agent-config/skills', [AgentConfigurationsController, 'installSkills'])
+          .post('agent-config/skills', [AgentSkillsController, 'installSkills'])
           .use(middleware.permission(['agent-config:update']))
         router
-          .post('agent-config/skills/zip', [AgentConfigurationsController, 'installSkillZip'])
+          .post('agent-config/skills/zip', [AgentSkillsController, 'installSkillZip'])
           .use(middleware.permission(['agent-config:update']))
         router
-          .put('agent-config/skills/:code', [AgentConfigurationsController, 'updateSkill'])
+          .put('agent-config/skills/:code', [AgentSkillsController, 'updateSkill'])
           .use(middleware.permission(['agent-config:update']))
         router
-          .delete('agent-config/skills/:code', [AgentConfigurationsController, 'removeSkill'])
+          .delete('agent-config/skills/:code', [AgentSkillsController, 'removeSkill'])
           .use(middleware.permission(['agent-config:update']))
         router
-          .get('agent-config/mcp-servers', [AgentConfigurationsController, 'mcpServers'])
+          .get('agent-config/mcp-servers', [AgentMcpConfigurationsController, 'mcpServers'])
           .use(middleware.permission(['agent-config:read']))
         router
           .get('agent-config/mcp-servers/configuration', [
-            AgentConfigurationsController,
+            AgentMcpConfigurationsController,
             'mcpConfiguration',
           ])
           .use(middleware.permission(['agent-config:read']))
         router
           .put('agent-config/mcp-servers/configuration', [
-            AgentConfigurationsController,
+            AgentMcpConfigurationsController,
             'updateMcpConfiguration',
           ])
           .use(middleware.permission(['agent-config:update']))
         router
-          .put('agent-config/mcp-servers/:id', [AgentConfigurationsController, 'updateMcpServer'])
+          .put('agent-config/mcp-servers/:id', [
+            AgentMcpConfigurationsController,
+            'updateMcpServer',
+          ])
           .use(middleware.permission(['agent-config:update']))
         router
           .put('agent-config/mcp-servers/:id/tool-execution-mode', [
-            AgentConfigurationsController,
+            AgentMcpToolsController,
             'updateMcpToolExecutionMode',
           ])
           .use(middleware.permission(['agent-config:update']))
         router
           .post('agent-config/mcp-servers/:id/discover', [
-            AgentConfigurationsController,
+            AgentMcpToolsController,
             'discoverMcpTools',
           ])
           .use(middleware.permission(['agent-config:update']))
@@ -480,11 +522,14 @@ router
     router
       .group(() => {
         router.post('knowledge-documents/metadata-preview', [
-          KnowledgeDocumentsController,
+          KnowledgeDocumentIngestionController,
           'metadataPreview',
         ])
-        router.post('knowledge-documents', [KnowledgeDocumentsController, 'store'])
-        router.post('knowledge-documents/batch', [KnowledgeDocumentsController, 'storeBatch'])
+        router.post('knowledge-documents', [KnowledgeDocumentIngestionController, 'store'])
+        router.post('knowledge-documents/batch', [
+          KnowledgeDocumentIngestionController,
+          'storeBatch',
+        ])
         router.put('knowledge-documents/:id', [KnowledgeDocumentsController, 'update'])
         router.post('knowledge-documents/:id/reindex', [KnowledgeDocumentsController, 'reindex'])
         router.delete('knowledge-documents/:id', [KnowledgeDocumentsController, 'destroy'])
@@ -512,10 +557,10 @@ router
           .put('users/:id', [UsersController, 'update'])
           .use(middleware.permission(['users:update']))
         router
-          .post('users/:id/reset-password', [UsersController, 'resetPassword'])
+          .post('users/:id/reset-password', [UserSecurityController, 'resetPassword'])
           .use(middleware.permission(['users:update']))
         router
-          .delete('users/:id', [UsersController, 'destroy'])
+          .delete('users/:id', [UserSecurityController, 'destroy'])
           .use(middleware.permission(['users:delete']))
         router
           .get('roles/catalog', [RolesController, 'catalog'])

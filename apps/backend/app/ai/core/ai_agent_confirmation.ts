@@ -512,7 +512,7 @@ export async function failUnattachedAgentRunConfirmations(input: {
 
 export async function confirmAiAgentAction(
   ctx: HttpContext,
-  input: { confirmationId: number; conversationId: number; userId: number }
+  input: { confirmationId: number; conversationId: number; userId: number; signal?: AbortSignal }
 ) {
   const now = DateTime.now()
   const executionToken = crypto.randomUUID()
@@ -573,7 +573,7 @@ export async function confirmAiAgentAction(
   let executionResult: Record<string, unknown> | void
   try {
     await ensureAiAgentActionPermission(input.userId, confirmation.action)
-    executionResult = await action.execute({ confirmation, ctx })
+    executionResult = await action.execute({ confirmation, ctx, signal: input.signal })
   } catch (error) {
     if (error instanceof AiAgentPermissionDeniedError) {
       await AiAgentConfirmation.query()
@@ -584,15 +584,18 @@ export async function confirmAiAgentAction(
     }
     confirmation.status = 'failed'
     await confirmation.save()
-    await appendConfirmationRuntimeDetail(
-      confirmation,
-      'failed',
-      error instanceof Error ? error.message : undefined
-    )
-    throw new AiAgentConfirmationError(
-      error instanceof Error ? error.message : '受控操作执行失败',
-      409
-    )
+    const errorMessage = error instanceof Error ? error.message : '受控操作执行失败'
+    await appendConfirmationRuntimeDetail(confirmation, 'failed', errorMessage)
+    if (confirmation.action === 'call_builtin_tool' || confirmation.action === 'call_mcp_tool') {
+      return {
+        ...serializeConfirmation(confirmation),
+        result: {
+          toolExecutionError:
+            sanitizeAiAgentToolErrorMessage(errorMessage) ?? '工具执行失败，请检查参数后重试',
+        },
+      }
+    }
+    throw new AiAgentConfirmationError(errorMessage, 409)
   }
 
   confirmation.status = 'confirmed'

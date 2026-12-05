@@ -12,6 +12,7 @@ import {
   type AiChatUsageSummary,
   getAiChatConversation,
   getAiChatUsage,
+  stopAiChatConversation,
   transcribeAiChatAudio,
 } from '@/features/ai/api'
 import { useAiChatConversations } from '@/features/ai/composables/useAiChatConversations'
@@ -43,11 +44,13 @@ export function useAiChat() {
   const aiStreamingMessages = ref<Array<AiChatMessage | LocalAiChatMessage>>([])
   const aiStreamingMessageId = ref<string | number | null>(null)
   const aiAbortController = ref<AbortController | null>(null)
+  const aiStopPromise = ref<Promise<void> | null>(null)
   const pendingAiConfirmation = ref<AiChatConfirmation | null>(null)
   const aiConfirmations = ref<AiChatConfirmation[]>([])
   const aiConfirming = ref(false)
   const aiCancelling = ref(false)
   const aiApprovalDismissed = ref(false)
+  const aiApprovalModeUpdating = ref(false)
   const aiCredentialDisclosure = ref<AiChatCredentialDisclosure | null>(null)
   const aiRunMeta = ref<AiChatRunMeta | null>(null)
   const aiVoiceTranscribing = ref(false)
@@ -86,6 +89,7 @@ export function useAiChat() {
       streamingMessages: aiStreamingMessages,
       streamingMessageId: aiStreamingMessageId,
       abortController: aiAbortController,
+      stopPromise: aiStopPromise,
       confirmations: aiConfirmations,
       pendingConfirmation: pendingAiConfirmation,
       approvalDismissed: aiApprovalDismissed,
@@ -124,17 +128,64 @@ export function useAiChat() {
       : (aiConversation.value?.messages ?? [])
   }
 
-  function handleAiStop() {
+  async function handleAiStop() {
     const streamingMessageId = aiStreamingMessageId.value
-    aiAbortController.value?.abort()
-    aiAbortController.value = null
-    aiStreamingMessageId.value = null
-    aiLoading.value = false
-    aiStreamingMessages.value = aiStreamingMessages.value.map((item) =>
-      item.id === streamingMessageId && item.role === 'assistant'
-        ? { ...item, status: 'interrupted' as const }
-        : item
-    )
+    const activeAssistantMessageId = [...aiStreamingMessages.value]
+      .reverse()
+      .find((item) => item.role === 'assistant')?.id
+    const abortController = aiAbortController.value
+    const conversationId = aiConversation.value?.id
+    if (aiStopPromise.value || !conversationId) return
+    aiLoading.value = true
+    const stopPromise = stopAiChatConversation(auth.token, conversationId)
+      .then(async () => {
+        abortController?.abort()
+        aiStreamingMessages.value = aiStreamingMessages.value.map((item) =>
+          item.role === 'assistant' &&
+          (item.id === streamingMessageId || item.id === activeAssistantMessageId)
+            ? {
+                ...item,
+                content: item.content.trim() ? item.content : t('ai_chat.stopped_message'),
+                candidateContent: '',
+                status: 'interrupted' as const,
+              }
+            : item
+        )
+        const stoppedConversation = await getAiChatConversation(auth.token, conversationId)
+        const previousConversation = aiConversation.value
+        if (previousConversation?.id !== conversationId) return
+        aiConversation.value = {
+          ...stoppedConversation,
+          messages: mergeAiChatMessages(
+            previousConversation.messages,
+            stoppedConversation.messages
+          ),
+          messagesMeta: stoppedConversation.messagesMeta
+            ? {
+                ...stoppedConversation.messagesMeta,
+                currentPage: Math.max(
+                  previousConversation.messagesMeta?.currentPage ?? 1,
+                  stoppedConversation.messagesMeta.currentPage
+                ),
+              }
+            : previousConversation.messagesMeta,
+        }
+        aiStreamingMessages.value = []
+        aiConfirmations.value = stoppedConversation.confirmations ?? []
+        presentLatestAiConfirmation(aiConfirmations.value)
+        void conversationManager.refresh().catch(() => undefined)
+      })
+      .catch((error: unknown) => {
+        toast.error(error instanceof Error ? error.message : t('common.error'))
+        throw error
+      })
+      .finally(() => {
+        if (aiStopPromise.value !== stopPromise) return
+        aiStopPromise.value = null
+        if (!aiAbortController.value) aiLoading.value = false
+        aiStreamingMessageId.value = null
+      })
+    aiStopPromise.value = stopPromise
   }
 
   async function handleAiCopyMessage(message: DisplayAiChatMessage) {
@@ -218,6 +269,23 @@ export function useAiChat() {
     aiApprovalDismissed.value = false
   }
 
+  async function handleAiApprovalModeChange(mode: AiChatConversationSummary['approvalMode']) {
+    if (
+      aiConversation.value?.approvalMode === mode ||
+      (!aiConversation.value && mode === 'manual')
+    ) {
+      return
+    }
+    aiApprovalModeUpdating.value = true
+    try {
+      await conversationManager.updateApprovalMode(mode)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('common.error'))
+    } finally {
+      aiApprovalModeUpdating.value = false
+    }
+  }
+
   async function refreshAiConfirmationState(conversationId: number) {
     try {
       const refreshed = await getAiChatConversation(auth.token, conversationId)
@@ -273,7 +341,12 @@ export function useAiChat() {
       return
     }
 
-    await handleAiSend(previousUserMessage.content, 'steer', Number(message.id))
+    const assistantMessageId = Number(message.id)
+    await handleAiSend(
+      previousUserMessage.content,
+      'steer',
+      Number.isSafeInteger(assistantMessageId) ? assistantMessageId : undefined
+    )
   }
 
   async function handleAiVoiceSend(audio: Blob, fileName: string) {
@@ -313,6 +386,7 @@ export function useAiChat() {
       streamingMessages: aiStreamingMessages,
       streamingMessageId: aiStreamingMessageId,
       abortController: aiAbortController,
+      stopPromise: aiStopPromise,
       confirmations: aiConfirmations,
       pendingConfirmation: pendingAiConfirmation,
       approvalDismissed: aiApprovalDismissed,
@@ -368,6 +442,8 @@ export function useAiChat() {
     aiConfirming,
     aiCancelling,
     aiApprovalDismissed,
+    aiApprovalMode: computed(() => aiConversation.value?.approvalMode ?? 'manual'),
+    aiApprovalModeUpdating,
     aiCredentialDisclosure,
     aiRunMeta,
     aiUsage,
@@ -394,6 +470,7 @@ export function useAiChat() {
     presentLatestAiConfirmation,
     dismissAiConfirmation,
     confirmAiConfirmation,
+    handleAiApprovalModeChange,
     handleAiRetryMessage,
     handleAiSend,
     handleAiSendAttachment,

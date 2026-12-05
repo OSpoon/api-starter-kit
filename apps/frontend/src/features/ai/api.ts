@@ -162,6 +162,34 @@ export async function getAiChatConversation(token: string | null, id: number, pa
   return readItem(response)
 }
 
+export async function updateAiChatConversationApprovalMode(
+  token: string | null,
+  id: number,
+  approvalMode: AiChatConversationSummary['approvalMode']
+) {
+  const response = await apiRequest<AiChatConversationSummary>(
+    `/api/v1/ai-chat/conversations/${id}/approval-mode`,
+    {
+      ...authOptions(token),
+      method: 'PATCH',
+      body: JSON.stringify({ approvalMode }),
+    }
+  )
+  return readItem(response)
+}
+
+export async function stopAiChatConversation(token: string | null, id: number) {
+  const response = await apiRequest<{ data: { stopped: boolean } }>(
+    `/api/v1/ai-chat/conversations/${id}/stop`,
+    {
+      ...authOptions(token),
+      method: 'POST',
+      body: JSON.stringify({}),
+    }
+  )
+  return readItem(response).stopped
+}
+
 export async function transcribeAiChatAudio(token: string | null, audio: Blob, fileName: string) {
   const body = new FormData()
   body.append('audio', audio, fileName)
@@ -300,12 +328,19 @@ export function streamAiAgentActionConfirmation(
   confirmationId: number,
   onEvent: (event: AiChatStreamEvent) => void,
   signal?: AbortSignal,
-  timeZone?: string
+  timeZone?: string,
+  autoApprove = false
 ) {
   return streamAiChatRequest(
     token,
     `/api/v1/ai-chat/conversations/${conversationId}/confirmations/${confirmationId}/confirm/stream`,
-    { method: 'POST', body: JSON.stringify(timeZone ? { timeZone } : {}) },
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        ...(timeZone ? { timeZone } : {}),
+        ...(autoApprove ? { autoApprove } : {}),
+      }),
+    },
     onEvent,
     signal
   )

@@ -24,11 +24,28 @@ test.group('AI agent runtime policy', () => {
     )
   })
 
-  test('stops after terminal tool results but continues when no tools ran', ({ assert }) => {
+  test('continues after recoverable tool errors and stops after denied access', ({ assert }) => {
     assert.isTrue(
       shouldStopAgentAfterTurn({
         stopReason: 'stop',
-        toolResults: [{ toolName: 'system_management_change', details: { kind: 'action_error' } }],
+        toolResults: [
+          {
+            toolName: 'system_management_change',
+            details: { kind: 'action_error', code: 'permission_denied' },
+          },
+        ],
+        hasQueuedMessages: false,
+      })
+    )
+    assert.isFalse(
+      shouldStopAgentAfterTurn({
+        stopReason: 'stop',
+        toolResults: [
+          {
+            toolName: 'system_management_change',
+            details: { kind: 'action_error', code: 'failed' },
+          },
+        ],
         hasQueuedMessages: false,
       })
     )
@@ -41,7 +58,12 @@ test.group('AI agent runtime policy', () => {
     assert.isFalse(
       shouldStopAgentAfterTurn({
         stopReason: 'stop',
-        toolResults: [{ toolName: 'system_management_change', details: { kind: 'action_error' } }],
+        toolResults: [
+          {
+            toolName: 'system_management_change',
+            details: { kind: 'action_error', code: 'permission_denied' },
+          },
+        ],
         hasQueuedMessages: true,
       })
     )

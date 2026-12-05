@@ -17,10 +17,11 @@ export function createConfirmationBatchPrompt(
   resolutions: Array<{ action: string; targetSummary?: Record<string, unknown> }>
 ) {
   return [
-    'All user-confirmation decisions for this assistant turn are resolved. The Pi session context contains the completed tool results.',
+    'All confirmation decisions for this assistant turn are resolved. The Pi session context contains the results of attempted tools, including errors.',
     'Use recorded tool results as the source of facts and do not invent missing values.',
+    'If a tool result reports an error, diagnose it and continue with corrected arguments or another enabled tool when safe. After a timeout or uncertain side effect, verify the outcome with a read-only tool before considering a retry.',
     continueConfiguredRequest
-      ? "Continue with enabled tools only if required to complete the original request. Do not repeat any completed call. Follow each enabled tool's configured execution mode. Make further tool calls silently."
+      ? "Continue with enabled tools only if required to complete the original request. Do not repeat successful calls. Follow each enabled tool's configured execution mode. Make further tool calls silently."
       : 'Do not call tools or prepare another operation.',
     createCancellationPrompt(resolutions),
   ].join('\n')
@@ -42,10 +43,6 @@ export function shouldDeferConfirmationReply(
   assistantMessageId: number
 ) {
   return confirmations.some((confirmation) => confirmation.messageId === assistantMessageId)
-}
-
-export function getConfirmedToolResultFallback(toolName: string, toolResult: string) {
-  return `工具「${toolName}」已执行成功，但 AI 助手未能整理结果。工具返回内容如下：\n\n\`\`\`text\n${toolResult.replaceAll('```', '``\\`')}\n\`\`\``
 }
 
 function createToolResultUserMessage(conversationId: number, content: string) {
@@ -74,6 +71,7 @@ export async function summarizeConfirmedToolResult(input: {
   continueWithConfiguredTools?: boolean
   resolutions?: Array<{ action: string; targetSummary?: Record<string, unknown> }>
   confirmationBatchResolved?: boolean
+  signal?: AbortSignal
 }) {
   let reply = ''
   let candidateReply = ''
@@ -85,14 +83,19 @@ export async function summarizeConfirmedToolResult(input: {
   let separatorPending = Boolean(paragraphBreak)
   let confirmations: unknown[] = []
 
-  if (!input.confirmationBatchResolved) {
-    reply = '工具已执行成功，但没有返回可供整理的文本结果。'
+  if (input.signal?.aborted) {
+    reply = '本次回复已停止'
+  } else if (!input.confirmationBatchResolved) {
+    reply = '操作已完成，但暂时没有可展示的结果。'
   } else {
     if (paragraphBreak) {
       message.content = `${contentBeforeSummary}${paragraphBreak}`
       await message.save()
     }
     const abortController = new AbortController()
+    const abortSummary = () => abortController.abort(input.signal?.reason)
+    if (input.signal?.aborted) abortSummary()
+    else input.signal?.addEventListener('abort', abortSummary, { once: true })
     const requestTimeout = setTimeout(() => abortController.abort(), await getAiRequestTimeout())
     try {
       message = await runAiChatAssistantTurn({
@@ -173,11 +176,12 @@ export async function summarizeConfirmedToolResult(input: {
         reply = '所需工具操作已取消，未执行。'
         needsFallback = true
       } else if (!reply.trim() && input.confirmationBatchResolved) {
-        reply = '工具结果已记录，但 AI 助手未能整理总结。请查看运行详情。'
+        reply = input.signal?.aborted ? '本次回复已停止' : '本次回复未能生成，请稍后重试。'
         needsFallback = true
       }
     } finally {
       clearTimeout(requestTimeout)
+      input.signal?.removeEventListener('abort', abortSummary)
     }
   }
 

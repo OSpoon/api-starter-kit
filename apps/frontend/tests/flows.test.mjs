@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 
 import { createJiti } from 'jiti'
 
 const root = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
+const approvalLocales = await Promise.all(
+  ['zh-CN', 'en'].map(
+    async (locale) =>
+      JSON.parse(await readFile(`${root}/src/locales/${locale}.json`, 'utf8')).ai_chat.approval
+  )
+)
 const jiti = createJiti(import.meta.url, {
   alias: {
     '@': `${root}/src`,
@@ -24,7 +31,7 @@ const { useAiChatStream } = await jiti.import(
 )
 const { ref } = await jiti.import('vue')
 const { formatAiChatMessagesAsMarkdown } = await jiti.import(`${root}/src/features/ai/markdown.ts`)
-const { hasAiChatConversationContent } = await jiti.import(
+const { hasAiChatAssistantFailure, hasAiChatConversationContent } = await jiti.import(
   `${root}/src/features/ai/conversation-state.ts`
 )
 const { didReachMessageScrollerStart } = await jiti.import(
@@ -39,6 +46,13 @@ const { developmentWorkbenchRoutes } = await jiti.import(
   `${root}/src/router/modules/workbench-examples.ts`
 )
 const { findFirstAccessibleRoute } = await jiti.import(`${root}/src/router/route-access.ts`)
+
+test('AI chat approval menu translations are present beside approval card labels', () => {
+  assert.equal(approvalLocales[0].ask_each_time, '请求批准')
+  assert.equal(approvalLocales[0].session_auto, '自动批准')
+  assert.equal(approvalLocales[1].ask_each_time, 'Request approval')
+  assert.equal(approvalLocales[1].session_auto, 'Auto-approve')
+})
 
 test('password change validation covers required fields, mismatch, and strength', () => {
   assert.equal(
@@ -279,7 +293,7 @@ test('confirmation stream delivers status and assistant text before completion',
   }
 })
 
-test('confirmation continuation keeps one assistant message and presents the next approval', async () => {
+test('session approval automatically confirms the next pending operation', async () => {
   const originalFetch = globalThis.fetch
   const now = '2026-10-26T00:00:00.000Z'
   const presentation = {
@@ -330,6 +344,8 @@ test('confirmation continuation keeps one assistant message and presents the nex
   const conversation = {
     id: 1,
     title: '系统查询',
+    approvalMode: 'session_auto',
+    sessionAutoApprovalGranted: true,
     createdAt: now,
     updatedAt: now,
     messages: [assistantMessage],
@@ -346,6 +362,7 @@ test('confirmation continuation keeps one assistant message and presents the nex
     streamingMessages: ref([]),
     streamingMessageId: ref(null),
     abortController: ref(null),
+    stopPromise: ref(null),
     confirmations: ref([previousConfirmation]),
     pendingConfirmation: ref(previousConfirmation),
     approvalDismissed: ref(false),
@@ -353,23 +370,176 @@ test('confirmation continuation keeps one assistant message and presents the nex
   }
   const presented = []
   const visibleMessageIdsAtApproval = []
+  const confirmationBodies = []
+  let confirmationRequests = 0
+  let conversationReads = 0
+  let refreshes = 0
+  let resolveAutomaticApproval
+  const automaticApprovalFinished = new Promise((resolve) => {
+    resolveAutomaticApproval = resolve
+  })
 
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async (url, options) => {
     if (String(url).includes('/confirm/stream')) {
+      confirmationRequests += 1
+      confirmationBodies.push(JSON.parse(options.body))
+      const confirmations = confirmationRequests === 1 ? [nextConfirmation] : []
       return new Response(
         'event: assistant_segment_start\ndata: {}\n\n' +
-          `event: agent_confirmation\ndata: ${JSON.stringify({ ...nextConfirmation, messageId: undefined })}\n\n` +
-          'event: delta\ndata: {"content":"等待第二次确认。"}\n\n' +
+          (confirmations.length
+            ? `event: agent_confirmation\ndata: ${JSON.stringify({ ...nextConfirmation, messageId: undefined })}\n\n`
+            : '') +
+          'event: delta\ndata: {"content":"操作完成。"}\n\n' +
           `event: done\ndata: ${JSON.stringify({
             conversation: { id: 1, title: '日志查询', createdAt: now, updatedAt: now },
             message: assistantMessage,
-            confirmations: [nextConfirmation],
+            confirmations,
           })}\n\n`,
         { status: 200 }
       )
     }
 
-    return Response.json({ data: { ...conversation, confirmations: [nextConfirmation] } })
+    conversationReads += 1
+    return Response.json({
+      data: {
+        ...conversation,
+        confirmations: conversationReads === 1 ? [nextConfirmation] : [],
+      },
+    })
+  }
+
+  try {
+    const chat = useAiChatStream(
+      () => null,
+      (key) => key,
+      ref({ route: '/', title: 'AI Assistant' }),
+      state,
+      async () => conversation,
+      async () => {
+        refreshes += 1
+        if (refreshes === 2) resolveAutomaticApproval()
+      },
+      (confirmations) => {
+        const latestConfirmation = confirmations.at(-1) ?? null
+        presented.push(latestConfirmation)
+        state.pendingConfirmation.value = latestConfirmation
+        visibleMessageIdsAtApproval.push(state.streamingMessages.value.map((item) => item.id))
+      }
+    )
+
+    assert.equal(await chat.confirmAction(1, 1), true)
+    await automaticApprovalFinished
+    assert.equal(confirmationRequests, 2)
+    assert.equal(confirmationBodies[1].autoApprove, true)
+    assert.deepEqual(visibleMessageIdsAtApproval[0], [20])
+    assert.equal(presented[0].id, 2)
+    assert.equal(presented[0].messageId, 20)
+    assert.equal(state.pendingConfirmation.value, null)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('session approval refreshes state when another request already processed it', async () => {
+  const originalFetch = globalThis.fetch
+  const now = '2026-10-26T00:00:00.000Z'
+  const presentation = {
+    title: 'Approve system query',
+    summary: 'Read system data',
+    targetLabel: 'system data',
+    changes: [],
+    impactLabel: 'Read only',
+    approveLabel: 'Approve',
+    cancelLabel: 'Cancel',
+  }
+  const firstConfirmation = {
+    id: 1,
+    messageId: 20,
+    action: 'call_builtin_tool',
+    status: 'pending',
+    impact: 'standard',
+    targetType: 'builtin_tool',
+    targetId: 'run_registered_query',
+    targetSummary: { toolName: 'run_registered_query' },
+    changeSummary: [],
+    expiresAt: '2026-10-26T00:10:00.000Z',
+    presentation,
+  }
+  const secondConfirmation = { ...firstConfirmation, id: 2 }
+  const assistantMessage = {
+    id: 20,
+    conversationId: 1,
+    role: 'assistant',
+    content: '查询完成。',
+    citations: [],
+    createdAt: now,
+    updatedAt: now,
+    timeline: [],
+  }
+  const conversation = {
+    id: 1,
+    title: '系统查询',
+    approvalMode: 'session_auto',
+    sessionAutoApprovalGranted: true,
+    createdAt: now,
+    updatedAt: now,
+    messages: [assistantMessage],
+    confirmations: [firstConfirmation],
+  }
+  const state = {
+    loading: ref(false),
+    conversation: ref(conversation),
+    conversations: ref([]),
+    conversationPage: ref(1),
+    conversationLastPage: ref(1),
+    loadingConversations: ref(false),
+    loadingOlderMessages: ref(false),
+    streamingMessages: ref([]),
+    streamingMessageId: ref(null),
+    abortController: ref(null),
+    stopPromise: ref(null),
+    confirmations: ref([firstConfirmation]),
+    pendingConfirmation: ref(firstConfirmation),
+    approvalDismissed: ref(false),
+    runMeta: ref(null),
+  }
+  let confirmationRequests = 0
+  let conversationReads = 0
+  let startAutomaticApproval
+  let failAutomaticApproval
+  let finishRecovery
+  const automaticApprovalStarted = new Promise((resolve) => {
+    startAutomaticApproval = resolve
+  })
+  const automaticApprovalResponse = new Promise((resolve) => {
+    failAutomaticApproval = resolve
+  })
+  const recoveryFinished = new Promise((resolve) => {
+    finishRecovery = resolve
+  })
+
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/confirm/stream')) {
+      confirmationRequests += 1
+      if (confirmationRequests === 2) {
+        startAutomaticApproval()
+        return automaticApprovalResponse
+      }
+      return new Response(
+        'event: assistant_segment_start\ndata: {}\n\n' +
+          `event: done\ndata: ${JSON.stringify({
+            conversation: { id: 1, title: '系统查询', createdAt: now, updatedAt: now },
+            message: assistantMessage,
+            confirmations: [secondConfirmation],
+          })}\n\n`,
+        { status: 200 }
+      )
+    }
+
+    conversationReads += 1
+    const confirmations = conversationReads === 1 ? [secondConfirmation] : []
+    if (conversationReads === 2) finishRecovery()
+    return Response.json({ data: { ...conversation, confirmations } })
   }
 
   try {
@@ -381,19 +551,24 @@ test('confirmation continuation keeps one assistant message and presents the nex
       async () => conversation,
       async () => undefined,
       (confirmations) => {
-        const latestConfirmation = confirmations.at(-1) ?? null
-        presented.push(latestConfirmation)
-        state.pendingConfirmation.value = latestConfirmation
-        visibleMessageIdsAtApproval.push(state.streamingMessages.value.map((item) => item.id))
+        state.pendingConfirmation.value = confirmations.at(-1) ?? null
       }
     )
 
-    assert.equal(await chat.confirmAction(1, 1), true)
-    assert.deepEqual(visibleMessageIdsAtApproval[0], [20])
-    assert.equal(presented[0].id, 2)
-    assert.equal(presented[0].messageId, 20)
-    assert.equal(state.pendingConfirmation.value.id, 2)
+    assert.equal(await chat.confirmAction(1, firstConfirmation.id), true)
+    await automaticApprovalStarted
+    assert.equal(state.pendingConfirmation.value, null)
+    failAutomaticApproval(
+      new Response('event: error\ndata: {"message":"确认请求已处理"}\n\n', { status: 200 })
+    )
+    await recoveryFinished
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.equal(confirmationRequests, 2)
+    assert.equal(state.confirmations.value.length, 0)
+    assert.equal(state.pendingConfirmation.value, null)
+    assert.equal(state.streamingMessages.value.length, 0)
   } finally {
+    failAutomaticApproval?.(new Response('', { status: 200 }))
     globalThis.fetch = originalFetch
   }
 })
@@ -415,6 +590,18 @@ test('empty AI conversations are reused when starting a new chat', () => {
   assert.equal(hasAiChatConversationContent([]), false)
   assert.equal(hasAiChatConversationContent([{ content: '  ' }]), false)
   assert.equal(hasAiChatConversationContent([{ content: 'Hello' }]), true)
+})
+
+test('failed assistant tool turns remain retryable when the reply is empty', () => {
+  assert.equal(
+    hasAiChatAssistantFailure({
+      role: 'assistant',
+      status: 'done',
+      timeline: [{ kind: 'tool', name: 'mcp_search', state: 'error' }],
+    }),
+    true
+  )
+  assert.equal(hasAiChatAssistantFailure({ role: 'user', status: 'error' }), false)
 })
 
 test('message scroller detects reaching the top edge once per crossing', () => {

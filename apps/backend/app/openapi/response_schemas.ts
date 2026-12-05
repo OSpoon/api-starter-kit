@@ -1,6 +1,7 @@
-import type { ApiResponse } from '@foadonis/openapi/decorators'
+import type { ApiBody, ApiResponse } from '@foadonis/openapi/decorators'
 
 export type ApiSchema = NonNullable<Parameters<typeof ApiResponse>[0]['schema']>
+export type ApiBodySchema = NonNullable<Parameters<typeof ApiBody>[0]['schema']>
 
 export const paginationMetaSchema: ApiSchema = {
   type: 'object',

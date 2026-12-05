@@ -23,7 +23,7 @@ test.group('AI agent read tool errors', () => {
     assert.isFalse(isAiAgentTerminalToolResult('openapi_get_get_api_v1_system_users', output))
   })
 
-  test('keeps permission denials and write errors terminal', ({ assert }) => {
+  test('keeps permission denials terminal but allows write errors to recover', ({ assert }) => {
     assert.isFalse(
       isRecoverableAiAgentReadToolError('openapi_get_get_api_v1_system_users', {
         kind: 'action_error',
@@ -36,7 +36,7 @@ test.group('AI agent read tool errors', () => {
         code: 'permission_denied',
       })
     )
-    assert.isTrue(
+    assert.isFalse(
       isAiAgentTerminalToolResult('system_management_change', {
         kind: 'action_error',
         code: 'failed',

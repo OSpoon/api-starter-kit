@@ -10,6 +10,8 @@ export interface AiChatCitation {
 export interface AiChatConversationSummary {
   id: number
   title: string
+  approvalMode: 'manual' | 'session_auto'
+  sessionAutoApprovalGranted: boolean
   createdAt: string | null
   updatedAt: string | null
 }

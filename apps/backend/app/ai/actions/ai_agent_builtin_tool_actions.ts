@@ -89,7 +89,7 @@ const callBuiltInToolAction: AiAgentActionImplementation = {
     }
   },
 
-  async execute({ confirmation, ctx }) {
+  async execute({ confirmation, ctx, signal }) {
     const toolName = string(confirmation.payload, 'toolName', 128)
     await assertConfirmationMode(toolName)
     const encryptedArguments = string(confirmation.payload, 'encryptedArguments', 100_000)
@@ -125,6 +125,7 @@ const callBuiltInToolAction: AiAgentActionImplementation = {
         args,
         ctx,
         userId: actor.id,
+        signal,
         allowCredentialReturn: true,
       })
       const credential = 'credential' in result ? result.credential : undefined
@@ -139,7 +140,7 @@ const callBuiltInToolAction: AiAgentActionImplementation = {
     const { createAiAgentTools } = await import('#ai/registry/ai_agent_tool_registry')
     const tool = createAiAgentTools(toolContext).find((candidate) => candidate.name === toolName)
     if (!tool) throw new Error('Agent 工具不可用，请重新发起')
-    const result = await tool.execute(`confirmation:${confirmation.id}`, args)
+    const result = await tool.execute(`confirmation:${confirmation.id}`, args, signal)
     const details = result.details as { kind?: unknown; message?: unknown } | undefined
     if (details?.kind === 'action_error' || details?.kind === 'query_error') {
       throw new Error(typeof details.message === 'string' ? details.message : 'Agent 工具读取失败')

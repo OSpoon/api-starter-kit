@@ -15,6 +15,7 @@ import {
   deleteAiChatConversation,
   getAiChatConversation,
   listAiChatConversations,
+  updateAiChatConversationApprovalMode,
 } from '../api'
 import { hasAiChatConversationContent, mergeAiChatMessages } from '../conversation-state'
 import type { LocalAiChatMessage } from '../types'
@@ -30,6 +31,7 @@ export type AiChatConversationState = {
   streamingMessages: Ref<Array<AiChatMessage | LocalAiChatMessage>>
   streamingMessageId: Ref<string | number | null>
   abortController: Ref<AbortController | null>
+  stopPromise: Ref<Promise<void> | null>
   confirmations: Ref<AiChatConfirmation[]>
   credentialDisclosure?: Ref<AiChatCredentialDisclosure | null>
   pendingConfirmation: Ref<AiChatConfirmation | null>
@@ -176,6 +178,21 @@ export function useAiChatConversations(
     }
   }
 
+  async function updateApprovalMode(approvalMode: AiChatConversationSummary['approvalMode']) {
+    const conversation = await ensure()
+    const updated = await updateAiChatConversationApprovalMode(
+      getToken(),
+      conversation.id,
+      approvalMode
+    )
+    if (state.conversation.value?.id === conversation.id) {
+      state.conversation.value = { ...state.conversation.value, ...updated }
+    }
+    state.conversations.value = state.conversations.value.map((item) =>
+      item.id === conversation.id ? { ...item, ...updated } : item
+    )
+  }
+
   async function remove(id: string | number) {
     state.loading.value = true
     try {
@@ -194,5 +211,14 @@ export function useAiChatConversations(
     }
   }
 
-  return { refresh, loadMoreConversations, loadOlderMessages, ensure, createNew, select, remove }
+  return {
+    refresh,
+    loadMoreConversations,
+    loadOlderMessages,
+    ensure,
+    createNew,
+    select,
+    remove,
+    updateApprovalMode,
+  }
 }

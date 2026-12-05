@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, History, LoaderCircle, MoreHorizontal, Play, TrendingUp, X } from '@lucide/vue'
+import { History, MoreHorizontal, Play, TrendingUp } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { useIntervalFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
@@ -11,13 +11,7 @@ import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
 import ListPage from '@/components/common/ListPage.vue'
 import { Badge, badgeToneClass } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog } from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,7 +21,6 @@ import {
 import { useRemoteList } from '@/composables/useRemoteList'
 import type {
   AiEvaluationCase,
-  AiEvaluationCaseHistoryItem,
   AiEvaluationCaseInput,
   AiEvaluationRun,
   AiEvaluationSource,
@@ -37,22 +30,22 @@ import {
   deleteAiEvaluationCase,
   getAiEvaluationRun,
   isAiEvaluationConflict,
-  listAiEvaluationCaseHistory,
   listAiEvaluationCases,
   listAiEvaluationRuns,
   startAiEvaluationRun,
   updateAiEvaluationCase,
 } from '@/features/ai-evaluations/api'
 import AiEvaluationCaseFormDialog from '@/features/ai-evaluations/components/AiEvaluationCaseFormDialog.vue'
-import AiEvaluationCaseHistoryChart from '@/features/ai-evaluations/components/AiEvaluationCaseHistoryChart.vue'
+import AiEvaluationCaseHistoryDialog from '@/features/ai-evaluations/components/AiEvaluationCaseHistoryDialog.vue'
+import AiEvaluationRunHistoryDialog from '@/features/ai-evaluations/components/AiEvaluationRunHistoryDialog.vue'
+import AiEvaluationRunResultDialog from '@/features/ai-evaluations/components/AiEvaluationRunResultDialog.vue'
 import { formatDateTime } from '@/lib/format'
 import { usePermission } from '@/lib/permission'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const { can } = usePermission()
-const caseHistoryPageSize = 20
 const cases = ref<AiEvaluationCase[]>([])
 const selectedCaseIds = ref<number[]>([])
 const nameSearch = ref('')
@@ -77,12 +70,6 @@ const clearSelectionAfterRun = ref<(() => void) | null>(null)
 const confirmAction = ref<'delete' | 'run' | null>(null)
 const currentRun = ref<AiEvaluationRun | null>(null)
 const caseHistoryCase = ref<AiEvaluationCase | null>(null)
-const caseHistoryItems = ref<AiEvaluationCaseHistoryItem[]>([])
-const selectedHistoryItem = ref<AiEvaluationCaseHistoryItem | null>(null)
-const caseHistoryLoading = ref(false)
-const caseHistoryPage = ref(1)
-const caseHistoryPageCount = ref(1)
-const caseHistoryTotal = ref(0)
 
 const sourceOptions = computed(() => [
   { value: 'chat', label: t('ai_evaluations.source_chat') },
@@ -349,35 +336,9 @@ async function openRunHistory() {
   }
 }
 
-async function loadCaseHistory(nextPage = caseHistoryPage.value) {
-  const evaluationCase = caseHistoryCase.value
-  if (!evaluationCase) return
-  caseHistoryLoading.value = true
-  try {
-    const result = await listAiEvaluationCaseHistory(auth.token, evaluationCase.id, nextPage)
-    caseHistoryItems.value = result.items
-    caseHistoryPage.value = result.meta.currentPage
-    caseHistoryPageCount.value = result.meta.lastPage
-    caseHistoryTotal.value = result.meta.total
-    selectedHistoryItem.value = result.items[0] ?? null
-  } catch (error) {
-    toast.error(
-      error instanceof Error ? error.message : t('ai_evaluations.fetch_case_history_failed')
-    )
-  } finally {
-    caseHistoryLoading.value = false
-  }
-}
-
 async function openCaseHistory(evaluationCase: AiEvaluationCase) {
   caseHistoryCase.value = evaluationCase
-  caseHistoryItems.value = []
-  selectedHistoryItem.value = null
-  caseHistoryPage.value = 1
-  caseHistoryPageCount.value = 1
-  caseHistoryTotal.value = 0
   caseHistoryDialogOpen.value = true
-  await loadCaseHistory(1)
 }
 
 function showRun(run: AiEvaluationRun) {
@@ -512,285 +473,19 @@ function handleConfirmationOpenChange(open: boolean) {
         />
       </Dialog>
 
-      <Dialog v-model:open="historyDialogOpen">
-        <DialogContent class="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{{ t('ai_evaluations.run_history') }}</DialogTitle>
-            <DialogDescription>{{ t('ai_evaluations.run_history_description') }}</DialogDescription>
-          </DialogHeader>
-          <div v-if="runsLoading" class="py-8 text-center text-sm text-muted-foreground">
-            {{ t('common.loading') }}
-          </div>
-          <div v-else-if="runs.length === 0" class="py-8 text-center text-sm text-muted-foreground">
-            {{ t('ai_evaluations.no_runs') }}
-          </div>
-          <div v-else class="space-y-2">
-            <button
-              v-for="run in runs"
-              :key="run.id"
-              type="button"
-              class="flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-muted/40"
-              @click="showRun(run)"
-            >
-              <span class="min-w-0">
-                <span class="block font-medium">{{ formatDateTime(run.createdAt) }}</span>
-                <span class="block text-xs text-muted-foreground"
-                  >{{ run.modelId }} · {{ run.completedCases }}/{{ run.totalCases }}</span
-                >
-              </span>
-              <span class="flex items-center gap-2">
-                <Badge variant="outline">{{ t(`ai_evaluations.status.${run.status}`) }}</Badge>
-                <strong v-if="run.score !== null" class="text-sm">{{ run.score }}%</strong>
-              </span>
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <AiEvaluationRunHistoryDialog
+        v-model:open="historyDialogOpen"
+        :loading="runsLoading"
+        :runs="runs"
+        @select="showRun"
+      />
 
-      <Dialog v-model:open="caseHistoryDialogOpen">
-        <DialogContent class="flex max-h-[90vh] flex-col gap-4 overflow-hidden sm:max-w-lg">
-          <DialogHeader class="shrink-0">
-            <DialogTitle>{{ t('ai_evaluations.case_history') }}</DialogTitle>
-            <DialogDescription>
-              {{ caseHistoryCase?.name }} · {{ t('ai_evaluations.case_history_description') }}
-            </DialogDescription>
-          </DialogHeader>
-          <div class="min-h-0 flex-1 overflow-y-auto pb-6">
-            <div v-if="caseHistoryLoading" class="py-8 text-center text-sm text-muted-foreground">
-              {{ t('common.loading') }}
-            </div>
-            <div
-              v-else-if="caseHistoryItems.length === 0"
-              class="py-8 text-center text-sm text-muted-foreground"
-            >
-              {{ t('ai_evaluations.no_case_history') }}
-            </div>
-            <div v-else class="space-y-5">
-              <section class="rounded-xl border p-4">
-                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 class="font-medium">{{ t('ai_evaluations.score_trend') }}</h3>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t('ai_evaluations.history_points', { count: caseHistoryTotal }) }}
-                    </p>
-                  </div>
-                  <Badge variant="outline">
-                    {{ t('ai_evaluations.history_page', { page: caseHistoryPage }) }}
-                  </Badge>
-                </div>
-                <AiEvaluationCaseHistoryChart
-                  :items="caseHistoryItems"
-                  :selected-run-id="selectedHistoryItem?.runId ?? null"
-                  :locale="locale"
-                  @select="selectedHistoryItem = $event"
-                />
-              </section>
+      <AiEvaluationCaseHistoryDialog
+        v-model:open="caseHistoryDialogOpen"
+        :evaluation-case="caseHistoryCase"
+      />
 
-              <article v-if="selectedHistoryItem" class="rounded-xl border p-4">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h3 class="font-medium">{{ t('ai_evaluations.point_details') }}</h3>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                      {{ selectedHistoryItem.modelId }} ·
-                      {{ formatDateTime(selectedHistoryItem.createdAt) }} ·
-                      {{ t(`ai_evaluations.status.${selectedHistoryItem.status}`) }}
-                    </p>
-                  </div>
-                  <Badge :variant="selectedHistoryItem.result.passed ? 'default' : 'destructive'">
-                    {{ selectedHistoryItem.result.score }}%
-                  </Badge>
-                </div>
-                <p class="mt-4 text-sm whitespace-pre-wrap">
-                  {{ selectedHistoryItem.result.question }}
-                </p>
-                <div class="mt-4 grid gap-3">
-                  <div class="rounded-lg bg-muted/30 p-3">
-                    <p
-                      class="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                    >
-                      {{ t('ai_evaluations.reference_answer') }}
-                    </p>
-                    <p class="text-sm whitespace-pre-wrap">
-                      {{ selectedHistoryItem.result.referenceAnswer }}
-                    </p>
-                  </div>
-                  <div class="rounded-lg bg-muted/30 p-3">
-                    <p
-                      class="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                    >
-                      {{ t('ai_evaluations.actual_answer') }}
-                    </p>
-                    <p class="text-sm whitespace-pre-wrap">
-                      {{
-                        selectedHistoryItem.result.actualAnswer ||
-                        selectedHistoryItem.result.error ||
-                        t('ai_evaluations.empty_answer')
-                      }}
-                    </p>
-                  </div>
-                </div>
-              </article>
-
-              <div
-                v-if="caseHistoryPageCount > 1"
-                class="flex flex-wrap items-center justify-between gap-3"
-              >
-                <p class="text-xs text-muted-foreground">
-                  {{
-                    t('ai_evaluations.history_range', {
-                      start: (caseHistoryPage - 1) * caseHistoryPageSize + 1,
-                      end: Math.min(caseHistoryPage * caseHistoryPageSize, caseHistoryTotal),
-                      total: caseHistoryTotal,
-                    })
-                  }}
-                </p>
-                <div class="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    :disabled="caseHistoryLoading || caseHistoryPage <= 1"
-                    @click="loadCaseHistory(caseHistoryPage - 1)"
-                  >
-                    {{ t('ai_evaluations.newer_history') }}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    :disabled="caseHistoryLoading || caseHistoryPage >= caseHistoryPageCount"
-                    @click="loadCaseHistory(caseHistoryPage + 1)"
-                  >
-                    {{ t('ai_evaluations.older_history') }}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog v-model:open="runDialogOpen">
-        <DialogContent class="flex max-h-[90vh] flex-col gap-4 overflow-hidden sm:max-w-3xl">
-          <DialogHeader class="shrink-0">
-            <DialogTitle>{{ t('ai_evaluations.run_result_title') }}</DialogTitle>
-            <DialogDescription>
-              <span v-if="currentRun"
-                >{{ currentRun.modelId }} · {{ currentRun.completedCases }}/{{
-                  currentRun.totalCases
-                }}
-                {{ t('ai_evaluations.completed_cases') }}</span
-              >
-            </DialogDescription>
-          </DialogHeader>
-          <div v-if="currentRun" class="min-h-0 overflow-y-auto pb-6">
-            <div
-              class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/20 p-4"
-            >
-              <div>
-                <p class="font-medium">{{ t(`ai_evaluations.status.${currentRun.status}`) }}</p>
-                <p v-if="currentRun.error" class="mt-1 text-sm text-destructive">
-                  {{ currentRun.error }}
-                </p>
-              </div>
-              <div class="text-right">
-                <p class="text-2xl font-semibold tabular-nums">
-                  {{ currentRun.score === null ? '—' : `${currentRun.score}%` }}
-                </p>
-                <p class="text-xs text-muted-foreground">{{ t('ai_evaluations.overall_score') }}</p>
-              </div>
-            </div>
-            <div
-              v-if="currentRun.results.length === 0"
-              class="flex items-center justify-center gap-2 rounded-lg border border-dashed py-6 text-sm text-muted-foreground"
-            >
-              <LoaderCircle
-                v-if="currentRun.status === 'queued' || currentRun.status === 'running'"
-                class="size-4 animate-spin"
-              />
-              <span>{{
-                currentRun.status === 'queued' || currentRun.status === 'running'
-                  ? t('ai_evaluations.run_in_progress')
-                  : t('ai_evaluations.no_results')
-              }}</span>
-            </div>
-            <div v-else class="space-y-4">
-              <article
-                v-for="result in currentRun.results"
-                :key="result.caseId"
-                class="rounded-xl border p-4"
-              >
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                  <div class="flex min-w-0 items-center gap-2">
-                    <component
-                      :is="result.passed ? Check : X"
-                      class="size-4 shrink-0"
-                      :class="result.passed ? 'text-emerald-600' : 'text-destructive'"
-                    />
-                    <h3 class="truncate font-medium">{{ result.caseName }}</h3>
-                  </div>
-                  <Badge :variant="result.passed ? 'default' : 'destructive'"
-                    >{{ result.score }}%</Badge
-                  >
-                </div>
-                <p class="mt-3 text-sm whitespace-pre-wrap">{{ result.question }}</p>
-                <div class="mt-4 grid gap-3">
-                  <div class="rounded-lg bg-muted/30 p-3">
-                    <p
-                      class="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                    >
-                      {{ t('ai_evaluations.reference_answer') }}
-                    </p>
-                    <p class="text-sm whitespace-pre-wrap">{{ result.referenceAnswer }}</p>
-                  </div>
-                  <div class="rounded-lg bg-muted/30 p-3">
-                    <p
-                      class="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                    >
-                      {{ t('ai_evaluations.actual_answer') }}
-                    </p>
-                    <p class="text-sm whitespace-pre-wrap">
-                      {{ result.actualAnswer || result.error || t('ai_evaluations.empty_answer') }}
-                    </p>
-                  </div>
-                </div>
-                <div class="mt-3 grid gap-2 sm:grid-cols-2">
-                  <p class="text-xs text-muted-foreground">
-                    {{ t('ai_evaluations.tool_check') }}:
-                    {{ result.actualTools.join(' → ') || t('ai_evaluations.no_tool_calls') }}
-                    <span :class="result.toolsPassed ? 'text-emerald-600' : 'text-destructive'">{{
-                      result.toolsPassed
-                        ? ` · ${t('ai_evaluations.check_passed')}`
-                        : ` · ${t('ai_evaluations.check_failed')}`
-                    }}</span>
-                  </p>
-                  <p class="text-xs text-muted-foreground">
-                    {{ t('ai_evaluations.reference_similarity') }}:
-                    <span
-                      :class="
-                        result.referenceSimilarity >= 50 ? 'text-emerald-600' : 'text-destructive'
-                      "
-                      >{{ result.referenceSimilarity }}%</span
-                    >
-                  </p>
-                  <p class="text-xs text-muted-foreground">
-                    {{ t('ai_evaluations.rubric_check') }}:
-                    <span
-                      v-for="check in [...result.requiredTerms, ...result.forbiddenTerms]"
-                      :key="check.term"
-                      class="mr-2 inline-flex items-center gap-1"
-                      :class="check.passed ? 'text-emerald-600' : 'text-destructive'"
-                    >
-                      {{ check.passed ? '✓' : '×' }} {{ check.term }}
-                    </span>
-                    <span v-if="!result.requiredTerms.length && !result.forbiddenTerms.length">{{
-                      t('ai_evaluations.no_rubric_terms')
-                    }}</span>
-                  </p>
-                </div>
-              </article>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <AiEvaluationRunResultDialog v-model:open="runDialogOpen" :run="currentRun" />
 
       <ConfirmDialog
         :open="confirmAction !== null"

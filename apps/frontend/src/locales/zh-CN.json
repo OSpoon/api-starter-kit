@@ -593,6 +593,8 @@
     "shared_conversation": "AI 助手对话",
     "user": "用户",
     "assistant": "AI 助手",
+    "message_content_fallback": "本次回复未能生成，请稍后重试。",
+    "stopped_message": "本次回复已停止",
     "copy_message": "复制消息",
     "retry_message": "重新生成",
     "scroll_to_latest": "回到最新消息",
@@ -827,6 +829,9 @@
       "success": "操作已确认并执行"
     },
     "approval": {
+      "label": "受控操作批准方式",
+      "ask_each_time": "请求批准",
+      "session_auto": "自动批准",
       "approve": "批准",
       "cancel": "取消",
       "target": "影响对象：{target}",
@@ -1526,6 +1531,7 @@
         "mcp_configuration_updated": "更新 MCP 配置",
         "mcp_server_enabled_state_updated": "更新 MCP 服务启用状态",
         "mcp_tool_execution_mode_updated": "更新 MCP 工具执行方式",
+        "chat_approval_mode_updated": "更新助手会话批准方式",
         "mcp_connection_tested": "测试 MCP 连接",
         "mcp_tools_discovered": "发现 MCP 工具",
         "mcp_tool_discovery_failed": "发现 MCP 工具失败",
