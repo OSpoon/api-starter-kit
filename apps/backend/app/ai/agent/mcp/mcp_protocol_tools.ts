@@ -154,7 +154,10 @@ function createReadTool(input: {
           ? (args as Record<string, unknown>)
           : {}
       try {
-        const client = await connectAiAgentMcpClient(configurationForAiAgentMcpServer(server))
+        const client = await connectAiAgentMcpClient(
+          configurationForAiAgentMcpServer(server),
+          signal
+        )
         let result: CallToolResult
         try {
           result = await callReadOperation({ client, operation, args: inputArgs, signal })

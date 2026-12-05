@@ -65,6 +65,7 @@ export type AiAgentActionDefinition = {
   execute: (input: {
     confirmation: AiAgentConfirmation
     ctx: HttpContext
+    signal?: AbortSignal
   }) => Promise<Record<string, unknown> | void>
   summarize: (payload: Record<string, unknown>) => AiAgentActionChangeSummary
 }

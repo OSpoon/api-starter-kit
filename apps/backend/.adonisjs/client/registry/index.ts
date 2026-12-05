@@ -186,23 +186,23 @@ const routes = {
     tokens: [{"old":"/api/v1/system/ai-evaluations","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-evaluations","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-evaluations","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-evaluations","type":0,"val":"ai-evaluations","end":""}],
     types: placeholder as Registry['ai_evaluations.index']['types'],
   },
-  'ai_evaluations.runs_index': {
+  'ai_evaluation_runs.runs_index': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/system/ai-evaluations/runs',
     tokens: [{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"ai-evaluations","end":""},{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"runs","end":""}],
-    types: placeholder as Registry['ai_evaluations.runs_index']['types'],
+    types: placeholder as Registry['ai_evaluation_runs.runs_index']['types'],
   },
-  'ai_evaluations.case_history': {
+  'ai_evaluation_runs.case_history': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/system/ai-evaluations/:id/history',
     tokens: [{"old":"/api/v1/system/ai-evaluations/:id/history","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-evaluations/:id/history","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-evaluations/:id/history","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-evaluations/:id/history","type":0,"val":"ai-evaluations","end":""},{"old":"/api/v1/system/ai-evaluations/:id/history","type":1,"val":"id","end":""},{"old":"/api/v1/system/ai-evaluations/:id/history","type":0,"val":"history","end":""}],
-    types: placeholder as Registry['ai_evaluations.case_history']['types'],
+    types: placeholder as Registry['ai_evaluation_runs.case_history']['types'],
   },
-  'ai_evaluations.show_run': {
+  'ai_evaluation_runs.show_run': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/system/ai-evaluation-runs/:id',
     tokens: [{"old":"/api/v1/system/ai-evaluation-runs/:id","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-evaluation-runs/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-evaluation-runs/:id","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-evaluation-runs/:id","type":0,"val":"ai-evaluation-runs","end":""},{"old":"/api/v1/system/ai-evaluation-runs/:id","type":1,"val":"id","end":""}],
-    types: placeholder as Registry['ai_evaluations.show_run']['types'],
+    types: placeholder as Registry['ai_evaluation_runs.show_run']['types'],
   },
   'ai_evaluations.import_conversation': {
     methods: ["POST"],
@@ -228,11 +228,11 @@ const routes = {
     tokens: [{"old":"/api/v1/system/ai-evaluations/:id","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-evaluations/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-evaluations/:id","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-evaluations/:id","type":0,"val":"ai-evaluations","end":""},{"old":"/api/v1/system/ai-evaluations/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['ai_evaluations.destroy']['types'],
   },
-  'ai_evaluations.run': {
+  'ai_evaluation_runs.run': {
     methods: ["POST"],
     pattern: '/api/v1/system/ai-evaluations/runs',
     tokens: [{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"ai-evaluations","end":""},{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"runs","end":""}],
-    types: placeholder as Registry['ai_evaluations.run']['types'],
+    types: placeholder as Registry['ai_evaluation_runs.run']['types'],
   },
   'ai_automations.index': {
     methods: ["GET","HEAD"],
@@ -246,41 +246,41 @@ const routes = {
     tokens: [{"old":"/api/v1/system/ai-automations/preview","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-automations/preview","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-automations/preview","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-automations/preview","type":0,"val":"ai-automations","end":""},{"old":"/api/v1/system/ai-automations/preview","type":0,"val":"preview","end":""}],
     types: placeholder as Registry['ai_automations.preview']['types'],
   },
-  'ai_automations.show': {
+  'ai_automation_runs.show': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/system/ai-automations/:id',
     tokens: [{"old":"/api/v1/system/ai-automations/:id","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-automations/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-automations/:id","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-automations/:id","type":0,"val":"ai-automations","end":""},{"old":"/api/v1/system/ai-automations/:id","type":1,"val":"id","end":""}],
-    types: placeholder as Registry['ai_automations.show']['types'],
+    types: placeholder as Registry['ai_automation_runs.show']['types'],
   },
-  'ai_automations.store': {
+  'ai_automation_management.store': {
     methods: ["POST"],
     pattern: '/api/v1/system/ai-automations',
     tokens: [{"old":"/api/v1/system/ai-automations","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-automations","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-automations","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-automations","type":0,"val":"ai-automations","end":""}],
-    types: placeholder as Registry['ai_automations.store']['types'],
+    types: placeholder as Registry['ai_automation_management.store']['types'],
   },
-  'ai_automations.update': {
+  'ai_automation_management.update': {
     methods: ["PUT"],
     pattern: '/api/v1/system/ai-automations/:id',
     tokens: [{"old":"/api/v1/system/ai-automations/:id","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-automations/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-automations/:id","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-automations/:id","type":0,"val":"ai-automations","end":""},{"old":"/api/v1/system/ai-automations/:id","type":1,"val":"id","end":""}],
-    types: placeholder as Registry['ai_automations.update']['types'],
+    types: placeholder as Registry['ai_automation_management.update']['types'],
   },
-  'ai_automations.set_enabled': {
+  'ai_automation_management.set_enabled': {
     methods: ["PATCH"],
     pattern: '/api/v1/system/ai-automations/:id/enabled',
     tokens: [{"old":"/api/v1/system/ai-automations/:id/enabled","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-automations/:id/enabled","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-automations/:id/enabled","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-automations/:id/enabled","type":0,"val":"ai-automations","end":""},{"old":"/api/v1/system/ai-automations/:id/enabled","type":1,"val":"id","end":""},{"old":"/api/v1/system/ai-automations/:id/enabled","type":0,"val":"enabled","end":""}],
-    types: placeholder as Registry['ai_automations.set_enabled']['types'],
+    types: placeholder as Registry['ai_automation_management.set_enabled']['types'],
   },
-  'ai_automations.destroy': {
+  'ai_automation_management.destroy': {
     methods: ["DELETE"],
     pattern: '/api/v1/system/ai-automations/:id',
     tokens: [{"old":"/api/v1/system/ai-automations/:id","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-automations/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-automations/:id","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-automations/:id","type":0,"val":"ai-automations","end":""},{"old":"/api/v1/system/ai-automations/:id","type":1,"val":"id","end":""}],
-    types: placeholder as Registry['ai_automations.destroy']['types'],
+    types: placeholder as Registry['ai_automation_management.destroy']['types'],
   },
-  'ai_automations.run_now': {
+  'ai_automation_runs.run_now': {
     methods: ["POST"],
     pattern: '/api/v1/system/ai-automations/:id/run',
     tokens: [{"old":"/api/v1/system/ai-automations/:id/run","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-automations/:id/run","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-automations/:id/run","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-automations/:id/run","type":0,"val":"ai-automations","end":""},{"old":"/api/v1/system/ai-automations/:id/run","type":1,"val":"id","end":""},{"old":"/api/v1/system/ai-automations/:id/run","type":0,"val":"run","end":""}],
-    types: placeholder as Registry['ai_automations.run_now']['types'],
+    types: placeholder as Registry['ai_automation_runs.run_now']['types'],
   },
   'llm-config.legacy.show': {
     methods: ["GET","HEAD"],
@@ -336,89 +336,89 @@ const routes = {
     tokens: [{"old":"/api/v1/system/agent-config/llm/test","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/llm/test","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/llm/test","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/llm/test","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/llm/test","type":0,"val":"llm","end":""},{"old":"/api/v1/system/agent-config/llm/test","type":0,"val":"test","end":""}],
     types: placeholder as Registry['agent-config.llm.test']['types'],
   },
-  'agent_configurations.skills': {
+  'agent_skills.skills': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/system/agent-config/skills',
     tokens: [{"old":"/api/v1/system/agent-config/skills","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/skills","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/skills","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/skills","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/skills","type":0,"val":"skills","end":""}],
-    types: placeholder as Registry['agent_configurations.skills']['types'],
+    types: placeholder as Registry['agent_skills.skills']['types'],
   },
-  'agent_configurations.extensions': {
+  'agent_extensions.extensions': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/system/agent-config/extensions',
     tokens: [{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"extensions","end":""}],
-    types: placeholder as Registry['agent_configurations.extensions']['types'],
+    types: placeholder as Registry['agent_extensions.extensions']['types'],
   },
-  'agent_configurations.install_extension': {
+  'agent_extensions.install_extension': {
     methods: ["POST"],
     pattern: '/api/v1/system/agent-config/extensions',
     tokens: [{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"extensions","end":""}],
-    types: placeholder as Registry['agent_configurations.install_extension']['types'],
+    types: placeholder as Registry['agent_extensions.install_extension']['types'],
   },
-  'agent_configurations.remove_extension': {
+  'agent_extensions.remove_extension': {
     methods: ["DELETE"],
     pattern: '/api/v1/system/agent-config/extensions',
     tokens: [{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"extensions","end":""}],
-    types: placeholder as Registry['agent_configurations.remove_extension']['types'],
+    types: placeholder as Registry['agent_extensions.remove_extension']['types'],
   },
-  'agent_configurations.install_skills': {
+  'agent_skills.install_skills': {
     methods: ["POST"],
     pattern: '/api/v1/system/agent-config/skills',
     tokens: [{"old":"/api/v1/system/agent-config/skills","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/skills","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/skills","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/skills","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/skills","type":0,"val":"skills","end":""}],
-    types: placeholder as Registry['agent_configurations.install_skills']['types'],
+    types: placeholder as Registry['agent_skills.install_skills']['types'],
   },
-  'agent_configurations.install_skill_zip': {
+  'agent_skills.install_skill_zip': {
     methods: ["POST"],
     pattern: '/api/v1/system/agent-config/skills/zip',
     tokens: [{"old":"/api/v1/system/agent-config/skills/zip","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/skills/zip","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/skills/zip","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/skills/zip","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/skills/zip","type":0,"val":"skills","end":""},{"old":"/api/v1/system/agent-config/skills/zip","type":0,"val":"zip","end":""}],
-    types: placeholder as Registry['agent_configurations.install_skill_zip']['types'],
+    types: placeholder as Registry['agent_skills.install_skill_zip']['types'],
   },
-  'agent_configurations.update_skill': {
+  'agent_skills.update_skill': {
     methods: ["PUT"],
     pattern: '/api/v1/system/agent-config/skills/:code',
     tokens: [{"old":"/api/v1/system/agent-config/skills/:code","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/skills/:code","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/skills/:code","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/skills/:code","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/skills/:code","type":0,"val":"skills","end":""},{"old":"/api/v1/system/agent-config/skills/:code","type":1,"val":"code","end":""}],
-    types: placeholder as Registry['agent_configurations.update_skill']['types'],
+    types: placeholder as Registry['agent_skills.update_skill']['types'],
   },
-  'agent_configurations.remove_skill': {
+  'agent_skills.remove_skill': {
     methods: ["DELETE"],
     pattern: '/api/v1/system/agent-config/skills/:code',
     tokens: [{"old":"/api/v1/system/agent-config/skills/:code","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/skills/:code","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/skills/:code","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/skills/:code","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/skills/:code","type":0,"val":"skills","end":""},{"old":"/api/v1/system/agent-config/skills/:code","type":1,"val":"code","end":""}],
-    types: placeholder as Registry['agent_configurations.remove_skill']['types'],
+    types: placeholder as Registry['agent_skills.remove_skill']['types'],
   },
-  'agent_configurations.mcp_servers': {
+  'agent_mcp_configurations.mcp_servers': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/system/agent-config/mcp-servers',
     tokens: [{"old":"/api/v1/system/agent-config/mcp-servers","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/mcp-servers","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/mcp-servers","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/mcp-servers","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/mcp-servers","type":0,"val":"mcp-servers","end":""}],
-    types: placeholder as Registry['agent_configurations.mcp_servers']['types'],
+    types: placeholder as Registry['agent_mcp_configurations.mcp_servers']['types'],
   },
-  'agent_configurations.mcp_configuration': {
+  'agent_mcp_configurations.mcp_configuration': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/system/agent-config/mcp-servers/configuration',
     tokens: [{"old":"/api/v1/system/agent-config/mcp-servers/configuration","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/configuration","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/configuration","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/configuration","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/configuration","type":0,"val":"mcp-servers","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/configuration","type":0,"val":"configuration","end":""}],
-    types: placeholder as Registry['agent_configurations.mcp_configuration']['types'],
+    types: placeholder as Registry['agent_mcp_configurations.mcp_configuration']['types'],
   },
-  'agent_configurations.update_mcp_configuration': {
+  'agent_mcp_configurations.update_mcp_configuration': {
     methods: ["PUT"],
     pattern: '/api/v1/system/agent-config/mcp-servers/configuration',
     tokens: [{"old":"/api/v1/system/agent-config/mcp-servers/configuration","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/configuration","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/configuration","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/configuration","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/configuration","type":0,"val":"mcp-servers","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/configuration","type":0,"val":"configuration","end":""}],
-    types: placeholder as Registry['agent_configurations.update_mcp_configuration']['types'],
+    types: placeholder as Registry['agent_mcp_configurations.update_mcp_configuration']['types'],
   },
-  'agent_configurations.update_mcp_server': {
+  'agent_mcp_configurations.update_mcp_server': {
     methods: ["PUT"],
     pattern: '/api/v1/system/agent-config/mcp-servers/:id',
     tokens: [{"old":"/api/v1/system/agent-config/mcp-servers/:id","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id","type":0,"val":"mcp-servers","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id","type":1,"val":"id","end":""}],
-    types: placeholder as Registry['agent_configurations.update_mcp_server']['types'],
+    types: placeholder as Registry['agent_mcp_configurations.update_mcp_server']['types'],
   },
-  'agent_configurations.update_mcp_tool_execution_mode': {
+  'agent_mcp_tools.update_mcp_tool_execution_mode': {
     methods: ["PUT"],
     pattern: '/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode',
     tokens: [{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":0,"val":"mcp-servers","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":1,"val":"id","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":0,"val":"tool-execution-mode","end":""}],
-    types: placeholder as Registry['agent_configurations.update_mcp_tool_execution_mode']['types'],
+    types: placeholder as Registry['agent_mcp_tools.update_mcp_tool_execution_mode']['types'],
   },
-  'agent_configurations.discover_mcp_tools': {
+  'agent_mcp_tools.discover_mcp_tools': {
     methods: ["POST"],
     pattern: '/api/v1/system/agent-config/mcp-servers/:id/discover',
     tokens: [{"old":"/api/v1/system/agent-config/mcp-servers/:id/discover","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/discover","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/discover","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/discover","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/discover","type":0,"val":"mcp-servers","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/discover","type":1,"val":"id","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/discover","type":0,"val":"discover","end":""}],
-    types: placeholder as Registry['agent_configurations.discover_mcp_tools']['types'],
+    types: placeholder as Registry['agent_mcp_tools.discover_mcp_tools']['types'],
   },
   'im_configurations.index': {
     methods: ["GET","HEAD"],
@@ -444,23 +444,23 @@ const routes = {
     tokens: [{"old":"/api/v1/system/knowledge-documents","type":0,"val":"api","end":""},{"old":"/api/v1/system/knowledge-documents","type":0,"val":"v1","end":""},{"old":"/api/v1/system/knowledge-documents","type":0,"val":"system","end":""},{"old":"/api/v1/system/knowledge-documents","type":0,"val":"knowledge-documents","end":""}],
     types: placeholder as Registry['knowledge_documents.index']['types'],
   },
-  'knowledge_documents.metadata_preview': {
+  'knowledge_document_ingestion.metadata_preview': {
     methods: ["POST"],
     pattern: '/api/v1/system/knowledge-documents/metadata-preview',
     tokens: [{"old":"/api/v1/system/knowledge-documents/metadata-preview","type":0,"val":"api","end":""},{"old":"/api/v1/system/knowledge-documents/metadata-preview","type":0,"val":"v1","end":""},{"old":"/api/v1/system/knowledge-documents/metadata-preview","type":0,"val":"system","end":""},{"old":"/api/v1/system/knowledge-documents/metadata-preview","type":0,"val":"knowledge-documents","end":""},{"old":"/api/v1/system/knowledge-documents/metadata-preview","type":0,"val":"metadata-preview","end":""}],
-    types: placeholder as Registry['knowledge_documents.metadata_preview']['types'],
+    types: placeholder as Registry['knowledge_document_ingestion.metadata_preview']['types'],
   },
-  'knowledge_documents.store': {
+  'knowledge_document_ingestion.store': {
     methods: ["POST"],
     pattern: '/api/v1/system/knowledge-documents',
     tokens: [{"old":"/api/v1/system/knowledge-documents","type":0,"val":"api","end":""},{"old":"/api/v1/system/knowledge-documents","type":0,"val":"v1","end":""},{"old":"/api/v1/system/knowledge-documents","type":0,"val":"system","end":""},{"old":"/api/v1/system/knowledge-documents","type":0,"val":"knowledge-documents","end":""}],
-    types: placeholder as Registry['knowledge_documents.store']['types'],
+    types: placeholder as Registry['knowledge_document_ingestion.store']['types'],
   },
-  'knowledge_documents.store_batch': {
+  'knowledge_document_ingestion.store_batch': {
     methods: ["POST"],
     pattern: '/api/v1/system/knowledge-documents/batch',
     tokens: [{"old":"/api/v1/system/knowledge-documents/batch","type":0,"val":"api","end":""},{"old":"/api/v1/system/knowledge-documents/batch","type":0,"val":"v1","end":""},{"old":"/api/v1/system/knowledge-documents/batch","type":0,"val":"system","end":""},{"old":"/api/v1/system/knowledge-documents/batch","type":0,"val":"knowledge-documents","end":""},{"old":"/api/v1/system/knowledge-documents/batch","type":0,"val":"batch","end":""}],
-    types: placeholder as Registry['knowledge_documents.store_batch']['types'],
+    types: placeholder as Registry['knowledge_document_ingestion.store_batch']['types'],
   },
   'knowledge_documents.update': {
     methods: ["PUT"],
@@ -516,17 +516,17 @@ const routes = {
     tokens: [{"old":"/api/v1/system/users/:id","type":0,"val":"api","end":""},{"old":"/api/v1/system/users/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/system/users/:id","type":0,"val":"system","end":""},{"old":"/api/v1/system/users/:id","type":0,"val":"users","end":""},{"old":"/api/v1/system/users/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['users.update']['types'],
   },
-  'users.reset_password': {
+  'user_security.reset_password': {
     methods: ["POST"],
     pattern: '/api/v1/system/users/:id/reset-password',
     tokens: [{"old":"/api/v1/system/users/:id/reset-password","type":0,"val":"api","end":""},{"old":"/api/v1/system/users/:id/reset-password","type":0,"val":"v1","end":""},{"old":"/api/v1/system/users/:id/reset-password","type":0,"val":"system","end":""},{"old":"/api/v1/system/users/:id/reset-password","type":0,"val":"users","end":""},{"old":"/api/v1/system/users/:id/reset-password","type":1,"val":"id","end":""},{"old":"/api/v1/system/users/:id/reset-password","type":0,"val":"reset-password","end":""}],
-    types: placeholder as Registry['users.reset_password']['types'],
+    types: placeholder as Registry['user_security.reset_password']['types'],
   },
-  'users.destroy': {
+  'user_security.destroy': {
     methods: ["DELETE"],
     pattern: '/api/v1/system/users/:id',
     tokens: [{"old":"/api/v1/system/users/:id","type":0,"val":"api","end":""},{"old":"/api/v1/system/users/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/system/users/:id","type":0,"val":"system","end":""},{"old":"/api/v1/system/users/:id","type":0,"val":"users","end":""},{"old":"/api/v1/system/users/:id","type":1,"val":"id","end":""}],
-    types: placeholder as Registry['users.destroy']['types'],
+    types: placeholder as Registry['user_security.destroy']['types'],
   },
   'roles.catalog': {
     methods: ["GET","HEAD"],
@@ -588,11 +588,11 @@ const routes = {
     tokens: [{"old":"/api/v1/media/images/:fileName","type":0,"val":"api","end":""},{"old":"/api/v1/media/images/:fileName","type":0,"val":"v1","end":""},{"old":"/api/v1/media/images/:fileName","type":0,"val":"media","end":""},{"old":"/api/v1/media/images/:fileName","type":0,"val":"images","end":""},{"old":"/api/v1/media/images/:fileName","type":1,"val":"fileName","end":""}],
     types: placeholder as Registry['media_images.show']['types'],
   },
-  'ai_chat.skills': {
+  'ai_chat_support.skills': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/ai-chat/skills',
     tokens: [{"old":"/api/v1/ai-chat/skills","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/skills","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/skills","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/skills","type":0,"val":"skills","end":""}],
-    types: placeholder as Registry['ai_chat.skills']['types'],
+    types: placeholder as Registry['ai_chat_support.skills']['types'],
   },
   'ai_chat.index': {
     methods: ["GET","HEAD"],
@@ -600,11 +600,11 @@ const routes = {
     tokens: [{"old":"/api/v1/ai-chat/conversations","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations","type":0,"val":"conversations","end":""}],
     types: placeholder as Registry['ai_chat.index']['types'],
   },
-  'ai_chat.usage': {
+  'ai_chat_support.usage': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/ai-chat/usage',
     tokens: [{"old":"/api/v1/ai-chat/usage","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/usage","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/usage","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/usage","type":0,"val":"usage","end":""}],
-    types: placeholder as Registry['ai_chat.usage']['types'],
+    types: placeholder as Registry['ai_chat_support.usage']['types'],
   },
   'ai_chat.store': {
     methods: ["POST"],
@@ -618,59 +618,71 @@ const routes = {
     tokens: [{"old":"/api/v1/ai-chat/conversations/:id","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations/:id","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations/:id","type":0,"val":"conversations","end":""},{"old":"/api/v1/ai-chat/conversations/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['ai_chat.show']['types'],
   },
-  'ai_chat.transcribe': {
+  'ai_chat.update_approval_mode': {
+    methods: ["PATCH"],
+    pattern: '/api/v1/ai-chat/conversations/:id/approval-mode',
+    tokens: [{"old":"/api/v1/ai-chat/conversations/:id/approval-mode","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations/:id/approval-mode","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations/:id/approval-mode","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations/:id/approval-mode","type":0,"val":"conversations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/approval-mode","type":1,"val":"id","end":""},{"old":"/api/v1/ai-chat/conversations/:id/approval-mode","type":0,"val":"approval-mode","end":""}],
+    types: placeholder as Registry['ai_chat.update_approval_mode']['types'],
+  },
+  'ai_chat_support.transcribe': {
     methods: ["POST"],
     pattern: '/api/v1/ai-chat/transcribe',
     tokens: [{"old":"/api/v1/ai-chat/transcribe","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/transcribe","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/transcribe","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/transcribe","type":0,"val":"transcribe","end":""}],
-    types: placeholder as Registry['ai_chat.transcribe']['types'],
+    types: placeholder as Registry['ai_chat_support.transcribe']['types'],
   },
-  'ai_chat.send_message': {
+  'ai_chat_message_sending.send_message': {
     methods: ["POST"],
     pattern: '/api/v1/ai-chat/conversations/:id/messages',
     tokens: [{"old":"/api/v1/ai-chat/conversations/:id/messages","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations/:id/messages","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations/:id/messages","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations/:id/messages","type":0,"val":"conversations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/messages","type":1,"val":"id","end":""},{"old":"/api/v1/ai-chat/conversations/:id/messages","type":0,"val":"messages","end":""}],
-    types: placeholder as Registry['ai_chat.send_message']['types'],
+    types: placeholder as Registry['ai_chat_message_sending.send_message']['types'],
   },
-  'ai_chat.show_message_image': {
+  'ai_chat_messages.stop_message': {
+    methods: ["POST"],
+    pattern: '/api/v1/ai-chat/conversations/:id/stop',
+    tokens: [{"old":"/api/v1/ai-chat/conversations/:id/stop","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations/:id/stop","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations/:id/stop","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations/:id/stop","type":0,"val":"conversations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/stop","type":1,"val":"id","end":""},{"old":"/api/v1/ai-chat/conversations/:id/stop","type":0,"val":"stop","end":""}],
+    types: placeholder as Registry['ai_chat_messages.stop_message']['types'],
+  },
+  'ai_chat_messages.show_message_image': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/ai-chat/conversations/:id/messages/:messageId/image',
     tokens: [{"old":"/api/v1/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"conversations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/messages/:messageId/image","type":1,"val":"id","end":""},{"old":"/api/v1/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"messages","end":""},{"old":"/api/v1/ai-chat/conversations/:id/messages/:messageId/image","type":1,"val":"messageId","end":""},{"old":"/api/v1/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"image","end":""}],
-    types: placeholder as Registry['ai_chat.show_message_image']['types'],
+    types: placeholder as Registry['ai_chat_messages.show_message_image']['types'],
   },
-  'ai_chat.steer': {
+  'ai_chat_messages.steer': {
     methods: ["POST"],
     pattern: '/api/v1/ai-chat/conversations/:id/steer',
     tokens: [{"old":"/api/v1/ai-chat/conversations/:id/steer","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations/:id/steer","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations/:id/steer","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations/:id/steer","type":0,"val":"conversations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/steer","type":1,"val":"id","end":""},{"old":"/api/v1/ai-chat/conversations/:id/steer","type":0,"val":"steer","end":""}],
-    types: placeholder as Registry['ai_chat.steer']['types'],
+    types: placeholder as Registry['ai_chat_messages.steer']['types'],
   },
-  'ai_chat.follow_up': {
+  'ai_chat_messages.follow_up': {
     methods: ["POST"],
     pattern: '/api/v1/ai-chat/conversations/:id/follow-up',
     tokens: [{"old":"/api/v1/ai-chat/conversations/:id/follow-up","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations/:id/follow-up","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations/:id/follow-up","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations/:id/follow-up","type":0,"val":"conversations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/follow-up","type":1,"val":"id","end":""},{"old":"/api/v1/ai-chat/conversations/:id/follow-up","type":0,"val":"follow-up","end":""}],
-    types: placeholder as Registry['ai_chat.follow_up']['types'],
+    types: placeholder as Registry['ai_chat_messages.follow_up']['types'],
   },
-  'ai_chat.confirm_ai_agent_action': {
+  'ai_chat_confirmation.confirm_ai_agent_action': {
     methods: ["POST"],
     pattern: '/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm',
     tokens: [{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"conversations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":1,"val":"id","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"confirmations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":1,"val":"confirmationId","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"confirm","end":""}],
-    types: placeholder as Registry['ai_chat.confirm_ai_agent_action']['types'],
+    types: placeholder as Registry['ai_chat_confirmation.confirm_ai_agent_action']['types'],
   },
-  'ai_chat.cancel_ai_agent_action': {
+  'ai_chat_confirmation.cancel_ai_agent_action': {
     methods: ["POST"],
     pattern: '/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel',
     tokens: [{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"conversations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":1,"val":"id","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"confirmations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":1,"val":"confirmationId","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"cancel","end":""}],
-    types: placeholder as Registry['ai_chat.cancel_ai_agent_action']['types'],
+    types: placeholder as Registry['ai_chat_confirmation.cancel_ai_agent_action']['types'],
   },
-  'ai_chat.confirm_ai_agent_action_stream': {
+  'ai_chat_confirmation.confirm_ai_agent_action_stream': {
     methods: ["POST"],
     pattern: '/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm/stream',
     tokens: [{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm/stream","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm/stream","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm/stream","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm/stream","type":0,"val":"conversations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm/stream","type":1,"val":"id","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm/stream","type":0,"val":"confirmations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm/stream","type":1,"val":"confirmationId","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm/stream","type":0,"val":"confirm","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm/stream","type":0,"val":"stream","end":""}],
-    types: placeholder as Registry['ai_chat.confirm_ai_agent_action_stream']['types'],
+    types: placeholder as Registry['ai_chat_confirmation.confirm_ai_agent_action_stream']['types'],
   },
-  'ai_chat.cancel_ai_agent_action_stream': {
+  'ai_chat_confirmation.cancel_ai_agent_action_stream': {
     methods: ["POST"],
     pattern: '/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel/stream',
     tokens: [{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel/stream","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel/stream","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel/stream","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel/stream","type":0,"val":"conversations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel/stream","type":1,"val":"id","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel/stream","type":0,"val":"confirmations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel/stream","type":1,"val":"confirmationId","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel/stream","type":0,"val":"cancel","end":""},{"old":"/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel/stream","type":0,"val":"stream","end":""}],
-    types: placeholder as Registry['ai_chat.cancel_ai_agent_action_stream']['types'],
+    types: placeholder as Registry['ai_chat_confirmation.cancel_ai_agent_action_stream']['types'],
   },
   'ai_chat.destroy': {
     methods: ["DELETE"],
@@ -678,11 +690,11 @@ const routes = {
     tokens: [{"old":"/api/v1/ai-chat/conversations/:id","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations/:id","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations/:id","type":0,"val":"conversations","end":""},{"old":"/api/v1/ai-chat/conversations/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['ai_chat.destroy']['types'],
   },
-  'integrations.ai_chat.ai_chat.skills': {
+  'integrations.ai_chat.ai_chat_support.skills': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/integrations/ai-chat/skills',
     tokens: [{"old":"/api/v1/integrations/ai-chat/skills","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/skills","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/skills","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/skills","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/skills","type":0,"val":"skills","end":""}],
-    types: placeholder as Registry['integrations.ai_chat.ai_chat.skills']['types'],
+    types: placeholder as Registry['integrations.ai_chat.ai_chat_support.skills']['types'],
   },
   'integrations.ai_chat.ai_chat.index': {
     methods: ["GET","HEAD"],
@@ -690,11 +702,11 @@ const routes = {
     tokens: [{"old":"/api/v1/integrations/ai-chat/conversations","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/conversations","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/conversations","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/conversations","type":0,"val":"conversations","end":""}],
     types: placeholder as Registry['integrations.ai_chat.ai_chat.index']['types'],
   },
-  'integrations.ai_chat.ai_chat.usage': {
+  'integrations.ai_chat.ai_chat_support.usage': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/integrations/ai-chat/usage',
     tokens: [{"old":"/api/v1/integrations/ai-chat/usage","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/usage","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/usage","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/usage","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/usage","type":0,"val":"usage","end":""}],
-    types: placeholder as Registry['integrations.ai_chat.ai_chat.usage']['types'],
+    types: placeholder as Registry['integrations.ai_chat.ai_chat_support.usage']['types'],
   },
   'integrations.ai_chat.ai_chat.store': {
     methods: ["POST"],
@@ -708,47 +720,53 @@ const routes = {
     tokens: [{"old":"/api/v1/integrations/ai-chat/conversations/:id","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id","type":0,"val":"conversations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['integrations.ai_chat.ai_chat.show']['types'],
   },
-  'integrations.ai_chat.ai_chat.transcribe': {
+  'integrations.ai_chat.ai_chat_support.transcribe': {
     methods: ["POST"],
     pattern: '/api/v1/integrations/ai-chat/transcribe',
     tokens: [{"old":"/api/v1/integrations/ai-chat/transcribe","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/transcribe","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/transcribe","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/transcribe","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/transcribe","type":0,"val":"transcribe","end":""}],
-    types: placeholder as Registry['integrations.ai_chat.ai_chat.transcribe']['types'],
+    types: placeholder as Registry['integrations.ai_chat.ai_chat_support.transcribe']['types'],
   },
-  'integrations.ai_chat.ai_chat.send_message': {
+  'integrations.ai_chat.ai_chat_message_sending.send_message': {
     methods: ["POST"],
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/messages',
     tokens: [{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages","type":0,"val":"conversations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages","type":1,"val":"id","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages","type":0,"val":"messages","end":""}],
-    types: placeholder as Registry['integrations.ai_chat.ai_chat.send_message']['types'],
+    types: placeholder as Registry['integrations.ai_chat.ai_chat_message_sending.send_message']['types'],
   },
-  'integrations.ai_chat.ai_chat.show_message_image': {
+  'integrations.ai_chat.ai_chat_messages.stop_message': {
+    methods: ["POST"],
+    pattern: '/api/v1/integrations/ai-chat/conversations/:id/stop',
+    tokens: [{"old":"/api/v1/integrations/ai-chat/conversations/:id/stop","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/stop","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/stop","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/stop","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/stop","type":0,"val":"conversations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/stop","type":1,"val":"id","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/stop","type":0,"val":"stop","end":""}],
+    types: placeholder as Registry['integrations.ai_chat.ai_chat_messages.stop_message']['types'],
+  },
+  'integrations.ai_chat.ai_chat_messages.show_message_image': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/messages/:messageId/image',
     tokens: [{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"conversations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages/:messageId/image","type":1,"val":"id","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"messages","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages/:messageId/image","type":1,"val":"messageId","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"image","end":""}],
-    types: placeholder as Registry['integrations.ai_chat.ai_chat.show_message_image']['types'],
+    types: placeholder as Registry['integrations.ai_chat.ai_chat_messages.show_message_image']['types'],
   },
-  'integrations.ai_chat.ai_chat.steer': {
+  'integrations.ai_chat.ai_chat_messages.steer': {
     methods: ["POST"],
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/steer',
     tokens: [{"old":"/api/v1/integrations/ai-chat/conversations/:id/steer","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/steer","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/steer","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/steer","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/steer","type":0,"val":"conversations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/steer","type":1,"val":"id","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/steer","type":0,"val":"steer","end":""}],
-    types: placeholder as Registry['integrations.ai_chat.ai_chat.steer']['types'],
+    types: placeholder as Registry['integrations.ai_chat.ai_chat_messages.steer']['types'],
   },
-  'integrations.ai_chat.ai_chat.follow_up': {
+  'integrations.ai_chat.ai_chat_messages.follow_up': {
     methods: ["POST"],
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/follow-up',
     tokens: [{"old":"/api/v1/integrations/ai-chat/conversations/:id/follow-up","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/follow-up","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/follow-up","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/follow-up","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/follow-up","type":0,"val":"conversations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/follow-up","type":1,"val":"id","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/follow-up","type":0,"val":"follow-up","end":""}],
-    types: placeholder as Registry['integrations.ai_chat.ai_chat.follow_up']['types'],
+    types: placeholder as Registry['integrations.ai_chat.ai_chat_messages.follow_up']['types'],
   },
-  'integrations.ai_chat.ai_chat.confirm_ai_agent_action': {
+  'integrations.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': {
     methods: ["POST"],
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm',
     tokens: [{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"conversations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":1,"val":"id","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"confirmations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":1,"val":"confirmationId","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"confirm","end":""}],
-    types: placeholder as Registry['integrations.ai_chat.ai_chat.confirm_ai_agent_action']['types'],
+    types: placeholder as Registry['integrations.ai_chat.ai_chat_confirmation.confirm_ai_agent_action']['types'],
   },
-  'integrations.ai_chat.ai_chat.cancel_ai_agent_action': {
+  'integrations.ai_chat.ai_chat_confirmation.cancel_ai_agent_action': {
     methods: ["POST"],
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/cancel',
     tokens: [{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"conversations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":1,"val":"id","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"confirmations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":1,"val":"confirmationId","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"cancel","end":""}],
-    types: placeholder as Registry['integrations.ai_chat.ai_chat.cancel_ai_agent_action']['types'],
+    types: placeholder as Registry['integrations.ai_chat.ai_chat_confirmation.cancel_ai_agent_action']['types'],
   },
   'integrations.ai_chat.ai_chat.destroy': {
     methods: ["DELETE"],
@@ -756,11 +774,11 @@ const routes = {
     tokens: [{"old":"/api/v1/integrations/ai-chat/conversations/:id","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id","type":0,"val":"conversations","end":""},{"old":"/api/v1/integrations/ai-chat/conversations/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['integrations.ai_chat.ai_chat.destroy']['types'],
   },
-  'embed.ai_chat.ai_chat.skills': {
+  'embed.ai_chat.ai_chat_support.skills': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/embed/ai-chat/skills',
     tokens: [{"old":"/api/v1/embed/ai-chat/skills","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/skills","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/skills","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/skills","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/skills","type":0,"val":"skills","end":""}],
-    types: placeholder as Registry['embed.ai_chat.ai_chat.skills']['types'],
+    types: placeholder as Registry['embed.ai_chat.ai_chat_support.skills']['types'],
   },
   'embed.ai_chat.ai_chat.index': {
     methods: ["GET","HEAD"],
@@ -768,11 +786,11 @@ const routes = {
     tokens: [{"old":"/api/v1/embed/ai-chat/conversations","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/conversations","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/conversations","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/conversations","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/conversations","type":0,"val":"conversations","end":""}],
     types: placeholder as Registry['embed.ai_chat.ai_chat.index']['types'],
   },
-  'embed.ai_chat.ai_chat.usage': {
+  'embed.ai_chat.ai_chat_support.usage': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/embed/ai-chat/usage',
     tokens: [{"old":"/api/v1/embed/ai-chat/usage","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/usage","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/usage","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/usage","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/usage","type":0,"val":"usage","end":""}],
-    types: placeholder as Registry['embed.ai_chat.ai_chat.usage']['types'],
+    types: placeholder as Registry['embed.ai_chat.ai_chat_support.usage']['types'],
   },
   'embed.ai_chat.ai_chat.store': {
     methods: ["POST"],
@@ -786,47 +804,53 @@ const routes = {
     tokens: [{"old":"/api/v1/embed/ai-chat/conversations/:id","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id","type":0,"val":"conversations","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['embed.ai_chat.ai_chat.show']['types'],
   },
-  'embed.ai_chat.ai_chat.transcribe': {
+  'embed.ai_chat.ai_chat_support.transcribe': {
     methods: ["POST"],
     pattern: '/api/v1/embed/ai-chat/transcribe',
     tokens: [{"old":"/api/v1/embed/ai-chat/transcribe","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/transcribe","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/transcribe","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/transcribe","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/transcribe","type":0,"val":"transcribe","end":""}],
-    types: placeholder as Registry['embed.ai_chat.ai_chat.transcribe']['types'],
+    types: placeholder as Registry['embed.ai_chat.ai_chat_support.transcribe']['types'],
   },
-  'embed.ai_chat.ai_chat.send_message': {
+  'embed.ai_chat.ai_chat_message_sending.send_message': {
     methods: ["POST"],
     pattern: '/api/v1/embed/ai-chat/conversations/:id/messages',
     tokens: [{"old":"/api/v1/embed/ai-chat/conversations/:id/messages","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages","type":0,"val":"conversations","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages","type":1,"val":"id","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages","type":0,"val":"messages","end":""}],
-    types: placeholder as Registry['embed.ai_chat.ai_chat.send_message']['types'],
+    types: placeholder as Registry['embed.ai_chat.ai_chat_message_sending.send_message']['types'],
   },
-  'embed.ai_chat.ai_chat.show_message_image': {
+  'embed.ai_chat.ai_chat_messages.stop_message': {
+    methods: ["POST"],
+    pattern: '/api/v1/embed/ai-chat/conversations/:id/stop',
+    tokens: [{"old":"/api/v1/embed/ai-chat/conversations/:id/stop","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/stop","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/stop","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/stop","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/stop","type":0,"val":"conversations","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/stop","type":1,"val":"id","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/stop","type":0,"val":"stop","end":""}],
+    types: placeholder as Registry['embed.ai_chat.ai_chat_messages.stop_message']['types'],
+  },
+  'embed.ai_chat.ai_chat_messages.show_message_image': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/embed/ai-chat/conversations/:id/messages/:messageId/image',
     tokens: [{"old":"/api/v1/embed/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"conversations","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages/:messageId/image","type":1,"val":"id","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"messages","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages/:messageId/image","type":1,"val":"messageId","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/messages/:messageId/image","type":0,"val":"image","end":""}],
-    types: placeholder as Registry['embed.ai_chat.ai_chat.show_message_image']['types'],
+    types: placeholder as Registry['embed.ai_chat.ai_chat_messages.show_message_image']['types'],
   },
-  'embed.ai_chat.ai_chat.steer': {
+  'embed.ai_chat.ai_chat_messages.steer': {
     methods: ["POST"],
     pattern: '/api/v1/embed/ai-chat/conversations/:id/steer',
     tokens: [{"old":"/api/v1/embed/ai-chat/conversations/:id/steer","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/steer","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/steer","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/steer","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/steer","type":0,"val":"conversations","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/steer","type":1,"val":"id","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/steer","type":0,"val":"steer","end":""}],
-    types: placeholder as Registry['embed.ai_chat.ai_chat.steer']['types'],
+    types: placeholder as Registry['embed.ai_chat.ai_chat_messages.steer']['types'],
   },
-  'embed.ai_chat.ai_chat.follow_up': {
+  'embed.ai_chat.ai_chat_messages.follow_up': {
     methods: ["POST"],
     pattern: '/api/v1/embed/ai-chat/conversations/:id/follow-up',
     tokens: [{"old":"/api/v1/embed/ai-chat/conversations/:id/follow-up","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/follow-up","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/follow-up","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/follow-up","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/follow-up","type":0,"val":"conversations","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/follow-up","type":1,"val":"id","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/follow-up","type":0,"val":"follow-up","end":""}],
-    types: placeholder as Registry['embed.ai_chat.ai_chat.follow_up']['types'],
+    types: placeholder as Registry['embed.ai_chat.ai_chat_messages.follow_up']['types'],
   },
-  'embed.ai_chat.ai_chat.confirm_ai_agent_action': {
+  'embed.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': {
     methods: ["POST"],
     pattern: '/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/confirm',
     tokens: [{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"conversations","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":1,"val":"id","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"confirmations","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":1,"val":"confirmationId","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/confirm","type":0,"val":"confirm","end":""}],
-    types: placeholder as Registry['embed.ai_chat.ai_chat.confirm_ai_agent_action']['types'],
+    types: placeholder as Registry['embed.ai_chat.ai_chat_confirmation.confirm_ai_agent_action']['types'],
   },
-  'embed.ai_chat.ai_chat.cancel_ai_agent_action': {
+  'embed.ai_chat.ai_chat_confirmation.cancel_ai_agent_action': {
     methods: ["POST"],
     pattern: '/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/cancel',
     tokens: [{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"conversations","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":1,"val":"id","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"confirmations","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":1,"val":"confirmationId","end":""},{"old":"/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/cancel","type":0,"val":"cancel","end":""}],
-    types: placeholder as Registry['embed.ai_chat.ai_chat.cancel_ai_agent_action']['types'],
+    types: placeholder as Registry['embed.ai_chat.ai_chat_confirmation.cancel_ai_agent_action']['types'],
   },
   'embed.ai_chat.ai_chat.destroy': {
     methods: ["DELETE"],

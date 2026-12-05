@@ -57,10 +57,10 @@ export async function discoverAiAgentMcpTools(input: AiAgentMcpProcessConfigurat
   }
 }
 
-export async function discoverAiAgentMcpServer(server: AiAgentMcpServer) {
-  const client = await connectAiAgentMcpClient(configurationForAiAgentMcpServer(server))
+export async function discoverAiAgentMcpServer(server: AiAgentMcpServer, signal?: AbortSignal) {
+  const client = await connectAiAgentMcpClient(configurationForAiAgentMcpServer(server), signal)
   try {
-    const tools = await client.listTools()
+    const tools = await client.listTools({ signal })
     return {
       tools: tools.map(normalizeAiAgentMcpTool).map((tool) => ({
         ...tool,
@@ -138,9 +138,12 @@ async function invokeMcpTool(input: {
   requireDirectExecution?: boolean
   signal?: AbortSignal
 }) {
-  const client = await connectAiAgentMcpClient(configurationForAiAgentMcpServer(input.server))
+  const client = await connectAiAgentMcpClient(
+    configurationForAiAgentMcpServer(input.server),
+    input.signal
+  )
   try {
-    const tools = await client.listTools()
+    const tools = await client.listTools({ signal: input.signal })
     const tool = tools.map(normalizeAiAgentMcpTool).find(({ name }) => name === input.toolName)
     if (!tool) throw new Error('MCP 服务未提供此工具')
     if (
@@ -225,8 +228,9 @@ export async function createConfiguredMcpAgentTools(
     if (!server.enabled) continue
     let discovery: Awaited<ReturnType<typeof discoverAiAgentMcpServer>>
     try {
-      discovery = await discoverAiAgentMcpServer(server)
+      discovery = await discoverAiAgentMcpServer(server, context.signal)
     } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') throw error
       logger.warn(
         { serverId: server.id, errorName: error instanceof Error ? error.name : 'UnknownError' },
         'Unable to load configured MCP tools'
@@ -353,7 +357,9 @@ export async function createConfiguredMcpAgentTools(
               details,
             }
           } catch (error) {
-            if (error instanceof DOMException && error.name === 'AbortError') throw error
+            if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {
+              throw error
+            }
             const message =
               sanitizeAiAgentToolErrorMessage(error instanceof Error ? error.message : undefined) ??
               'MCP 工具执行失败'

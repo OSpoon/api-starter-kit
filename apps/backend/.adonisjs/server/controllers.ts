@@ -4,27 +4,110 @@
  */
 
 export const controllers = {
-  AccessTokens: () => import('#controllers/access_tokens_controller'),
-  AgentConfigurations: () => import('#controllers/agent_configurations_controller'),
-  AiAutomations: () => import('#controllers/ai_automations_controller'),
-  AiChat: () => import('#controllers/ai_chat_controller'),
-  AiEvaluations: () => import('#controllers/ai_evaluations_controller'),
-  ApiKeys: () => import('#controllers/api_keys_controller'),
-  AuditLogs: () => import('#controllers/audit_logs_controller'),
-  BackendLogs: () => import('#controllers/backend_logs_controller'),
-  ChannelIdentities: () => import('#controllers/channel_identities_controller'),
-  Dashboard: () => import('#controllers/dashboard_controller'),
-  GithubOauth: () => import('#controllers/github_oauth_controller'),
-  Health: () => import('#controllers/health_controller'),
-  ImConfigurations: () => import('#controllers/im_configurations_controller'),
-  KnowledgeDocuments: () => import('#controllers/knowledge_documents_controller'),
-  LlmConfigurations: () => import('#controllers/llm_configurations_controller'),
-  MediaImages: () => import('#controllers/media_images_controller'),
-  NewAccount: () => import('#controllers/new_account_controller'),
-  Permissions: () => import('#controllers/permissions_controller'),
-  Profile: () => import('#controllers/profile_controller'),
-  Roles: () => import('#controllers/roles_controller'),
-  SystemStatus: () => import('#controllers/system_status_controller'),
-  TwoFactorAuth: () => import('#controllers/two_factor_auth_controller'),
-  Users: () => import('#controllers/users_controller'),
+  accessTokens: {
+    AccessTokens: () => import('#controllers/access_tokens/access_tokens_controller'),
+    Schemas: () => import('#controllers/access_tokens/schemas'),
+  },
+  agentConfigurations: {
+    AgentConfigurations: () => import('#controllers/agent_configurations/agent_configurations_controller'),
+    Extensions: () => import('#controllers/agent_configurations/extensions_controller'),
+    Mcp: () => import('#controllers/agent_configurations/mcp_controller'),
+    Schemas: () => import('#controllers/agent_configurations/schemas'),
+    Skills: () => import('#controllers/agent_configurations/skills_controller'),
+    Tools: () => import('#controllers/agent_configurations/tools_controller'),
+  },
+  aiAutomations: {
+    AiAutomations: () => import('#controllers/ai_automations/ai_automations_controller'),
+    Management: () => import('#controllers/ai_automations/management_controller'),
+    Runs: () => import('#controllers/ai_automations/runs_controller'),
+    Schemas: () => import('#controllers/ai_automations/schemas'),
+  },
+  aiChat: {
+    AiChat: () => import('#controllers/ai_chat/ai_chat_controller'),
+    Confirmation: () => import('#controllers/ai_chat/confirmation_controller'),
+    Helpers: () => import('#controllers/ai_chat/helpers'),
+    MessageSending: () => import('#controllers/ai_chat/message_sending_controller'),
+    Messages: () => import('#controllers/ai_chat/messages_controller'),
+    Schemas: () => import('#controllers/ai_chat/schemas'),
+    Support: () => import('#controllers/ai_chat/support_controller'),
+  },
+  aiEvaluations: {
+    AiEvaluations: () => import('#controllers/ai_evaluations/ai_evaluations_controller'),
+    Runs: () => import('#controllers/ai_evaluations/runs_controller'),
+    Schemas: () => import('#controllers/ai_evaluations/schemas'),
+  },
+  apiKeys: {
+    ApiKeys: () => import('#controllers/api_keys/api_keys_controller'),
+    Schemas: () => import('#controllers/api_keys/schemas'),
+  },
+  auditLogs: {
+    AuditLogs: () => import('#controllers/audit_logs/audit_logs_controller'),
+    Schemas: () => import('#controllers/audit_logs/schemas'),
+  },
+  backendLogs: {
+    BackendLogs: () => import('#controllers/backend_logs/backend_logs_controller'),
+    Schemas: () => import('#controllers/backend_logs/schemas'),
+  },
+  channelIdentities: {
+    ChannelIdentities: () => import('#controllers/channel_identities/channel_identities_controller'),
+    Schemas: () => import('#controllers/channel_identities/schemas'),
+  },
+  dashboard: {
+    Dashboard: () => import('#controllers/dashboard/dashboard_controller'),
+    Schemas: () => import('#controllers/dashboard/schemas'),
+  },
+  githubOauth: {
+    GithubOauth: () => import('#controllers/github_oauth/github_oauth_controller'),
+    Login: () => import('#controllers/github_oauth/login_controller'),
+    Schemas: () => import('#controllers/github_oauth/schemas'),
+  },
+  health: {
+    Health: () => import('#controllers/health/health_controller'),
+    Schemas: () => import('#controllers/health/schemas'),
+  },
+  imConfigurations: {
+    ImConfigurations: () => import('#controllers/im_configurations/im_configurations_controller'),
+    Schemas: () => import('#controllers/im_configurations/schemas'),
+  },
+  knowledgeDocuments: {
+    Helpers: () => import('#controllers/knowledge_documents/helpers'),
+    Ingestion: () => import('#controllers/knowledge_documents/ingestion_controller'),
+    KnowledgeDocuments: () => import('#controllers/knowledge_documents/knowledge_documents_controller'),
+    Schemas: () => import('#controllers/knowledge_documents/schemas'),
+  },
+  llmConfigurations: {
+    LlmConfigurations: () => import('#controllers/llm_configurations/llm_configurations_controller'),
+    Schemas: () => import('#controllers/llm_configurations/schemas'),
+  },
+  mediaImages: {
+    MediaImages: () => import('#controllers/media_images/media_images_controller'),
+    Schemas: () => import('#controllers/media_images/schemas'),
+  },
+  newAccount: {
+    NewAccount: () => import('#controllers/new_account/new_account_controller'),
+  },
+  permissions: {
+    Permissions: () => import('#controllers/permissions/permissions_controller'),
+    Schemas: () => import('#controllers/permissions/schemas'),
+  },
+  profile: {
+    Profile: () => import('#controllers/profile/profile_controller'),
+  },
+  roles: {
+    Roles: () => import('#controllers/roles/roles_controller'),
+    Schemas: () => import('#controllers/roles/schemas'),
+  },
+  systemStatus: {
+    Schemas: () => import('#controllers/system_status/schemas'),
+    SystemStatus: () => import('#controllers/system_status/system_status_controller'),
+  },
+  twoFactorAuth: {
+    Schemas: () => import('#controllers/two_factor_auth/schemas'),
+    TwoFactorAuth: () => import('#controllers/two_factor_auth/two_factor_auth_controller'),
+  },
+  users: {
+    Schemas: () => import('#controllers/users/schemas'),
+    Security: () => import('#controllers/users/security_controller'),
+    Users: () => import('#controllers/users/users_controller'),
+  },
 }

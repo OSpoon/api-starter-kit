@@ -15,8 +15,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/health_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/health_controller').default['show']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/health/health_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/health/health_controller').default['show']>>>
     }
   }
   'health.ready': {
@@ -27,8 +27,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/health_controller').default['ready']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/health_controller').default['ready']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/health/health_controller').default['ready']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/health/health_controller').default['ready']>>>
     }
   }
   'openapi.html': {
@@ -75,8 +75,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/new_account_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/new_account_controller').default['store']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/new_account/new_account_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/new_account/new_account_controller').default['store']>>>
     }
   }
   'auth.login': {
@@ -87,8 +87,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/user').loginValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/access_tokens_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/access_tokens_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/access_tokens/access_tokens_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/access_tokens/access_tokens_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'auth.github.redirect': {
@@ -99,8 +99,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/github_oauth_controller').default['redirect']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/github_oauth_controller').default['redirect']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/github_oauth/github_oauth_controller').default['redirect']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/github_oauth/github_oauth_controller').default['redirect']>>>
     }
   }
   'auth.github.callback': {
@@ -111,8 +111,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/github_oauth_controller').default['callback']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/github_oauth_controller').default['callback']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/github_oauth/github_oauth_controller').default['callback']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/github_oauth/github_oauth_controller').default['callback']>>>
     }
   }
   'auth.github.exchange': {
@@ -123,8 +123,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/github_oauth_controller').default['exchange']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/github_oauth_controller').default['exchange']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/github_oauth/login_controller').default['exchange']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/github_oauth/login_controller').default['exchange']>>>
     }
   }
   'auth.github.complete': {
@@ -135,8 +135,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/user').githubLoginCompletionValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/github_oauth_controller').default['complete']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/github_oauth_controller').default['complete']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/github_oauth/login_controller').default['complete']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/github_oauth/login_controller').default['complete']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'auth.2fa.verify': {
@@ -147,8 +147,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/user').verifyTwoFactorValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/two_factor_auth_controller').default['verify']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/two_factor_auth_controller').default['verify']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/two_factor_auth/two_factor_auth_controller').default['verify']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/two_factor_auth/two_factor_auth_controller').default['verify']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'profile.profile.show': {
@@ -159,8 +159,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['show']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/profile/profile_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/profile/profile_controller').default['show']>>>
     }
   }
   'profile.profile.change_password': {
@@ -171,8 +171,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/user').changePasswordValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['changePassword']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['changePassword']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/profile/profile_controller').default['changePassword']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/profile/profile_controller').default['changePassword']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'profile.github.unlink': {
@@ -183,8 +183,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/user').twoFactorValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['unlinkGithub']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['unlinkGithub']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/profile/profile_controller').default['unlinkGithub']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/profile/profile_controller').default['unlinkGithub']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'profile.2fa.generate': {
@@ -195,8 +195,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/two_factor_auth_controller').default['generate']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/two_factor_auth_controller').default['generate']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/two_factor_auth/two_factor_auth_controller').default['generate']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/two_factor_auth/two_factor_auth_controller').default['generate']>>>
     }
   }
   'profile.2fa.enable': {
@@ -207,8 +207,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/user').enableTwoFactorValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/two_factor_auth_controller').default['enable']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/two_factor_auth_controller').default['enable']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/two_factor_auth/two_factor_auth_controller').default['enable']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/two_factor_auth/two_factor_auth_controller').default['enable']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'profile.profile.disable_two_factor': {
@@ -219,8 +219,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/user').twoFactorValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['disableTwoFactor']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['disableTwoFactor']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/profile/profile_controller').default['disableTwoFactor']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/profile/profile_controller').default['disableTwoFactor']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'profile.channel_identities.bind': {
@@ -231,8 +231,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/channel_identity').bindChannelIdentityValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/channel_identities_controller').default['bind']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/channel_identities_controller').default['bind']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/channel_identities/channel_identities_controller').default['bind']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/channel_identities/channel_identities_controller').default['bind']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'profile.channel_identities.unbind_wecom': {
@@ -243,8 +243,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/channel_identities_controller').default['unbindWecom']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/channel_identities_controller').default['unbindWecom']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/channel_identities/channel_identities_controller').default['unbindWecom']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/channel_identities/channel_identities_controller').default['unbindWecom']>>>
     }
   }
   'profile.channel_identities.unbind_feishu': {
@@ -255,8 +255,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/channel_identities_controller').default['unbindFeishu']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/channel_identities_controller').default['unbindFeishu']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/channel_identities/channel_identities_controller').default['unbindFeishu']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/channel_identities/channel_identities_controller').default['unbindFeishu']>>>
     }
   }
   'profile.channel_identities.unbind_dingtalk': {
@@ -267,8 +267,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/channel_identities_controller').default['unbindDingtalk']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/channel_identities_controller').default['unbindDingtalk']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/channel_identities/channel_identities_controller').default['unbindDingtalk']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/channel_identities/channel_identities_controller').default['unbindDingtalk']>>>
     }
   }
   'profile.access_tokens.destroy': {
@@ -279,8 +279,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/access_tokens_controller').default['destroy']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/access_tokens_controller').default['destroy']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/access_tokens/access_tokens_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/access_tokens/access_tokens_controller').default['destroy']>>>
     }
   }
   'profile.github.link': {
@@ -291,8 +291,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/github_oauth_controller').default['beginLink']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/github_oauth_controller').default['beginLink']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/github_oauth/github_oauth_controller').default['beginLink']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/github_oauth/github_oauth_controller').default['beginLink']>>>
     }
   }
   'dashboard.overview': {
@@ -303,8 +303,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/dashboard_controller').default['overview']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/dashboard_controller').default['overview']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/dashboard/dashboard_controller').default['overview']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/dashboard/dashboard_controller').default['overview']>>>
     }
   }
   'api_keys.index': {
@@ -315,8 +315,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/api_key').apiKeyListValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_keys_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_keys_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_keys/api_keys_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_keys/api_keys_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'api_keys.store': {
@@ -327,8 +327,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/api_key').apiKeyValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_keys_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_keys_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_keys/api_keys_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_keys/api_keys_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'api_keys.update': {
@@ -339,8 +339,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/api_key').updateApiKeyValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_keys_controller').default['update']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_keys_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_keys/api_keys_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_keys/api_keys_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'api_keys.destroy': {
@@ -351,8 +351,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_keys_controller').default['destroy']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_keys_controller').default['destroy']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_keys/api_keys_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_keys/api_keys_controller').default['destroy']>>>
     }
   }
   'ai_evaluations.index': {
@@ -363,11 +363,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/ai_evaluation').aiEvaluationListValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/ai_evaluations_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/ai_evaluations_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_evaluations.runs_index': {
+  'ai_evaluation_runs.runs_index': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/system/ai-evaluations/runs'
     types: {
@@ -375,11 +375,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/ai_evaluation').aiEvaluationRunListValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['runsIndex']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['runsIndex']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/runs_controller').default['runsIndex']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/runs_controller').default['runsIndex']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_evaluations.case_history': {
+  'ai_evaluation_runs.case_history': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/system/ai-evaluations/:id/history'
     types: {
@@ -387,11 +387,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/ai_evaluation').aiEvaluationRunListValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['caseHistory']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['caseHistory']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/runs_controller').default['caseHistory']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/runs_controller').default['caseHistory']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_evaluations.show_run': {
+  'ai_evaluation_runs.show_run': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/system/ai-evaluation-runs/:id'
     types: {
@@ -399,8 +399,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['showRun']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['showRun']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/runs_controller').default['showRun']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/runs_controller').default['showRun']>>>
     }
   }
   'ai_evaluations.import_conversation': {
@@ -411,8 +411,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_evaluation').aiEvaluationConversationImportValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['importConversation']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['importConversation']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/ai_evaluations_controller').default['importConversation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/ai_evaluations_controller').default['importConversation']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'ai_evaluations.store': {
@@ -423,8 +423,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_evaluation').aiEvaluationCaseValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/ai_evaluations_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/ai_evaluations_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'ai_evaluations.update': {
@@ -435,8 +435,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_evaluation').aiEvaluationCaseValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['update']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/ai_evaluations_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/ai_evaluations_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'ai_evaluations.destroy': {
@@ -447,11 +447,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['destroy']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['destroy']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/ai_evaluations_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/ai_evaluations_controller').default['destroy']>>>
     }
   }
-  'ai_evaluations.run': {
+  'ai_evaluation_runs.run': {
     methods: ["POST"]
     pattern: '/api/v1/system/ai-evaluations/runs'
     types: {
@@ -459,8 +459,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_evaluation').aiEvaluationRunValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['run']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations_controller').default['run']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/runs_controller').default['run']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/runs_controller').default['run']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'ai_automations.index': {
@@ -471,8 +471,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/ai_automation').aiAutomationListValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations/ai_automations_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations/ai_automations_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'ai_automations.preview': {
@@ -483,11 +483,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_automation').aiAutomationSchedulePreviewValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['preview']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['preview']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations/ai_automations_controller').default['preview']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations/ai_automations_controller').default['preview']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_automations.show': {
+  'ai_automation_runs.show': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/system/ai-automations/:id'
     types: {
@@ -495,11 +495,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/ai_automation').aiAutomationRunListValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations/runs_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations/runs_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_automations.store': {
+  'ai_automation_management.store': {
     methods: ["POST"]
     pattern: '/api/v1/system/ai-automations'
     types: {
@@ -507,11 +507,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_automation').aiAutomationValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations/management_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations/management_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_automations.update': {
+  'ai_automation_management.update': {
     methods: ["PUT"]
     pattern: '/api/v1/system/ai-automations/:id'
     types: {
@@ -519,11 +519,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_automation').aiAutomationUpdateValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['update']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations/management_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations/management_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_automations.set_enabled': {
+  'ai_automation_management.set_enabled': {
     methods: ["PATCH"]
     pattern: '/api/v1/system/ai-automations/:id/enabled'
     types: {
@@ -531,11 +531,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_automation').aiAutomationEnabledValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['setEnabled']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['setEnabled']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations/management_controller').default['setEnabled']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations/management_controller').default['setEnabled']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_automations.destroy': {
+  'ai_automation_management.destroy': {
     methods: ["DELETE"]
     pattern: '/api/v1/system/ai-automations/:id'
     types: {
@@ -543,11 +543,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['destroy']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['destroy']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations/management_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations/management_controller').default['destroy']>>>
     }
   }
-  'ai_automations.run_now': {
+  'ai_automation_runs.run_now': {
     methods: ["POST"]
     pattern: '/api/v1/system/ai-automations/:id/run'
     types: {
@@ -555,8 +555,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['runNow']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations_controller').default['runNow']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_automations/runs_controller').default['runNow']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations/runs_controller').default['runNow']>>>
     }
   }
   'llm-config.legacy.show': {
@@ -567,8 +567,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations_controller').default['show']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['show']>>>
     }
   }
   'llm-config.legacy.update': {
@@ -579,8 +579,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/llm_configuration').updateLlmConfigurationValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations_controller').default['update']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'llm-config.legacy.test': {
@@ -591,8 +591,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/llm_configuration').testLlmConnectionValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations_controller').default['test']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations_controller').default['test']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['test']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['test']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'agent_configurations.show': {
@@ -603,8 +603,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['show']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/agent_configurations_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/agent_configurations_controller').default['show']>>>
     }
   }
   'agent_configurations.update_configuration': {
@@ -615,8 +615,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').updateAiAgentConfigurationValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['updateConfiguration']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['updateConfiguration']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/agent_configurations_controller').default['updateConfiguration']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/agent_configurations_controller').default['updateConfiguration']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'agent_configurations.update_mineru_configuration': {
@@ -627,8 +627,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').updateMineruTokenValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['updateMineruConfiguration']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['updateMineruConfiguration']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/agent_configurations_controller').default['updateMineruConfiguration']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/agent_configurations_controller').default['updateMineruConfiguration']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'agent-config.llm.show': {
@@ -639,8 +639,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations_controller').default['show']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['show']>>>
     }
   }
   'agent-config.llm.update': {
@@ -651,8 +651,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/llm_configuration').updateLlmConfigurationValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations_controller').default['update']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'agent-config.llm.test': {
@@ -663,11 +663,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/llm_configuration').testLlmConnectionValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations_controller').default['test']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations_controller').default['test']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['test']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['test']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_configurations.skills': {
+  'agent_skills.skills': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/system/agent-config/skills'
     types: {
@@ -675,11 +675,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['skills']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['skills']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/skills_controller').default['skills']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/skills_controller').default['skills']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_configurations.extensions': {
+  'agent_extensions.extensions': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/system/agent-config/extensions'
     types: {
@@ -687,11 +687,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['extensions']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['extensions']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['extensions']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['extensions']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_configurations.install_extension': {
+  'agent_extensions.install_extension': {
     methods: ["POST"]
     pattern: '/api/v1/system/agent-config/extensions'
     types: {
@@ -699,11 +699,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentPiExtensionPackageSourceValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['installExtension']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['installExtension']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['installExtension']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['installExtension']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_configurations.remove_extension': {
+  'agent_extensions.remove_extension': {
     methods: ["DELETE"]
     pattern: '/api/v1/system/agent-config/extensions'
     types: {
@@ -711,11 +711,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentPiExtensionPackageSourceValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['removeExtension']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['removeExtension']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['removeExtension']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['removeExtension']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_configurations.install_skills': {
+  'agent_skills.install_skills': {
     methods: ["POST"]
     pattern: '/api/v1/system/agent-config/skills'
     types: {
@@ -723,11 +723,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').installAiAgentSkillsValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['installSkills']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['installSkills']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/skills_controller').default['installSkills']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/skills_controller').default['installSkills']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_configurations.install_skill_zip': {
+  'agent_skills.install_skill_zip': {
     methods: ["POST"]
     pattern: '/api/v1/system/agent-config/skills/zip'
     types: {
@@ -735,11 +735,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').installAiAgentSkillZipValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['installSkillZip']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['installSkillZip']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/skills_controller').default['installSkillZip']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/skills_controller').default['installSkillZip']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_configurations.update_skill': {
+  'agent_skills.update_skill': {
     methods: ["PUT"]
     pattern: '/api/v1/system/agent-config/skills/:code'
     types: {
@@ -747,11 +747,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { code: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').updateAiAgentSkillValidator)>|InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentSkillCodeValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['updateSkill']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['updateSkill']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/skills_controller').default['updateSkill']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/skills_controller').default['updateSkill']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_configurations.remove_skill': {
+  'agent_skills.remove_skill': {
     methods: ["DELETE"]
     pattern: '/api/v1/system/agent-config/skills/:code'
     types: {
@@ -759,11 +759,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { code: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentSkillCodeValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['removeSkill']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['removeSkill']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/skills_controller').default['removeSkill']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/skills_controller').default['removeSkill']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_configurations.mcp_servers': {
+  'agent_mcp_configurations.mcp_servers': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/system/agent-config/mcp-servers'
     types: {
@@ -771,11 +771,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['mcpServers']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['mcpServers']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/mcp_controller').default['mcpServers']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/mcp_controller').default['mcpServers']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_configurations.mcp_configuration': {
+  'agent_mcp_configurations.mcp_configuration': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/system/agent-config/mcp-servers/configuration'
     types: {
@@ -783,11 +783,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['mcpConfiguration']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['mcpConfiguration']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/mcp_controller').default['mcpConfiguration']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/mcp_controller').default['mcpConfiguration']>>>
     }
   }
-  'agent_configurations.update_mcp_configuration': {
+  'agent_mcp_configurations.update_mcp_configuration': {
     methods: ["PUT"]
     pattern: '/api/v1/system/agent-config/mcp-servers/configuration'
     types: {
@@ -795,11 +795,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').updateAiAgentMcpConfigurationValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['updateMcpConfiguration']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['updateMcpConfiguration']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/mcp_controller').default['updateMcpConfiguration']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/mcp_controller').default['updateMcpConfiguration']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_configurations.update_mcp_server': {
+  'agent_mcp_configurations.update_mcp_server': {
     methods: ["PUT"]
     pattern: '/api/v1/system/agent-config/mcp-servers/:id'
     types: {
@@ -807,11 +807,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').updateAiAgentMcpServerValidator)>|InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentMcpServerIdValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['updateMcpServer']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['updateMcpServer']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/mcp_controller').default['updateMcpServer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/mcp_controller').default['updateMcpServer']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_configurations.update_mcp_tool_execution_mode': {
+  'agent_mcp_tools.update_mcp_tool_execution_mode': {
     methods: ["PUT"]
     pattern: '/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode'
     types: {
@@ -819,11 +819,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').updateAiAgentMcpToolExecutionModeValidator)>|InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentMcpServerIdValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['updateMcpToolExecutionMode']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['updateMcpToolExecutionMode']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/tools_controller').default['updateMcpToolExecutionMode']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/tools_controller').default['updateMcpToolExecutionMode']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_configurations.discover_mcp_tools': {
+  'agent_mcp_tools.discover_mcp_tools': {
     methods: ["POST"]
     pattern: '/api/v1/system/agent-config/mcp-servers/:id/discover'
     types: {
@@ -831,8 +831,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentMcpServerIdValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['discoverMcpTools']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations_controller').default['discoverMcpTools']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/tools_controller').default['discoverMcpTools']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/tools_controller').default['discoverMcpTools']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'im_configurations.index': {
@@ -843,8 +843,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/im_configuration').listImBotsValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/im_configurations_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/im_configurations_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/im_configurations/im_configurations_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/im_configurations/im_configurations_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'im_configurations.store': {
@@ -855,8 +855,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/im_configuration').createImBotValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/im_configurations_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/im_configurations_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/im_configurations/im_configurations_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/im_configurations/im_configurations_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'im_configurations.update': {
@@ -867,8 +867,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/im_configuration').imBotIdValidator)>|InferInput<(typeof import('#validators/im_configuration').updateImBotValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/im_configurations_controller').default['update']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/im_configurations_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/im_configurations/im_configurations_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/im_configurations/im_configurations_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'knowledge_documents.index': {
@@ -879,11 +879,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/knowledge_document').knowledgeDocumentListValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/knowledge_documents_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/knowledge_documents_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'knowledge_documents.metadata_preview': {
+  'knowledge_document_ingestion.metadata_preview': {
     methods: ["POST"]
     pattern: '/api/v1/system/knowledge-documents/metadata-preview'
     types: {
@@ -891,11 +891,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/knowledge_document').knowledgeMetadataPreviewValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['metadataPreview']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['metadataPreview']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/ingestion_controller').default['metadataPreview']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/ingestion_controller').default['metadataPreview']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'knowledge_documents.store': {
+  'knowledge_document_ingestion.store': {
     methods: ["POST"]
     pattern: '/api/v1/system/knowledge-documents'
     types: {
@@ -903,11 +903,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/knowledge_document').knowledgeDocumentValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/ingestion_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/ingestion_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'knowledge_documents.store_batch': {
+  'knowledge_document_ingestion.store_batch': {
     methods: ["POST"]
     pattern: '/api/v1/system/knowledge-documents/batch'
     types: {
@@ -915,8 +915,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/knowledge_document').knowledgeDocumentRoleIdsValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['storeBatch']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['storeBatch']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/ingestion_controller').default['storeBatch']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/ingestion_controller').default['storeBatch']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'knowledge_documents.update': {
@@ -927,8 +927,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/knowledge_document').knowledgeDocumentValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['update']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/knowledge_documents_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/knowledge_documents_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'knowledge_documents.reindex': {
@@ -939,8 +939,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['reindex']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['reindex']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/knowledge_documents_controller').default['reindex']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/knowledge_documents_controller').default['reindex']>>>
     }
   }
   'knowledge_documents.destroy': {
@@ -951,8 +951,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['destroy']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents_controller').default['destroy']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/knowledge_documents_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/knowledge_documents/knowledge_documents_controller').default['destroy']>>>
     }
   }
   'system_status.show': {
@@ -963,8 +963,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/system_status_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/system_status_controller').default['show']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/system_status/system_status_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/system_status/system_status_controller').default['show']>>>
     }
   }
   'system_status.ai_overview': {
@@ -975,8 +975,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/system_status_controller').default['aiOverview']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/system_status_controller').default['aiOverview']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/system_status/system_status_controller').default['aiOverview']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/system_status/system_status_controller').default['aiOverview']>>>
     }
   }
   'backend_logs.live': {
@@ -987,8 +987,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/backend_logs_controller').default['live']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/backend_logs_controller').default['live']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/backend_logs/backend_logs_controller').default['live']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/backend_logs/backend_logs_controller').default['live']>>>
     }
   }
   'users.index': {
@@ -999,8 +999,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/rbac').listManagedUsersValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/users_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/users_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/users/users_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/users/users_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'users.store': {
@@ -1011,8 +1011,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/rbac').createManagedUserValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/users_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/users_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/users/users_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/users/users_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'users.update': {
@@ -1023,11 +1023,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/rbac').updateManagedUserValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/users_controller').default['update']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/users_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/users/users_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/users/users_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'users.reset_password': {
+  'user_security.reset_password': {
     methods: ["POST"]
     pattern: '/api/v1/system/users/:id/reset-password'
     types: {
@@ -1035,11 +1035,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/users_controller').default['resetPassword']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/users_controller').default['resetPassword']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/users/security_controller').default['resetPassword']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/users/security_controller').default['resetPassword']>>>
     }
   }
-  'users.destroy': {
+  'user_security.destroy': {
     methods: ["DELETE"]
     pattern: '/api/v1/system/users/:id'
     types: {
@@ -1047,8 +1047,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/users_controller').default['destroy']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/users_controller').default['destroy']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/users/security_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/users/security_controller').default['destroy']>>>
     }
   }
   'roles.catalog': {
@@ -1059,8 +1059,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/roles_controller').default['catalog']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/roles_controller').default['catalog']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/roles/roles_controller').default['catalog']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/roles/roles_controller').default['catalog']>>>
     }
   }
   'roles.index': {
@@ -1071,8 +1071,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/rbac').listRolesValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/roles_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/roles_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/roles/roles_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/roles/roles_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'roles.store': {
@@ -1083,8 +1083,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/rbac').createRoleValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/roles_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/roles_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/roles/roles_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/roles/roles_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'roles.update': {
@@ -1095,8 +1095,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/rbac').updateRoleValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/roles_controller').default['update']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/roles_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/roles/roles_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/roles/roles_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'roles.destroy': {
@@ -1107,8 +1107,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/roles_controller').default['destroy']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/roles_controller').default['destroy']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/roles/roles_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/roles/roles_controller').default['destroy']>>>
     }
   }
   'permissions.catalog': {
@@ -1119,8 +1119,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/permissions_controller').default['catalog']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/permissions_controller').default['catalog']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/permissions/permissions_controller').default['catalog']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/permissions/permissions_controller').default['catalog']>>>
     }
   }
   'permissions.index': {
@@ -1131,8 +1131,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/rbac').listPermissionsValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/permissions_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/permissions_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/permissions/permissions_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/permissions/permissions_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'audit_logs.index': {
@@ -1143,8 +1143,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/audit_logs').auditLogsQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/audit_logs_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/audit_logs_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/audit_logs/audit_logs_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/audit_logs/audit_logs_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'media_images.upload': {
@@ -1155,8 +1155,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/media_image').uploadMediaImageValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/media_images_controller').default['upload']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/media_images_controller').default['upload']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/media_images/media_images_controller').default['upload']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/media_images/media_images_controller').default['upload']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'media_images.show': {
@@ -1167,11 +1167,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { fileName: ParamValue }
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/media_image').mediaImageFileNameValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/media_images_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/media_images_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/media_images/media_images_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/media_images/media_images_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_chat.skills': {
+  'ai_chat_support.skills': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/ai-chat/skills'
     types: {
@@ -1179,8 +1179,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['skills']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['skills']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['skills']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['skills']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'ai_chat.index': {
@@ -1191,11 +1191,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_chat.usage': {
+  'ai_chat_support.usage': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/ai-chat/usage'
     types: {
@@ -1203,8 +1203,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['usage']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['usage']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['usage']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['usage']>>>
     }
   }
   'ai_chat.store': {
@@ -1215,8 +1215,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').createConversationValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'ai_chat.show': {
@@ -1227,11 +1227,23 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_chat.transcribe': {
+  'ai_chat.update_approval_mode': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/ai-chat/conversations/:id/approval-mode'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatConversationRouteValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatApprovalModeValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatConversationRouteValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatApprovalModeValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['updateApprovalMode']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['updateApprovalMode']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'ai_chat_support.transcribe': {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/transcribe'
     types: {
@@ -1239,11 +1251,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['transcribe']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['transcribe']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
     }
   }
-  'ai_chat.send_message': {
+  'ai_chat_message_sending.send_message': {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/conversations/:id/messages'
     types: {
@@ -1251,11 +1263,23 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').sendAiChatMessageValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['sendMessage']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['sendMessage']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/message_sending_controller').default['sendMessage']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/message_sending_controller').default['sendMessage']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_chat.show_message_image': {
+  'ai_chat_messages.stop_message': {
+    methods: ["POST"]
+    pattern: '/api/v1/ai-chat/conversations/:id/stop'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatConversationRouteValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatConversationRouteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['stopMessage']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['stopMessage']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'ai_chat_messages.show_message_image': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/ai-chat/conversations/:id/messages/:messageId/image'
     types: {
@@ -1263,11 +1287,11 @@ export interface Registry {
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; messageId: ParamValue }
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/ai_chat').aiChatMessageImageRouteValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['showMessageImage']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['showMessageImage']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['showMessageImage']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['showMessageImage']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_chat.steer': {
+  'ai_chat_messages.steer': {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/conversations/:id/steer'
     types: {
@@ -1275,11 +1299,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['steer']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['steer']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['steer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['steer']>>>
     }
   }
-  'ai_chat.follow_up': {
+  'ai_chat_messages.follow_up': {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/conversations/:id/follow-up'
     types: {
@@ -1287,23 +1311,23 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['followUp']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['followUp']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['followUp']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['followUp']>>>
     }
   }
-  'ai_chat.confirm_ai_agent_action': {
+  'ai_chat_confirmation.confirm_ai_agent_action': {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatConfirmationRequestValidator)>>
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; confirmationId: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>> | { status: 422; response: { errors: SimpleError[] } }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatConfirmationRequestValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['confirmAiAgentAction']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['confirmAiAgentAction']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_chat.cancel_ai_agent_action': {
+  'ai_chat_confirmation.cancel_ai_agent_action': {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel'
     types: {
@@ -1311,23 +1335,23 @@ export interface Registry {
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; confirmationId: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['cancelAiAgentAction']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['cancelAiAgentAction']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['cancelAiAgentAction']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['cancelAiAgentAction']>>>
     }
   }
-  'ai_chat.confirm_ai_agent_action_stream': {
+  'ai_chat_confirmation.confirm_ai_agent_action_stream': {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm/stream'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatConfirmationRequestValidator)>>
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; confirmationId: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentActionStream']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentActionStream']>>> | { status: 422; response: { errors: SimpleError[] } }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatConfirmationRequestValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['confirmAiAgentActionStream']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['confirmAiAgentActionStream']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'ai_chat.cancel_ai_agent_action_stream': {
+  'ai_chat_confirmation.cancel_ai_agent_action_stream': {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/cancel/stream'
     types: {
@@ -1335,8 +1359,8 @@ export interface Registry {
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; confirmationId: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['cancelAiAgentActionStream']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['cancelAiAgentActionStream']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['cancelAiAgentActionStream']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['cancelAiAgentActionStream']>>>
     }
   }
   'ai_chat.destroy': {
@@ -1347,11 +1371,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['destroy']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['destroy']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['destroy']>>>
     }
   }
-  'integrations.ai_chat.ai_chat.skills': {
+  'integrations.ai_chat.ai_chat_support.skills': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/integrations/ai-chat/skills'
     types: {
@@ -1359,8 +1383,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['skills']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['skills']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['skills']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['skills']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'integrations.ai_chat.ai_chat.index': {
@@ -1371,11 +1395,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'integrations.ai_chat.ai_chat.usage': {
+  'integrations.ai_chat.ai_chat_support.usage': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/integrations/ai-chat/usage'
     types: {
@@ -1383,8 +1407,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['usage']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['usage']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['usage']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['usage']>>>
     }
   }
   'integrations.ai_chat.ai_chat.store': {
@@ -1395,8 +1419,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').createConversationValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'integrations.ai_chat.ai_chat.show': {
@@ -1407,11 +1431,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'integrations.ai_chat.ai_chat.transcribe': {
+  'integrations.ai_chat.ai_chat_support.transcribe': {
     methods: ["POST"]
     pattern: '/api/v1/integrations/ai-chat/transcribe'
     types: {
@@ -1419,11 +1443,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['transcribe']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['transcribe']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
     }
   }
-  'integrations.ai_chat.ai_chat.send_message': {
+  'integrations.ai_chat.ai_chat_message_sending.send_message': {
     methods: ["POST"]
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/messages'
     types: {
@@ -1431,11 +1455,23 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').sendAiChatMessageValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['sendMessage']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['sendMessage']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/message_sending_controller').default['sendMessage']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/message_sending_controller').default['sendMessage']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'integrations.ai_chat.ai_chat.show_message_image': {
+  'integrations.ai_chat.ai_chat_messages.stop_message': {
+    methods: ["POST"]
+    pattern: '/api/v1/integrations/ai-chat/conversations/:id/stop'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatConversationRouteValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatConversationRouteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['stopMessage']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['stopMessage']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'integrations.ai_chat.ai_chat_messages.show_message_image': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/messages/:messageId/image'
     types: {
@@ -1443,11 +1479,11 @@ export interface Registry {
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; messageId: ParamValue }
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/ai_chat').aiChatMessageImageRouteValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['showMessageImage']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['showMessageImage']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['showMessageImage']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['showMessageImage']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'integrations.ai_chat.ai_chat.steer': {
+  'integrations.ai_chat.ai_chat_messages.steer': {
     methods: ["POST"]
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/steer'
     types: {
@@ -1455,11 +1491,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['steer']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['steer']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['steer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['steer']>>>
     }
   }
-  'integrations.ai_chat.ai_chat.follow_up': {
+  'integrations.ai_chat.ai_chat_messages.follow_up': {
     methods: ["POST"]
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/follow-up'
     types: {
@@ -1467,23 +1503,23 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['followUp']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['followUp']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['followUp']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['followUp']>>>
     }
   }
-  'integrations.ai_chat.ai_chat.confirm_ai_agent_action': {
+  'integrations.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': {
     methods: ["POST"]
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatConfirmationRequestValidator)>>
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; confirmationId: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>> | { status: 422; response: { errors: SimpleError[] } }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatConfirmationRequestValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['confirmAiAgentAction']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['confirmAiAgentAction']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'integrations.ai_chat.ai_chat.cancel_ai_agent_action': {
+  'integrations.ai_chat.ai_chat_confirmation.cancel_ai_agent_action': {
     methods: ["POST"]
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/cancel'
     types: {
@@ -1491,8 +1527,8 @@ export interface Registry {
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; confirmationId: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['cancelAiAgentAction']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['cancelAiAgentAction']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['cancelAiAgentAction']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['cancelAiAgentAction']>>>
     }
   }
   'integrations.ai_chat.ai_chat.destroy': {
@@ -1503,11 +1539,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['destroy']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['destroy']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['destroy']>>>
     }
   }
-  'embed.ai_chat.ai_chat.skills': {
+  'embed.ai_chat.ai_chat_support.skills': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/embed/ai-chat/skills'
     types: {
@@ -1515,8 +1551,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['skills']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['skills']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['skills']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['skills']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'embed.ai_chat.ai_chat.index': {
@@ -1527,11 +1563,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['index']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'embed.ai_chat.ai_chat.usage': {
+  'embed.ai_chat.ai_chat_support.usage': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/embed/ai-chat/usage'
     types: {
@@ -1539,8 +1575,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['usage']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['usage']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['usage']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['usage']>>>
     }
   }
   'embed.ai_chat.ai_chat.store': {
@@ -1551,8 +1587,8 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').createConversationValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['store']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'embed.ai_chat.ai_chat.show': {
@@ -1563,11 +1599,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['show']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'embed.ai_chat.ai_chat.transcribe': {
+  'embed.ai_chat.ai_chat_support.transcribe': {
     methods: ["POST"]
     pattern: '/api/v1/embed/ai-chat/transcribe'
     types: {
@@ -1575,11 +1611,11 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['transcribe']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['transcribe']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
     }
   }
-  'embed.ai_chat.ai_chat.send_message': {
+  'embed.ai_chat.ai_chat_message_sending.send_message': {
     methods: ["POST"]
     pattern: '/api/v1/embed/ai-chat/conversations/:id/messages'
     types: {
@@ -1587,11 +1623,23 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').sendAiChatMessageValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['sendMessage']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['sendMessage']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/message_sending_controller').default['sendMessage']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/message_sending_controller').default['sendMessage']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'embed.ai_chat.ai_chat.show_message_image': {
+  'embed.ai_chat.ai_chat_messages.stop_message': {
+    methods: ["POST"]
+    pattern: '/api/v1/embed/ai-chat/conversations/:id/stop'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatConversationRouteValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatConversationRouteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['stopMessage']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['stopMessage']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'embed.ai_chat.ai_chat_messages.show_message_image': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/embed/ai-chat/conversations/:id/messages/:messageId/image'
     types: {
@@ -1599,11 +1647,11 @@ export interface Registry {
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; messageId: ParamValue }
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/ai_chat').aiChatMessageImageRouteValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['showMessageImage']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['showMessageImage']>>> | { status: 422; response: { errors: SimpleError[] } }
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['showMessageImage']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['showMessageImage']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'embed.ai_chat.ai_chat.steer': {
+  'embed.ai_chat.ai_chat_messages.steer': {
     methods: ["POST"]
     pattern: '/api/v1/embed/ai-chat/conversations/:id/steer'
     types: {
@@ -1611,11 +1659,11 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['steer']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['steer']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['steer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['steer']>>>
     }
   }
-  'embed.ai_chat.ai_chat.follow_up': {
+  'embed.ai_chat.ai_chat_messages.follow_up': {
     methods: ["POST"]
     pattern: '/api/v1/embed/ai-chat/conversations/:id/follow-up'
     types: {
@@ -1623,23 +1671,23 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['followUp']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['followUp']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['followUp']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['followUp']>>>
     }
   }
-  'embed.ai_chat.ai_chat.confirm_ai_agent_action': {
+  'embed.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': {
     methods: ["POST"]
     pattern: '/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/confirm'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').aiChatConfirmationRequestValidator)>>
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; confirmationId: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatRuntimeContextValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['confirmAiAgentAction']>>> | { status: 422; response: { errors: SimpleError[] } }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').aiChatConfirmationRequestValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['confirmAiAgentAction']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['confirmAiAgentAction']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'embed.ai_chat.ai_chat.cancel_ai_agent_action': {
+  'embed.ai_chat.ai_chat_confirmation.cancel_ai_agent_action': {
     methods: ["POST"]
     pattern: '/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/cancel'
     types: {
@@ -1647,8 +1695,8 @@ export interface Registry {
       paramsTuple: [ParamValue, ParamValue]
       params: { id: ParamValue; confirmationId: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['cancelAiAgentAction']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['cancelAiAgentAction']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['cancelAiAgentAction']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/confirmation_controller').default['cancelAiAgentAction']>>>
     }
   }
   'embed.ai_chat.ai_chat.destroy': {
@@ -1659,8 +1707,8 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['destroy']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat_controller').default['destroy']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['destroy']>>>
     }
   }
 }

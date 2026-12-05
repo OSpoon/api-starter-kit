@@ -1,4 +1,3 @@
-import { LLM_REQUEST_TIMEOUT_MS } from '#services/llm_configuration_service'
 import env from '#start/env'
 
 export const aiAgentThinkingLevels = [
@@ -34,5 +33,5 @@ export function getAiAgentSummarizationOptions() {
 }
 
 export function getAiRequestTimeout() {
-  return LLM_REQUEST_TIMEOUT_MS
+  return 5 * 60 * 1_000
 }

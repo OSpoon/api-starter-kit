@@ -29,10 +29,12 @@ export function isRecoverableAiAgentReadToolError(toolName: string, output: unkn
   )
 }
 
-export function isAiAgentTerminalToolResult(toolName: string, output: unknown) {
+export function isAiAgentTerminalToolResult(_toolName: string, output: unknown) {
   if (!output || typeof output !== 'object') return false
-  if (isRecoverableAiAgentReadToolError(toolName, output)) return false
 
-  const kind = (output as { kind?: unknown }).kind
-  return kind === 'action_error' || kind === 'query_error'
+  const result = output as { kind?: unknown; code?: unknown }
+  return (
+    (result.kind === 'action_error' || result.kind === 'query_error') &&
+    result.code === 'permission_denied'
+  )
 }

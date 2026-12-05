@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
+import { DateTime } from 'luxon'
 
 import { upsertAgentToolResult } from '#ai/agent'
 import { writeAiChatSse } from '#ai/chat/ai_chat_sse_adapter'
@@ -19,7 +20,7 @@ import {
 } from '#ai/core/ai_agent_confirmation'
 import { sanitizeAiAgentToolErrorMessage } from '#ai/core/ai_agent_tool_errors'
 import AiAgentConfirmation from '#models/ai_agent_confirmation'
-import type AiChatConversation from '#models/ai_chat_conversation'
+import AiChatConversation from '#models/ai_chat_conversation'
 import AiChatMessage from '#models/ai_chat_message'
 import {
   serializeAiChatConversation,
@@ -49,10 +50,21 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
   conversation: AiChatConversation
   confirmationId: number
   userId: number
+  autoApprove?: boolean
   timeZone?: string
+  signal?: AbortSignal
   response?: HttpContext['response']
 }) {
-  const { ctx, conversation, confirmationId, userId, timeZone, response } = input
+  const {
+    ctx,
+    conversation,
+    confirmationId,
+    userId,
+    timeZone,
+    signal,
+    response,
+    autoApprove = false,
+  } = input
   const confirmationRecord = await AiAgentConfirmation.query()
     .where('id', confirmationId)
     .where('conversation_id', conversation.id)
@@ -60,6 +72,18 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
     .first()
   if (!confirmationRecord) {
     throw new AiAgentConfirmationError('受控操作确认不存在', 404)
+  }
+  if (autoApprove) {
+    const currentConversation = await AiChatConversation.query()
+      .where('id', conversation.id)
+      .where('user_id', userId)
+      .first()
+    if (
+      currentConversation?.approvalMode !== 'session_auto' ||
+      !currentConversation.sessionAutoApprovalGrantedAt
+    ) {
+      throw new AiAgentConfirmationError('此会话尚未获得自动批准授权', 403)
+    }
   }
   if (!confirmationRecord.assistantMessageId) {
     throw new AiAgentConfirmationError('找不到对应的助手消息', 409)
@@ -114,6 +138,7 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
       confirmationId,
       conversationId: conversation.id,
       userId,
+      signal,
     })
   } catch (error) {
     if (response) {
@@ -134,9 +159,21 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
     }
     throw error
   }
+  if (!autoApprove && confirmation.status === 'confirmed') {
+    await AiChatConversation.query()
+      .where('id', conversation.id)
+      .where('user_id', userId)
+      .where('approval_mode', 'session_auto')
+      .whereNull('session_auto_approval_granted_at')
+      .update({ sessionAutoApprovalGrantedAt: DateTime.now() })
+  }
   assistantMessage = await AiChatMessage.findOrFail(assistantMessage.id)
   const actionResult =
     confirmation.result && typeof confirmation.result === 'object' ? confirmation.result : undefined
+  const toolExecutionError =
+    isToolAction && typeof actionResult?.toolExecutionError === 'string'
+      ? actionResult.toolExecutionError
+      : undefined
   const toolName = actionResult?.agentToolName ?? actionResult?.mcpToolName
   const completedDetail = {
     ...executionDetail,
@@ -146,9 +183,10 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
     (item) => item.kind === 'tool' && item.callId === activityCallId
   )
   if (completedTool?.kind === 'tool') {
-    completedTool.state = 'done'
-    completedTool.phase = 'confirmed'
+    completedTool.state = toolExecutionError ? 'error' : 'done'
+    completedTool.phase = toolExecutionError ? 'failed' : 'confirmed'
     completedTool.durationMs = Date.now() - actionStartedAt
+    if (toolExecutionError) completedTool.message = toolExecutionError
     if (displayName) completedTool.displayName = displayName
     await assistantMessage.save()
   }
@@ -167,13 +205,14 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
   if (response) {
     writeAiChatSse(response, 'agent_status', {
       name: executionName,
-      state: 'done',
+      state: toolExecutionError ? 'error' : 'done',
       callId: activityCallId,
       ...(displayName ? { displayName } : {}),
       startedAt: actionStartedAt,
       durationMs: Date.now() - actionStartedAt,
-      phase: 'confirmed',
+      phase: toolExecutionError ? 'failed' : 'confirmed',
       detail: completedDetail,
+      ...(toolExecutionError ? { message: toolExecutionError } : {}),
     })
   }
 
@@ -182,11 +221,12 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
 
   if (isToolAction) {
     const resultText =
-      typeof actionResult?.agentToolResult === 'string'
+      toolExecutionError ??
+      (typeof actionResult?.agentToolResult === 'string'
         ? actionResult.agentToolResult
         : typeof actionResult?.mcpToolResult === 'string'
           ? actionResult.mcpToolResult
-          : 'Tool completed without a text result.'
+          : 'Tool completed without a text result.')
     assistantMessage.agentContext = upsertAgentToolResult(assistantMessage.agentContext, {
       assistantMessageId: assistantMessage.id,
       toolCallId: activityCallId,
@@ -197,7 +237,7 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
             ? actionResult.mcpToolName
             : executionName,
       text: resultText,
-      isError: false,
+      isError: Boolean(toolExecutionError),
     })
     await assistantMessage.save()
 
@@ -238,6 +278,7 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
       response,
       continueWithConfiguredTools: cancelledConfirmations.length === 0,
       confirmationBatchResolved: true,
+      signal,
       resolutions: cancelledConfirmations.map((item) => ({
         action: item.action,
         targetSummary: item.targetSummary ?? undefined,
@@ -393,7 +434,7 @@ export async function cancelAiChatConfirmationAndUpdateMessage(input: {
         { err: error, confirmationId, conversationId: conversation.id },
         'Completed tool results could not be summarized after cancellation'
       )
-      const fallback = '待确认操作已取消；之前已完成的工具结果未能整理，请查看运行详情。'
+      const fallback = '操作已取消，之前完成的结果暂时无法整理。请先核对结果，再继续。'
       const visibleContent = assistantMessage.content
         .replaceAll('此操作需要确认，请在确认卡片中确认后继续。', '')
         .trim()

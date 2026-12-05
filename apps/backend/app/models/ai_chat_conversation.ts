@@ -26,6 +26,12 @@ export default class AiChatConversation extends BaseModel {
   declare title: string
 
   @column()
+  declare approvalMode: 'manual' | 'session_auto'
+
+  @column.dateTime()
+  declare sessionAutoApprovalGrantedAt: DateTime | null
+
+  @column()
   declare contextSummary: string | null
 
   @column()

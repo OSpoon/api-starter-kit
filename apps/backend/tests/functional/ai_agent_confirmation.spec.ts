@@ -1,13 +1,11 @@
 import crypto from 'node:crypto'
 
 import testUtils from '@adonisjs/core/services/test_utils'
+import openapi from '@foadonis/openapi/services/main'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
 
-import {
-  getConfirmedToolResultFallback,
-  summarizeConfirmedToolResult,
-} from '#ai/chat/confirmed_tool_result_summary'
+import { summarizeConfirmedToolResult } from '#ai/chat/confirmed_tool_result_summary'
 import {
   aiAgentActionNames,
   executeAiAgentActionImmediately,
@@ -40,8 +38,10 @@ import {
 } from '#services/ai_agent_configuration_service'
 import { getChannelGuestUser } from '#services/channel_guest_principal'
 
-async function createConfirmation(user: User) {
-  const conversation = await AiChatConversation.create({ userId: user.id, title: 'Revoke key' })
+async function createConfirmation(user: User, existingConversation?: AiChatConversation) {
+  const conversation =
+    existingConversation ??
+    (await AiChatConversation.create({ userId: user.id, title: 'Revoke key' }))
   const message = await AiChatMessage.create({
     conversationId: conversation.id,
     role: 'assistant',
@@ -106,6 +106,21 @@ async function createDisableUserConfirmation(actor: User, target: User) {
 
 test.group('AI agent confirmations', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+
+  test('documents conversation approval mode in the generated OpenAPI contract', async ({
+    assert,
+  }) => {
+    const document = await openapi.buildDocument()
+    const operation = document.paths['/api/v1/ai-chat/conversations/{id}/approval-mode']?.patch
+
+    if (!operation) throw new Error('Conversation approval mode is missing from OpenAPI')
+    assert.include(JSON.stringify(operation.security), 'bearerAuth')
+    assert.include(JSON.stringify(operation.parameters), 'id')
+    assert.include(JSON.stringify(operation.requestBody), 'approvalMode')
+    assert.include(JSON.stringify(operation.responses['200']), 'sessionAutoApprovalGranted')
+    assert.isDefined(operation.responses['404'])
+    assert.isDefined(operation.responses['422'])
+  })
 
   test('classifies registered action impact on the server', ({ assert }) => {
     for (const action of aiAgentActionNames) {
@@ -263,7 +278,7 @@ test.group('AI agent confirmations', (group) => {
       },
     })
 
-    assert.include(result.reply, '没有返回可供整理的文本结果')
+    assert.include(result.reply, '操作已完成，但暂时没有可展示的结果。')
     assert.equal(result.message.id, assistantMessage.id)
     const savedMessage = await AiChatMessage.findOrFail(assistantMessage.id)
     assert.include(savedMessage.content, '正在等待确认。\n\n')
@@ -275,12 +290,35 @@ test.group('AI agent confirmations', (group) => {
     )
   })
 
-  test('includes the concrete result when the assistant cannot summarize it', ({ assert }) => {
-    const fallback = getConfirmedToolResultFallback('search_knowledge', '{"items":[{"id":42}]}')
+  test('does not expose tool errors when a stopped turn cannot be summarized', async ({
+    assert,
+  }) => {
+    const user = await User.create({
+      fullName: 'Stopped tool result user',
+      email: `stopped-tool-result-${Date.now()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    const conversation = await AiChatConversation.create({ userId: user.id, title: 'Tool result' })
+    const assistantMessage = await AiChatMessage.create({
+      conversationId: conversation.id,
+      role: 'assistant',
+      content: '',
+    })
+    const controller = new AbortController()
+    controller.abort()
 
-    assert.include(fallback, 'search_knowledge')
-    assert.include(fallback, '{"items":[{"id":42}]}')
-    assert.include(fallback, '已执行成功')
+    const result = await summarizeConfirmedToolResult({
+      ctx: {} as never,
+      conversation,
+      assistantMessage,
+      userId: user.id,
+      result: { toolExecutionError: 'raw MCP error details' },
+      signal: controller.signal,
+    })
+
+    assert.equal(result.reply, '本次回复已停止')
+    assert.notInclude(result.message.content, 'raw MCP error details')
+    assert.notInclude(result.message.content, '查看运行详情')
   })
 
   test('refuses legacy proposals to mutate the internal channel guest account', async ({
@@ -762,6 +800,112 @@ test.group('AI agent confirmations', (group) => {
         .where('target_id', String(apiKey.id))
         .first()
     )
+  })
+
+  test('session auto approval starts only after the first manual confirmation', async ({
+    client,
+    assert,
+  }) => {
+    const superAdminRole = await Role.findByOrFail('code', 'super-admin')
+    const user = await User.create({
+      fullName: 'Session approval admin',
+      email: `session-approval-${Date.now()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    await user.related('roles').sync([superAdminRole.id])
+    const token = await User.accessTokens.create(user)
+    const accessToken = token.value!.release()
+    const conversation = await AiChatConversation.create({
+      userId: user.id,
+      title: 'Session approval',
+    })
+    const conversationPath = `/api/v1/ai-chat/conversations/${conversation.id}/approval-mode`
+
+    const modeResponse = await client
+      .patch(conversationPath)
+      .bearerToken(accessToken)
+      .json({ approvalMode: 'session_auto' })
+    modeResponse.assertStatus(200)
+    const modeData = (
+      modeResponse.body() as {
+        data: { approvalMode: string; sessionAutoApprovalGranted: boolean }
+      }
+    ).data
+    assert.equal(modeData.approvalMode, 'session_auto')
+    assert.isFalse(modeData.sessionAutoApprovalGranted)
+    const approvalModeAudit = await AuditLog.query()
+      .where('action', 'agent.chat_approval_mode_updated')
+      .where('target_id', String(conversation.id))
+      .firstOrFail()
+    assert.deepEqual(approvalModeAudit.metadata, {
+      previousApprovalMode: 'manual',
+      approvalMode: 'session_auto',
+      sessionAutoApprovalGranted: false,
+    })
+
+    const invalidConversationId = await client
+      .patch('/api/v1/ai-chat/conversations/invalid/approval-mode')
+      .bearerToken(accessToken)
+      .json({ approvalMode: 'manual' })
+    invalidConversationId.assertStatus(422)
+
+    const otherUser = await User.create({
+      fullName: 'Other session user',
+      email: `other-session-${Date.now()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    const otherToken = await User.accessTokens.create(otherUser)
+    const deniedModeResponse = await client
+      .patch(conversationPath)
+      .bearerToken(otherToken.value!.release())
+      .json({ approvalMode: 'manual' })
+    deniedModeResponse.assertStatus(404)
+
+    const first = await createConfirmation(user, conversation)
+    const firstPath = `/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${first.confirmation.id}/confirm`
+    const prematureAutoApproval = await client
+      .post(firstPath)
+      .bearerToken(accessToken)
+      .json({ autoApprove: true })
+    prematureAutoApproval.assertStatus(403)
+    const unconfirmedFirst = await AiAgentConfirmation.findOrFail(first.confirmation.id)
+    assert.isNull(unconfirmedFirst.confirmedAt)
+
+    const firstManualApproval = await client.post(firstPath).bearerToken(accessToken)
+    firstManualApproval.assertStatus(200)
+    const grantedConversation = await AiChatConversation.findOrFail(conversation.id)
+    assert.isNotNull(grantedConversation.sessionAutoApprovalGrantedAt)
+
+    const second = await createConfirmation(user, conversation)
+    const secondPath = `/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${second.confirmation.id}/confirm`
+    const subsequentAutoApproval = await client
+      .post(secondPath)
+      .bearerToken(accessToken)
+      .json({ autoApprove: true })
+    subsequentAutoApproval.assertStatus(200)
+    const revokedSecondKey = await ApiKey.findOrFail(second.apiKey.id)
+    assert.isNotNull(revokedSecondKey.revokedAt)
+
+    const manualModeResponse = await client
+      .patch(conversationPath)
+      .bearerToken(accessToken)
+      .json({ approvalMode: 'manual' })
+    manualModeResponse.assertStatus(200)
+    const manualModeData = (
+      manualModeResponse.body() as {
+        data: { sessionAutoApprovalGranted: boolean }
+      }
+    ).data
+    assert.isFalse(manualModeData.sessionAutoApprovalGranted)
+    const third = await createConfirmation(user, conversation)
+    const thirdPath = `/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${third.confirmation.id}/confirm`
+    const revokedSessionAutoApproval = await client
+      .post(thirdPath)
+      .bearerToken(accessToken)
+      .json({ autoApprove: true })
+    revokedSessionAutoApproval.assertStatus(403)
+    const preservedThirdKey = await ApiKey.findOrFail(third.apiKey.id)
+    assert.isNull(preservedThirdKey.revokedAt)
   })
 
   test('streams action progress and appends the result to the original assistant message', async ({

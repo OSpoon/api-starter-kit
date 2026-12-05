@@ -77,9 +77,15 @@ test.group('AI agent prompt', () => {
     assert.include(prompt, 'or invent thresholds')
     assert.include(prompt, 'including physical cores, memory, GPU capability, or benchmarks')
     assert.include(prompt, 'Separate estimates and assumptions from measured facts')
-    assert.include(prompt, 'If a read fails, use another relevant source when available')
+    assert.include(
+      prompt,
+      'When a tool fails, use its error to correct the input or choose another relevant enabled tool, then continue the request when safe'
+    )
     assert.notInclude(prompt, 'stop after two failures')
-    assert.include(prompt, 'Never bypass denied access or repeat a terminal write')
+    assert.include(
+      prompt,
+      'Never bypass denied access; if safe recovery is impossible, explain the limitation'
+    )
     assert.notInclude(prompt, 'create_api_key')
     assert.notInclude(prompt, 'apiKeyId')
     assert.notInclude(prompt, 'expiresIn')

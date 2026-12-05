@@ -40,12 +40,18 @@ export function configurationForAiAgentMcpServer(
   }
 }
 
-export async function connectAiAgentMcpClient(input: AiAgentMcpProcessConfiguration) {
+export async function connectAiAgentMcpClient(
+  input: AiAgentMcpProcessConfiguration,
+  signal?: AbortSignal
+) {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException('MCP request was cancelled', 'AbortError')
+  }
   const configuration = assertAiAgentMcpConfiguration(input)
   const client = new McpClient({
     name: 'api-starter-agent',
     version: '1.0.0',
-    requestTimeoutMs: (configuration.timeout ?? 15) * 1_000,
+    requestTimeoutMs: (configuration.timeout ?? 60) * 1_000,
   })
   const transport =
     configuration.type === 'http'
@@ -68,11 +74,19 @@ export async function connectAiAgentMcpClient(input: AiAgentMcpProcessConfigurat
           maxStderrBytes: configuration.maxStderrBytes,
           closeTimeoutMs: configuration.closeTimeoutMs,
         })
+  const closeOnAbort = () => void client.close().catch(() => undefined)
+  signal?.addEventListener('abort', closeOnAbort, { once: true })
   try {
     await client.connect(transport)
+    if (signal?.aborted) {
+      throw signal.reason ?? new DOMException('MCP request was cancelled', 'AbortError')
+    }
     return client
   } catch (error) {
     await client.close()
     throw error
+  } finally {
+    // Once connected, individual MCP requests receive the signal themselves.
+    signal?.removeEventListener('abort', closeOnAbort)
   }
 }

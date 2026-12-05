@@ -72,6 +72,8 @@ const {
   aiUsageLoading,
   aiCredentialDisclosure,
   aiApprovalDismissed,
+  aiApprovalMode,
+  aiApprovalModeUpdating,
   aiVoiceTranscribing,
   pendingAiConfirmation,
   aiConfirming,
@@ -85,6 +87,7 @@ const {
   handleAiDeleteConversation,
   handleAiRetryMessage,
   confirmAiConfirmation,
+  handleAiApprovalModeChange,
   dismissAiConfirmation,
   handleAiCopyCredential,
   handleAiSend,
@@ -96,6 +99,35 @@ const {
   loadOlderAiMessages,
   refreshAiUsage,
 } = useAiChat()
+
+const assistantState = computed(() => ({
+  conversation: {
+    messages: displayedAiChatMessages.value,
+    conversations: aiConversations.value,
+    hasMoreConversations: hasMoreAiConversations.value,
+    loadingConversations: aiConversationsLoading.value,
+    hasOlderMessages: hasOlderAiMessages.value,
+    loadingOlderMessages: aiOlderMessagesLoading.value,
+    currentConversationId: aiConversation.value?.id ?? null,
+    streamingMessageId: aiStreamingMessageId.value,
+    loading: aiLoading.value,
+    voiceTranscribing: aiVoiceTranscribing.value,
+  },
+  approval: {
+    confirmation: aiApprovalDismissed.value ? null : pendingAiConfirmation.value,
+    mode: aiApprovalMode.value,
+    modeUpdating: aiApprovalModeUpdating.value,
+    showModeSelector: !isEmbedded.value,
+    confirming: aiConfirming.value,
+    cancelling: false,
+    credentialDisclosure: aiCredentialDisclosure.value,
+  },
+  usage: {
+    summary: aiUsage.value,
+    loading: aiUsageLoading.value,
+    error: aiUsageError.value,
+  },
+}))
 </script>
 
 <template>
@@ -116,22 +148,7 @@ const {
       <AiChatAssistant
         v-model="isOpen"
         :mode="isEmbedded ? 'floating' : 'page'"
-        :messages="displayedAiChatMessages"
-        :conversations="aiConversations"
-        :has-more-conversations="hasMoreAiConversations"
-        :loading-conversations="aiConversationsLoading"
-        :has-older-messages="hasOlderAiMessages"
-        :loading-older-messages="aiOlderMessagesLoading"
-        :current-conversation-id="aiConversation?.id"
-        :streaming-message-id="aiStreamingMessageId"
-        :loading="aiLoading"
-        :usage="aiUsage"
-        :usage-error="aiUsageError"
-        :usage-loading="aiUsageLoading"
-        :approval="aiApprovalDismissed ? null : pendingAiConfirmation"
-        :approval-loading="aiConfirming"
-        :credential-disclosure="aiCredentialDisclosure"
-        :voice-transcribing="aiVoiceTranscribing"
+        :assistant-state="assistantState"
         :can-import-evaluation="can('ai-evaluations:manage')"
         @clear="handleAiNewChat"
         @copy-message="handleAiCopyMessage"
@@ -142,6 +159,7 @@ const {
         @load-older-messages="loadOlderAiMessages"
         @retry-message="handleAiRetryMessage"
         @approve-confirmation="confirmAiConfirmation"
+        @approval-mode-change="handleAiApprovalModeChange"
         @dismiss-confirmation="dismissAiConfirmation"
         @dismiss-credential="aiCredentialDisclosure = null"
         @copy-credential="handleAiCopyCredential"

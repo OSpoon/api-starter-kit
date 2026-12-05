@@ -20,6 +20,8 @@ export function serializeAiChatConversation(conversation: AiChatConversation) {
   return {
     id: conversation.id,
     title: conversation.title,
+    approvalMode: conversation.approvalMode ?? 'manual',
+    sessionAutoApprovalGranted: Boolean(conversation.sessionAutoApprovalGrantedAt),
     createdAt: conversation.createdAt.toISO(),
     updatedAt: conversation.updatedAt.toISO(),
   }

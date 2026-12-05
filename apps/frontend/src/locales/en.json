@@ -593,6 +593,8 @@
     "shared_conversation": "AI Assistant Conversation",
     "user": "User",
     "assistant": "AI Assistant",
+    "message_content_fallback": "This reply could not be generated. Please try again.",
+    "stopped_message": "This reply was stopped.",
     "copy_message": "Copy message",
     "retry_message": "Regenerate",
     "scroll_to_latest": "Jump to latest",
@@ -827,6 +829,9 @@
       "success": "Operation confirmed and executed"
     },
     "approval": {
+      "label": "Controlled operation approval mode",
+      "ask_each_time": "Request approval",
+      "session_auto": "Auto-approve",
       "approve": "Approve",
       "cancel": "Cancel",
       "target": "Affected item: {target}",
@@ -1526,6 +1531,7 @@
         "mcp_configuration_updated": "MCP configuration updated",
         "mcp_server_enabled_state_updated": "MCP server enabled state updated",
         "mcp_tool_execution_mode_updated": "MCP tool execution mode updated",
+        "chat_approval_mode_updated": "Assistant conversation approval mode updated",
         "mcp_connection_tested": "MCP connection tested",
         "mcp_tools_discovered": "MCP tools discovered",
         "mcp_tool_discovery_failed": "MCP tool discovery failed",

@@ -66,7 +66,7 @@ const callMcpToolAction: AiAgentActionImplementation = {
       },
     }
   },
-  async execute({ confirmation, ctx }) {
+  async execute({ confirmation, ctx, signal }) {
     const actor = getAiAgentActor(ctx)
     const encryptedArguments = string(confirmation.payload, 'encryptedArguments')
     let args: Record<string, unknown>
@@ -85,6 +85,7 @@ const callMcpToolAction: AiAgentActionImplementation = {
       args,
       userId: actor.id,
       auditContext: ctx,
+      signal,
     })
     if (result.isError) {
       throw new Error(

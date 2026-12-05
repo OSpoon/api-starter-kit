@@ -59,24 +59,30 @@ export interface ApiDefinition {
   }
   aiEvaluations: {
     index: typeof routes['ai_evaluations.index']
-    runsIndex: typeof routes['ai_evaluations.runs_index']
-    caseHistory: typeof routes['ai_evaluations.case_history']
-    showRun: typeof routes['ai_evaluations.show_run']
     importConversation: typeof routes['ai_evaluations.import_conversation']
     store: typeof routes['ai_evaluations.store']
     update: typeof routes['ai_evaluations.update']
     destroy: typeof routes['ai_evaluations.destroy']
-    run: typeof routes['ai_evaluations.run']
+  }
+  aiEvaluationRuns: {
+    runsIndex: typeof routes['ai_evaluation_runs.runs_index']
+    caseHistory: typeof routes['ai_evaluation_runs.case_history']
+    showRun: typeof routes['ai_evaluation_runs.show_run']
+    run: typeof routes['ai_evaluation_runs.run']
   }
   aiAutomations: {
     index: typeof routes['ai_automations.index']
     preview: typeof routes['ai_automations.preview']
-    show: typeof routes['ai_automations.show']
-    store: typeof routes['ai_automations.store']
-    update: typeof routes['ai_automations.update']
-    setEnabled: typeof routes['ai_automations.set_enabled']
-    destroy: typeof routes['ai_automations.destroy']
-    runNow: typeof routes['ai_automations.run_now']
+  }
+  aiAutomationRuns: {
+    show: typeof routes['ai_automation_runs.show']
+    runNow: typeof routes['ai_automation_runs.run_now']
+  }
+  aiAutomationManagement: {
+    store: typeof routes['ai_automation_management.store']
+    update: typeof routes['ai_automation_management.update']
+    setEnabled: typeof routes['ai_automation_management.set_enabled']
+    destroy: typeof routes['ai_automation_management.destroy']
   }
   llmConfig: {
     legacy: {
@@ -89,20 +95,6 @@ export interface ApiDefinition {
     show: typeof routes['agent_configurations.show']
     updateConfiguration: typeof routes['agent_configurations.update_configuration']
     updateMineruConfiguration: typeof routes['agent_configurations.update_mineru_configuration']
-    skills: typeof routes['agent_configurations.skills']
-    extensions: typeof routes['agent_configurations.extensions']
-    installExtension: typeof routes['agent_configurations.install_extension']
-    removeExtension: typeof routes['agent_configurations.remove_extension']
-    installSkills: typeof routes['agent_configurations.install_skills']
-    installSkillZip: typeof routes['agent_configurations.install_skill_zip']
-    updateSkill: typeof routes['agent_configurations.update_skill']
-    removeSkill: typeof routes['agent_configurations.remove_skill']
-    mcpServers: typeof routes['agent_configurations.mcp_servers']
-    mcpConfiguration: typeof routes['agent_configurations.mcp_configuration']
-    updateMcpConfiguration: typeof routes['agent_configurations.update_mcp_configuration']
-    updateMcpServer: typeof routes['agent_configurations.update_mcp_server']
-    updateMcpToolExecutionMode: typeof routes['agent_configurations.update_mcp_tool_execution_mode']
-    discoverMcpTools: typeof routes['agent_configurations.discover_mcp_tools']
   }
   agentConfig: {
     llm: {
@@ -111,6 +103,28 @@ export interface ApiDefinition {
       test: typeof routes['agent-config.llm.test']
     }
   }
+  agentSkills: {
+    skills: typeof routes['agent_skills.skills']
+    installSkills: typeof routes['agent_skills.install_skills']
+    installSkillZip: typeof routes['agent_skills.install_skill_zip']
+    updateSkill: typeof routes['agent_skills.update_skill']
+    removeSkill: typeof routes['agent_skills.remove_skill']
+  }
+  agentExtensions: {
+    extensions: typeof routes['agent_extensions.extensions']
+    installExtension: typeof routes['agent_extensions.install_extension']
+    removeExtension: typeof routes['agent_extensions.remove_extension']
+  }
+  agentMcpConfigurations: {
+    mcpServers: typeof routes['agent_mcp_configurations.mcp_servers']
+    mcpConfiguration: typeof routes['agent_mcp_configurations.mcp_configuration']
+    updateMcpConfiguration: typeof routes['agent_mcp_configurations.update_mcp_configuration']
+    updateMcpServer: typeof routes['agent_mcp_configurations.update_mcp_server']
+  }
+  agentMcpTools: {
+    updateMcpToolExecutionMode: typeof routes['agent_mcp_tools.update_mcp_tool_execution_mode']
+    discoverMcpTools: typeof routes['agent_mcp_tools.discover_mcp_tools']
+  }
   imConfigurations: {
     index: typeof routes['im_configurations.index']
     store: typeof routes['im_configurations.store']
@@ -118,12 +132,14 @@ export interface ApiDefinition {
   }
   knowledgeDocuments: {
     index: typeof routes['knowledge_documents.index']
-    metadataPreview: typeof routes['knowledge_documents.metadata_preview']
-    store: typeof routes['knowledge_documents.store']
-    storeBatch: typeof routes['knowledge_documents.store_batch']
     update: typeof routes['knowledge_documents.update']
     reindex: typeof routes['knowledge_documents.reindex']
     destroy: typeof routes['knowledge_documents.destroy']
+  }
+  knowledgeDocumentIngestion: {
+    metadataPreview: typeof routes['knowledge_document_ingestion.metadata_preview']
+    store: typeof routes['knowledge_document_ingestion.store']
+    storeBatch: typeof routes['knowledge_document_ingestion.store_batch']
   }
   systemStatus: {
     show: typeof routes['system_status.show']
@@ -136,8 +152,10 @@ export interface ApiDefinition {
     index: typeof routes['users.index']
     store: typeof routes['users.store']
     update: typeof routes['users.update']
-    resetPassword: typeof routes['users.reset_password']
-    destroy: typeof routes['users.destroy']
+  }
+  userSecurity: {
+    resetPassword: typeof routes['user_security.reset_password']
+    destroy: typeof routes['user_security.destroy']
   }
   roles: {
     catalog: typeof routes['roles.catalog']
@@ -157,58 +175,86 @@ export interface ApiDefinition {
     upload: typeof routes['media_images.upload']
     show: typeof routes['media_images.show']
   }
+  aiChatSupport: {
+    skills: typeof routes['ai_chat_support.skills']
+    usage: typeof routes['ai_chat_support.usage']
+    transcribe: typeof routes['ai_chat_support.transcribe']
+  }
   aiChat: {
-    skills: typeof routes['ai_chat.skills']
     index: typeof routes['ai_chat.index']
-    usage: typeof routes['ai_chat.usage']
     store: typeof routes['ai_chat.store']
     show: typeof routes['ai_chat.show']
-    transcribe: typeof routes['ai_chat.transcribe']
-    sendMessage: typeof routes['ai_chat.send_message']
-    showMessageImage: typeof routes['ai_chat.show_message_image']
-    steer: typeof routes['ai_chat.steer']
-    followUp: typeof routes['ai_chat.follow_up']
-    confirmAiAgentAction: typeof routes['ai_chat.confirm_ai_agent_action']
-    cancelAiAgentAction: typeof routes['ai_chat.cancel_ai_agent_action']
-    confirmAiAgentActionStream: typeof routes['ai_chat.confirm_ai_agent_action_stream']
-    cancelAiAgentActionStream: typeof routes['ai_chat.cancel_ai_agent_action_stream']
+    updateApprovalMode: typeof routes['ai_chat.update_approval_mode']
     destroy: typeof routes['ai_chat.destroy']
+  }
+  aiChatMessageSending: {
+    sendMessage: typeof routes['ai_chat_message_sending.send_message']
+  }
+  aiChatMessages: {
+    stopMessage: typeof routes['ai_chat_messages.stop_message']
+    showMessageImage: typeof routes['ai_chat_messages.show_message_image']
+    steer: typeof routes['ai_chat_messages.steer']
+    followUp: typeof routes['ai_chat_messages.follow_up']
+  }
+  aiChatConfirmation: {
+    confirmAiAgentAction: typeof routes['ai_chat_confirmation.confirm_ai_agent_action']
+    cancelAiAgentAction: typeof routes['ai_chat_confirmation.cancel_ai_agent_action']
+    confirmAiAgentActionStream: typeof routes['ai_chat_confirmation.confirm_ai_agent_action_stream']
+    cancelAiAgentActionStream: typeof routes['ai_chat_confirmation.cancel_ai_agent_action_stream']
   }
   integrations: {
     aiChat: {
+      aiChatSupport: {
+        skills: typeof routes['integrations.ai_chat.ai_chat_support.skills']
+        usage: typeof routes['integrations.ai_chat.ai_chat_support.usage']
+        transcribe: typeof routes['integrations.ai_chat.ai_chat_support.transcribe']
+      }
       aiChat: {
-        skills: typeof routes['integrations.ai_chat.ai_chat.skills']
         index: typeof routes['integrations.ai_chat.ai_chat.index']
-        usage: typeof routes['integrations.ai_chat.ai_chat.usage']
         store: typeof routes['integrations.ai_chat.ai_chat.store']
         show: typeof routes['integrations.ai_chat.ai_chat.show']
-        transcribe: typeof routes['integrations.ai_chat.ai_chat.transcribe']
-        sendMessage: typeof routes['integrations.ai_chat.ai_chat.send_message']
-        showMessageImage: typeof routes['integrations.ai_chat.ai_chat.show_message_image']
-        steer: typeof routes['integrations.ai_chat.ai_chat.steer']
-        followUp: typeof routes['integrations.ai_chat.ai_chat.follow_up']
-        confirmAiAgentAction: typeof routes['integrations.ai_chat.ai_chat.confirm_ai_agent_action']
-        cancelAiAgentAction: typeof routes['integrations.ai_chat.ai_chat.cancel_ai_agent_action']
         destroy: typeof routes['integrations.ai_chat.ai_chat.destroy']
+      }
+      aiChatMessageSending: {
+        sendMessage: typeof routes['integrations.ai_chat.ai_chat_message_sending.send_message']
+      }
+      aiChatMessages: {
+        stopMessage: typeof routes['integrations.ai_chat.ai_chat_messages.stop_message']
+        showMessageImage: typeof routes['integrations.ai_chat.ai_chat_messages.show_message_image']
+        steer: typeof routes['integrations.ai_chat.ai_chat_messages.steer']
+        followUp: typeof routes['integrations.ai_chat.ai_chat_messages.follow_up']
+      }
+      aiChatConfirmation: {
+        confirmAiAgentAction: typeof routes['integrations.ai_chat.ai_chat_confirmation.confirm_ai_agent_action']
+        cancelAiAgentAction: typeof routes['integrations.ai_chat.ai_chat_confirmation.cancel_ai_agent_action']
       }
     }
   }
   embed: {
     aiChat: {
+      aiChatSupport: {
+        skills: typeof routes['embed.ai_chat.ai_chat_support.skills']
+        usage: typeof routes['embed.ai_chat.ai_chat_support.usage']
+        transcribe: typeof routes['embed.ai_chat.ai_chat_support.transcribe']
+      }
       aiChat: {
-        skills: typeof routes['embed.ai_chat.ai_chat.skills']
         index: typeof routes['embed.ai_chat.ai_chat.index']
-        usage: typeof routes['embed.ai_chat.ai_chat.usage']
         store: typeof routes['embed.ai_chat.ai_chat.store']
         show: typeof routes['embed.ai_chat.ai_chat.show']
-        transcribe: typeof routes['embed.ai_chat.ai_chat.transcribe']
-        sendMessage: typeof routes['embed.ai_chat.ai_chat.send_message']
-        showMessageImage: typeof routes['embed.ai_chat.ai_chat.show_message_image']
-        steer: typeof routes['embed.ai_chat.ai_chat.steer']
-        followUp: typeof routes['embed.ai_chat.ai_chat.follow_up']
-        confirmAiAgentAction: typeof routes['embed.ai_chat.ai_chat.confirm_ai_agent_action']
-        cancelAiAgentAction: typeof routes['embed.ai_chat.ai_chat.cancel_ai_agent_action']
         destroy: typeof routes['embed.ai_chat.ai_chat.destroy']
+      }
+      aiChatMessageSending: {
+        sendMessage: typeof routes['embed.ai_chat.ai_chat_message_sending.send_message']
+      }
+      aiChatMessages: {
+        stopMessage: typeof routes['embed.ai_chat.ai_chat_messages.stop_message']
+        showMessageImage: typeof routes['embed.ai_chat.ai_chat_messages.show_message_image']
+        steer: typeof routes['embed.ai_chat.ai_chat_messages.steer']
+        followUp: typeof routes['embed.ai_chat.ai_chat_messages.follow_up']
+      }
+      aiChatConfirmation: {
+        confirmAiAgentAction: typeof routes['embed.ai_chat.ai_chat_confirmation.confirm_ai_agent_action']
+        cancelAiAgentAction: typeof routes['embed.ai_chat.ai_chat_confirmation.cancel_ai_agent_action']
       }
     }
   }

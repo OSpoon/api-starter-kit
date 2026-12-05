@@ -27,7 +27,7 @@ test.group('confirmed tool result summary', () => {
     assert.include(prompt, 'was not executed')
     assert.include(prompt, 'Do not repeat it')
     assert.include(prompt, 'run_registered_query')
-    assert.include(batchPrompt, 'All user-confirmation decisions')
+    assert.include(batchPrompt, 'All confirmation decisions')
     assert.include(batchPrompt, 'Do not call tools')
   })
 })

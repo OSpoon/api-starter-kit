@@ -1,4 +1,4 @@
-import type { AiChatMessage } from './api'
+import type { AiChatMessage, AiChatTimelineItem } from './api'
 
 type AiChatMessageContent = {
   content: string
@@ -13,6 +13,24 @@ export function hasAiChatMessageContent(message: AiChatMessageContent) {
 
 export function hasAiChatConversationContent(messages: AiChatMessageContent[]) {
   return messages.some(hasAiChatMessageContent)
+}
+
+export function hasAiChatAssistantFailure(message: {
+  role: 'assistant' | 'user'
+  status?: string
+  activity?: { state?: string }
+  timeline?: AiChatTimelineItem[]
+}) {
+  return (
+    message.role === 'assistant' &&
+    (message.status === 'error' ||
+      message.activity?.state === 'error' ||
+      message.timeline?.some(
+        (item) =>
+          (item.kind === 'tool' || item.kind === 'run' || item.kind === 'phase') &&
+          item.state === 'error'
+      ))
+  )
 }
 
 export function mergeAiChatMessages(...groups: AiChatMessage[][]) {

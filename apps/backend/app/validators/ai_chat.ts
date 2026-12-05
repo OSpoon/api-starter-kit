@@ -21,6 +21,21 @@ export const createConversationValidator = vine.compile(
   })
 )
 
+export const aiChatConversationRouteValidator = vine.compile(
+  vine.object({ id: vine.number().positive() })
+)
+
+export const aiChatApprovalModeValidator = vine.compile(
+  vine.object({ approvalMode: vine.enum(['manual', 'session_auto'] as const) })
+)
+
+export const aiChatConfirmationRequestValidator = vine.compile(
+  vine.object({
+    timeZone: timeZone().optional(),
+    autoApprove: vine.boolean().optional(),
+  })
+)
+
 export const sendAiChatMessageValidator = vine.compile(
   vine.object({
     content: vine.string().trim().minLength(1).optional(),
