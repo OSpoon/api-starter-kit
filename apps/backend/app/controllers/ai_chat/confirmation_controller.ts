@@ -56,50 +56,8 @@ export default class AiChatConfirmationController {
   })
   @ApiResponse({ status: 422, description: '待确认操作无效', schema: errorResponseSchema })
   async confirmAiAgentAction(ctx: HttpContext) {
-    const { params, request, response, serialize } = ctx
-    const runtimeContext = await request.validateUsing(aiChatConfirmationRequestValidator)
-    const user = currentUser(ctx)
-    const conversation = await conversationsFor(ctx, user.id).where('id', params.id).firstOrFail()
-    if (!claimAiAgentConversation(conversation.id, user.id)) {
-      return response.conflict({ message: '当前会话已有 AI 请求正在运行，请稍后再试' })
-    }
-    const abortController = new AbortController()
-    registerAiAgentConversationAbortController(conversation.id, user.id, abortController)
-
-    try {
-      const { confirmation, message, isToolAction } =
-        await executeAiChatConfirmationAndCreateMessage({
-          ctx,
-          conversation,
-          confirmationId: Number(params.confirmationId),
-          userId: user.id,
-          autoApprove: runtimeContext.autoApprove,
-          timeZone: runtimeContext.timeZone,
-          signal: abortController.signal,
-        })
-      const confirmationSummary = { ...confirmation }
-      if (isToolAction) delete confirmationSummary.result
-      return serialize({
-        ...confirmationSummary,
-        message: serializeAiChatMessage(message),
-      })
-    } catch (error) {
-      if (error instanceof AiAgentConfirmationError) {
-        if (error.status === 404) {
-          return response.notFound({ message: error.message })
-        }
-        if (error.status === 409) {
-          return response.conflict({ message: error.message })
-        }
-        if (error.status === 403) {
-          return response.forbidden({ message: error.message })
-        }
-        return response.unprocessableEntity({ message: error.message })
-      }
-      throw error
-    } finally {
-      releaseAiAgentConversation(conversation.id, user.id)
-    }
+    const runtimeContext = await ctx.request.validateUsing(aiChatConfirmationRequestValidator)
+    return this.handleAiAgentActionConfirmation(ctx, runtimeContext)
   }
 
   @ApiOperation({
@@ -220,26 +178,39 @@ export default class AiChatConfirmationController {
     schema: confirmationSchemas.confirmAiAgentActionStream,
   })
   async confirmAiAgentActionStream(ctx: HttpContext) {
-    const { params, request, response } = ctx
-    const runtimeContext = await request.validateUsing(aiChatConfirmationRequestValidator)
+    const runtimeContext = await ctx.request.validateUsing(aiChatConfirmationRequestValidator)
+    return this.handleAiAgentActionConfirmation(ctx, runtimeContext, true)
+  }
+
+  private async handleAiAgentActionConfirmation(
+    ctx: HttpContext,
+    runtimeContext: { timeZone?: string; autoApprove?: boolean },
+    streaming = false
+  ) {
+    const { params, response } = ctx
     const user = currentUser(ctx)
     const conversation = await conversationsFor(ctx, user.id).where('id', params.id).firstOrFail()
     if (!claimAiAgentConversation(conversation.id, user.id)) {
       return response.conflict({ message: '当前会话已有 AI 请求正在运行，请稍后再试' })
     }
 
-    response.header('Content-Type', 'text/event-stream; charset=utf-8')
-    response.header('Cache-Control', 'no-cache, no-transform')
-    response.header('Connection', 'keep-alive')
-    response.header('X-Accel-Buffering', 'no')
-    response.writeHead(200)
     const abortController = new AbortController()
     registerAiAgentConversationAbortController(conversation.id, user.id, abortController)
-    const abortOnDisconnect = () => abortController.abort()
-    response.response.once('close', abortOnDisconnect)
-    const stopKeepalive = startAiChatSseKeepalive(response)
+    let abortOnDisconnect: (() => void) | undefined
+    let stopKeepalive: (() => void) | undefined
+    if (streaming) {
+      response.header('Content-Type', 'text/event-stream; charset=utf-8')
+      response.header('Cache-Control', 'no-cache, no-transform')
+      response.header('Connection', 'keep-alive')
+      response.header('X-Accel-Buffering', 'no')
+      response.writeHead(200)
+      abortOnDisconnect = () => abortController.abort()
+      response.response.once('close', abortOnDisconnect)
+      stopKeepalive = startAiChatSseKeepalive(response)
+    }
+
     try {
-      await executeAiChatConfirmationAndCreateMessage({
+      const result = await executeAiChatConfirmationAndCreateMessage({
         ctx,
         conversation,
         confirmationId: Number(params.confirmationId),
@@ -247,22 +218,41 @@ export default class AiChatConfirmationController {
         autoApprove: runtimeContext.autoApprove,
         timeZone: runtimeContext.timeZone,
         signal: abortController.signal,
-        response,
+        response: streaming ? response : undefined,
       })
-    } catch (error) {
-      const message =
-        error instanceof AiAgentConfirmationError ? error.message : '确认操作未完成，请稍后重试。'
-      if (!(error instanceof AiAgentConfirmationError)) {
-        logger.error(
-          { err: error, conversationId: conversation.id, confirmationId: params.confirmationId },
-          'AI confirmation stream failed'
-        )
+
+      if (!streaming) {
+        const confirmationSummary = { ...result.confirmation }
+        if (result.isToolAction) delete confirmationSummary.result
+        return ctx.serialize({
+          ...confirmationSummary,
+          message: serializeAiChatMessage(result.message),
+        })
       }
-      writeAiChatSse(response, 'error', { message })
+    } catch (error) {
+      if (streaming) {
+        const message =
+          error instanceof AiAgentConfirmationError ? error.message : '确认操作未完成，请稍后重试。'
+        if (!(error instanceof AiAgentConfirmationError)) {
+          logger.error(
+            { err: error, conversationId: conversation.id, confirmationId: params.confirmationId },
+            'AI confirmation stream failed'
+          )
+        }
+        writeAiChatSse(response, 'error', { message })
+        return
+      }
+      if (error instanceof AiAgentConfirmationError) {
+        if (error.status === 404) return response.notFound({ message: error.message })
+        if (error.status === 409) return response.conflict({ message: error.message })
+        if (error.status === 403) return response.forbidden({ message: error.message })
+        return response.unprocessableEntity({ message: error.message })
+      }
+      throw error
     } finally {
-      stopKeepalive()
-      response.response.off('close', abortOnDisconnect)
-      if (!response.response.writableEnded) response.response.end()
+      stopKeepalive?.()
+      if (abortOnDisconnect) response.response.off('close', abortOnDisconnect)
+      if (streaming && !response.response.writableEnded) response.response.end()
       releaseAiAgentConversation(conversation.id, user.id)
     }
   }

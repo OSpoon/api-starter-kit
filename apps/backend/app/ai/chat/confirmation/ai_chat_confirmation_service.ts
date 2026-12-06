@@ -160,12 +160,14 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
     throw error
   }
   if (!autoApprove && confirmation.status === 'confirmed') {
-    await AiChatConversation.query()
+    const grantedAt = DateTime.now()
+    const updated = await AiChatConversation.query()
       .where('id', conversation.id)
       .where('user_id', userId)
       .where('approval_mode', 'session_auto')
       .whereNull('session_auto_approval_granted_at')
-      .update({ sessionAutoApprovalGrantedAt: DateTime.now() })
+      .update({ sessionAutoApprovalGrantedAt: grantedAt })
+    if (updated[0] === 1) conversation.sessionAutoApprovalGrantedAt = grantedAt
   }
   assistantMessage = await AiChatMessage.findOrFail(assistantMessage.id)
   const actionResult =

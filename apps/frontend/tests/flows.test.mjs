@@ -29,7 +29,7 @@ const { applyAiChatStreamEvent } = await jiti.import(
 const { useAiChatStream } = await jiti.import(
   `${root}/src/features/ai/composables/useAiChatStream.ts`
 )
-const { ref } = await jiti.import('vue')
+const { computed, ref } = await jiti.import('vue')
 const { formatAiChatMessagesAsMarkdown } = await jiti.import(`${root}/src/features/ai/markdown.ts`)
 const { hasAiChatAssistantFailure, hasAiChatConversationContent } = await jiti.import(
   `${root}/src/features/ai/conversation-state.ts`
@@ -46,6 +46,19 @@ const { developmentWorkbenchRoutes } = await jiti.import(
   `${root}/src/router/modules/workbench-examples.ts`
 )
 const { findFirstAccessibleRoute } = await jiti.import(`${root}/src/router/route-access.ts`)
+
+function createConversationConfirmationState(conversation) {
+  const conversationRef = ref(conversation)
+  return {
+    conversation: conversationRef,
+    confirmations: computed({
+      get: () => conversationRef.value.confirmations ?? [],
+      set: (confirmations) => {
+        conversationRef.value = { ...conversationRef.value, confirmations }
+      },
+    }),
+  }
+}
 
 test('AI chat approval menu translations are present beside approval card labels', () => {
   assert.equal(approvalLocales[0].ask_each_time, '请求批准')
@@ -351,9 +364,11 @@ test('session approval automatically confirms the next pending operation', async
     messages: [assistantMessage],
     confirmations: [previousConfirmation],
   }
+  const conversationState = createConversationConfirmationState(conversation)
+  const approvalDismissed = ref(false)
   const state = {
     loading: ref(false),
-    conversation: ref(conversation),
+    conversation: conversationState.conversation,
     conversations: ref([]),
     conversationPage: ref(1),
     conversationLastPage: ref(1),
@@ -363,9 +378,15 @@ test('session approval automatically confirms the next pending operation', async
     streamingMessageId: ref(null),
     abortController: ref(null),
     stopPromise: ref(null),
-    confirmations: ref([previousConfirmation]),
-    pendingConfirmation: ref(previousConfirmation),
-    approvalDismissed: ref(false),
+    confirmations: conversationState.confirmations,
+    pendingConfirmation: computed(() =>
+      approvalDismissed.value
+        ? null
+        : ([...conversationState.confirmations.value]
+            .sort((left, right) => left.id - right.id)
+            .at(-1) ?? null)
+    ),
+    approvalDismissed,
     runMeta: ref(null),
   }
   const presented = []
@@ -422,7 +443,7 @@ test('session approval automatically confirms the next pending operation', async
       (confirmations) => {
         const latestConfirmation = confirmations.at(-1) ?? null
         presented.push(latestConfirmation)
-        state.pendingConfirmation.value = latestConfirmation
+        approvalDismissed.value = false
         visibleMessageIdsAtApproval.push(state.streamingMessages.value.map((item) => item.id))
       }
     )
@@ -486,9 +507,11 @@ test('session approval refreshes state when another request already processed it
     messages: [assistantMessage],
     confirmations: [firstConfirmation],
   }
+  const conversationState = createConversationConfirmationState(conversation)
+  const approvalDismissed = ref(false)
   const state = {
     loading: ref(false),
-    conversation: ref(conversation),
+    conversation: conversationState.conversation,
     conversations: ref([]),
     conversationPage: ref(1),
     conversationLastPage: ref(1),
@@ -498,9 +521,15 @@ test('session approval refreshes state when another request already processed it
     streamingMessageId: ref(null),
     abortController: ref(null),
     stopPromise: ref(null),
-    confirmations: ref([firstConfirmation]),
-    pendingConfirmation: ref(firstConfirmation),
-    approvalDismissed: ref(false),
+    confirmations: conversationState.confirmations,
+    pendingConfirmation: computed(() =>
+      approvalDismissed.value
+        ? null
+        : ([...conversationState.confirmations.value]
+            .sort((left, right) => left.id - right.id)
+            .at(-1) ?? null)
+    ),
+    approvalDismissed,
     runMeta: ref(null),
   }
   let confirmationRequests = 0
@@ -551,7 +580,7 @@ test('session approval refreshes state when another request already processed it
       async () => conversation,
       async () => undefined,
       (confirmations) => {
-        state.pendingConfirmation.value = confirmations.at(-1) ?? null
+        approvalDismissed.value = false
       }
     )
 

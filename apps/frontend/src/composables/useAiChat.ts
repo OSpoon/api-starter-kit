@@ -45,11 +45,21 @@ export function useAiChat() {
   const aiStreamingMessageId = ref<string | number | null>(null)
   const aiAbortController = ref<AbortController | null>(null)
   const aiStopPromise = ref<Promise<void> | null>(null)
-  const pendingAiConfirmation = ref<AiChatConfirmation | null>(null)
-  const aiConfirmations = ref<AiChatConfirmation[]>([])
+  const aiConfirmations = computed({
+    get: () => aiConversation.value?.confirmations ?? [],
+    set: (confirmations: AiChatConfirmation[]) => {
+      if (aiConversation.value) {
+        aiConversation.value = { ...aiConversation.value, confirmations }
+      }
+    },
+  })
   const aiConfirming = ref(false)
   const aiCancelling = ref(false)
   const aiApprovalDismissed = ref(false)
+  const pendingAiConfirmation = computed(() => {
+    if (aiApprovalDismissed.value) return null
+    return [...aiConfirmations.value].sort((left, right) => left.id - right.id).at(-1) ?? null
+  })
   const aiApprovalModeUpdating = ref(false)
   const aiCredentialDisclosure = ref<AiChatCredentialDisclosure | null>(null)
   const aiRunMeta = ref<AiChatRunMeta | null>(null)
@@ -171,8 +181,7 @@ export function useAiChat() {
             : previousConversation.messagesMeta,
         }
         aiStreamingMessages.value = []
-        aiConfirmations.value = stoppedConversation.confirmations ?? []
-        presentLatestAiConfirmation(aiConfirmations.value)
+        presentLatestAiConfirmation()
         void conversationManager.refresh().catch(() => undefined)
       })
       .catch((error: unknown) => {
@@ -257,15 +266,7 @@ export function useAiChat() {
     }
   }
 
-  function presentLatestAiConfirmation(confirmations: AiChatConfirmation[]) {
-    const confirmation = [...confirmations].sort((left, right) => left.id - right.id).at(-1)
-    if (!confirmation) {
-      pendingAiConfirmation.value = null
-      aiApprovalDismissed.value = false
-      return
-    }
-
-    pendingAiConfirmation.value = confirmation
+  function presentLatestAiConfirmation() {
     aiApprovalDismissed.value = false
   }
 
@@ -297,8 +298,7 @@ export function useAiChat() {
         messages: mergeAiChatMessages(current.messages, refreshed.messages),
         confirmations: refreshed.confirmations ?? [],
       }
-      aiConfirmations.value = refreshed.confirmations ?? []
-      presentLatestAiConfirmation(aiConfirmations.value)
+      presentLatestAiConfirmation()
     } catch {
       // Keep the current card available when the refresh itself fails.
     }
@@ -315,7 +315,7 @@ export function useAiChat() {
     try {
       const succeeded = await streamAiCancellation(conversation.id, confirmation.id)
       if (succeeded) {
-        aiConfirmations.value = aiConfirmations.value.filter((item) => item.id !== confirmation.id)
+        aiApprovalDismissed.value = false
       } else {
         aiApprovalDismissed.value = false
         await refreshAiConfirmationState(conversation.id)
@@ -403,13 +403,10 @@ export function useAiChat() {
     const conversation = aiConversation.value
     if (!confirmation || !conversation) return
 
-    pendingAiConfirmation.value = null
-    aiApprovalDismissed.value = false
+    aiApprovalDismissed.value = true
     aiConfirming.value = true
     const succeeded = await streamAiConfirmation(conversation.id, confirmation.id)
-    if (succeeded) {
-      aiConfirmations.value = aiConfirmations.value.filter((item) => item.id !== confirmation.id)
-    } else {
+    if (!succeeded) {
       await refreshAiConfirmationState(conversation.id)
     }
     aiConfirming.value = false
