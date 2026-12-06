@@ -99,7 +99,9 @@ export interface ApiDefinition {
   agentConfig: {
     llm: {
       show: typeof routes['agent-config.llm.show']
+      ttsReferenceAudio: typeof routes['agent-config.llm.tts-reference-audio']
       update: typeof routes['agent-config.llm.update']
+      updateTts: typeof routes['agent-config.llm.update-tts']
       test: typeof routes['agent-config.llm.test']
     }
   }
@@ -179,6 +181,7 @@ export interface ApiDefinition {
     skills: typeof routes['ai_chat_support.skills']
     usage: typeof routes['ai_chat_support.usage']
     transcribe: typeof routes['ai_chat_support.transcribe']
+    speech: typeof routes['ai_chat_support.speech']
   }
   aiChat: {
     index: typeof routes['ai_chat.index']
@@ -208,6 +211,7 @@ export interface ApiDefinition {
         skills: typeof routes['integrations.ai_chat.ai_chat_support.skills']
         usage: typeof routes['integrations.ai_chat.ai_chat_support.usage']
         transcribe: typeof routes['integrations.ai_chat.ai_chat_support.transcribe']
+        speech: typeof routes['integrations.ai_chat.ai_chat_support.speech']
       }
       aiChat: {
         index: typeof routes['integrations.ai_chat.ai_chat.index']
@@ -236,6 +240,7 @@ export interface ApiDefinition {
         skills: typeof routes['embed.ai_chat.ai_chat_support.skills']
         usage: typeof routes['embed.ai_chat.ai_chat_support.usage']
         transcribe: typeof routes['embed.ai_chat.ai_chat_support.transcribe']
+        speech: typeof routes['embed.ai_chat.ai_chat_support.speech']
       }
       aiChat: {
         index: typeof routes['embed.ai_chat.ai_chat.index']

@@ -2,7 +2,7 @@ import { type ApiSchema, dataEnvelope } from '../../openapi/response_schemas.js'
 
 export const llmConfigurationResponseSchema: ApiSchema = dataEnvelope({
   type: 'object',
-  required: ['chat', 'asr', 'embedding', 'updatedAt'],
+  required: ['chat', 'asr', 'tts', 'embedding', 'updatedAt'],
   properties: {
     chat: {
       type: 'object',
@@ -32,6 +32,25 @@ export const llmConfigurationResponseSchema: ApiSchema = dataEnvelope({
         apiKeyConfigured: { type: 'boolean' },
       },
     },
+    tts: {
+      type: 'object',
+      required: [
+        'baseUrl',
+        'model',
+        'referenceAudioConfigured',
+        'referenceTextConfigured',
+        'referenceText',
+        'apiKeyConfigured',
+      ],
+      properties: {
+        baseUrl: { type: 'string', nullable: true, format: 'uri' },
+        model: { type: 'string' },
+        referenceAudioConfigured: { type: 'boolean' },
+        referenceTextConfigured: { type: 'boolean' },
+        referenceText: { type: 'string', nullable: true, maxLength: 1000 },
+        apiKeyConfigured: { type: 'boolean' },
+      },
+    },
     embedding: {
       type: 'object',
       required: ['baseUrl', 'model', 'dimensions', 'apiKeyConfigured'],
@@ -46,6 +65,27 @@ export const llmConfigurationResponseSchema: ApiSchema = dataEnvelope({
   },
 })
 
+export const updateTtsConfigurationRequestSchema: ApiSchema = {
+  type: 'object',
+  required: ['ttsModel'],
+  properties: {
+    ttsApiKey: { type: 'string', maxLength: 500 },
+    ttsBaseUrl: { type: 'string', nullable: true, format: 'uri', maxLength: 500 },
+    ttsModel: { type: 'string', minLength: 1, maxLength: 160 },
+    referenceAudio: {
+      type: 'string',
+      format: 'binary',
+      maxLength: 10_485_760,
+      description: 'WAV、MP3、M4A、OGG 或 FLAC 音频，最大 10 MB。',
+    },
+    referenceText: {
+      type: 'string',
+      maxLength: 1000,
+      description: '参考音频逐字稿；上传新音频时必填。',
+    },
+  },
+}
+
 export const llmConfigurationsSchemas: { test: ApiSchema } = {
   test: {
     type: 'object',
@@ -54,7 +94,7 @@ export const llmConfigurationsSchemas: { test: ApiSchema } = {
       ok: { type: 'boolean' },
       failedServices: {
         type: 'array',
-        items: { type: 'string', enum: ['chat', 'asr', 'embedding'] },
+        items: { type: 'string', enum: ['chat', 'asr', 'tts', 'embedding'] },
       },
     },
   },

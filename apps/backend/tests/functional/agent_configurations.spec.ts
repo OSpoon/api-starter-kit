@@ -59,6 +59,12 @@ test.group('Agent configuration', (group) => {
       .json({ tools: [] })
     denied.assertStatus(403)
 
+    const deniedTts = await client
+      .put('/api/v1/system/agent-config/llm/tts')
+      .bearerToken(token)
+      .field('ttsModel', 'Breeze-TTS-2-mlx-4bit')
+    deniedTts.assertStatus(403)
+
     const deniedMcpMode = await client
       .put('/api/v1/system/agent-config/mcp-servers/missing/tool-execution-mode')
       .bearerToken(token)
@@ -645,6 +651,9 @@ test.group('Agent configuration', (group) => {
     const path = document.paths['/api/v1/system/agent-config/llm']
     const response = JSON.stringify(path?.get?.responses['200'])
     const request = JSON.stringify(path?.put?.requestBody)
+    const ttsOperation = document.paths['/api/v1/system/agent-config/llm/tts']?.put
+    const ttsAudioOperation =
+      document.paths['/api/v1/system/agent-config/llm/tts/reference-audio']?.get
 
     assert.isDefined(path?.get)
     assert.isDefined(path?.put)
@@ -653,12 +662,28 @@ test.group('Agent configuration', (group) => {
     assert.include(response, 'contextWindow')
     assert.include(response, 'maxTokens')
     assert.include(response, 'reasoningLevel')
+    assert.include(response, 'tts')
+    assert.include(response, 'referenceAudioConfigured')
+    assert.include(response, 'referenceTextConfigured')
+    assert.include(response, 'referenceText')
+    assert.include(response, 'apiKeyConfigured')
     assert.notInclude(response, 'supportedApis')
     assert.notInclude(response, 'providers')
     assert.include(request, 'chatApiKey')
     assert.include(request, 'chatModel')
     assert.include(request, 'chatContextWindow')
     assert.include(request, 'chatMaxTokens')
+    assert.notInclude(request, 'ttsBaseUrl')
+    assert.notInclude(request, 'referenceAudio')
+    assert.isDefined(ttsOperation)
+    assert.include(JSON.stringify(ttsOperation?.requestBody), 'multipart/form-data')
+    assert.include(JSON.stringify(ttsOperation?.requestBody), 'referenceAudio')
+    assert.include(JSON.stringify(ttsOperation?.requestBody), 'binary')
+    assert.include(JSON.stringify(ttsOperation?.requestBody), '10 MB')
+    assert.isDefined(ttsAudioOperation)
+    assert.include(JSON.stringify(ttsAudioOperation?.responses['200']), 'audio/*')
+    assert.include(JSON.stringify(ttsAudioOperation?.responses['200']), 'binary')
+    assert.isDefined(ttsAudioOperation?.responses['404'])
     assert.notInclude(request, 'chatProviders')
     assert.notInclude(request, 'activeChatProviderId')
   })
@@ -1042,7 +1067,10 @@ test.group('Agent configuration', (group) => {
     )
   })
 
-  test('stores one OpenAI chat model with an encrypted key', async ({ client, assert }) => {
+  test('stores chat and uploaded TTS configuration with encrypted credentials, audio, and transcript', async ({
+    client,
+    assert,
+  }) => {
     const token = await createActor(['agent-config:read', 'agent-config:update'])
     const endpoint = '/api/v1/system/agent-config/llm'
     const secret = 'synthetic-openai-secret'
@@ -1087,10 +1115,70 @@ test.group('Agent configuration', (group) => {
       'api'
     )
     assert.notInclude(JSON.stringify(saved.body()), secret)
+    assert.notInclude(JSON.stringify(saved.body()), 'Breeze-TTS-2-mlx-4bit-test')
+    assert.notInclude(JSON.stringify(saved.body()), 'synthetic-tts-secret')
+
+    const referenceAudio = Buffer.from('synthetic-reference-audio')
+    const referenceText = '这是一段用于语音克隆的逐字稿。'
+    const savedTts = await client
+      .put(`${endpoint}/tts`)
+      .bearerToken(token)
+      .field('ttsApiKey', 'synthetic-tts-secret')
+      .field('ttsBaseUrl', 'http://127.0.0.1:8001/v1')
+      .field('ttsModel', 'Breeze-TTS-2-mlx-4bit-test')
+      .field('referenceText', referenceText)
+      .file('referenceAudio', referenceAudio, {
+        filename: 'zhege.wav',
+        contentType: 'audio/wav',
+      })
+    assert.equal(savedTts.status(), 200, JSON.stringify(savedTts.body()))
+    assert.include(JSON.stringify(savedTts.body()), 'Breeze-TTS-2-mlx-4bit-test')
+    assert.include(JSON.stringify(savedTts.body()), 'referenceAudioConfigured')
+    assert.include(JSON.stringify(savedTts.body()), 'referenceTextConfigured')
+    savedTts.assertBodyContains({ data: { tts: { referenceText } } })
+    assert.notInclude(JSON.stringify(savedTts.body()), 'synthetic-tts-secret')
+    assert.notInclude(JSON.stringify(savedTts.body()), referenceAudio.toString('base64'))
+
+    const unauthenticatedAudio = await client.get(`${endpoint}/tts/reference-audio`)
+    unauthenticatedAudio.assertStatus(401)
+    const preview = await client.get(`${endpoint}/tts/reference-audio`).bearerToken(token)
+    preview.assertStatus(200)
+    assert.include(preview.header('content-type') ?? '', 'audio/wav')
+    assert.deepEqual(preview.body(), referenceAudio)
+    const updateOnly = await createActor(['agent-config:update'])
+    const deniedPreview = await client
+      .get(`${endpoint}/tts/reference-audio`)
+      .bearerToken(updateOnly)
+    deniedPreview.assertStatus(403)
+
+    const reloaded = await client.get(endpoint).bearerToken(token)
+    reloaded.assertStatus(200)
+    reloaded.assertBodyContains({ data: { tts: { referenceText } } })
+    assert.notInclude(JSON.stringify(reloaded.body()), 'synthetic-tts-secret')
+    assert.notInclude(JSON.stringify(reloaded.body()), referenceAudio.toString('base64'))
 
     const stored = await LlmConfiguration.findOrFail(1)
     assert.isString(stored.chatApiKey)
     assert.notEqual(stored.chatApiKey, secret)
+    assert.isString(stored.ttsApiKey)
+    assert.notEqual(stored.ttsApiKey, 'synthetic-tts-secret')
+    assert.isString(stored.ttsReferenceAudio)
+    assert.notEqual(stored.ttsReferenceAudio, referenceAudio.toString('base64'))
+    assert.equal(stored.ttsReferenceAudioExtension, 'wav')
+    assert.isString(stored.ttsReferenceText)
+    assert.notEqual(stored.ttsReferenceText, referenceText)
+
+    const tooLarge = await client
+      .put(`${endpoint}/tts`)
+      .bearerToken(token)
+      .field('ttsModel', 'Breeze-TTS-2-mlx-4bit-test')
+      .file('referenceAudio', Buffer.alloc(10 * 1024 * 1024 + 1), {
+        filename: 'large.wav',
+        contentType: 'audio/wav',
+      })
+    tooLarge.assertStatus(422)
+    const afterOversizedUpload = await LlmConfiguration.findOrFail(1)
+    assert.equal(afterOversizedUpload.ttsReferenceAudio, stored.ttsReferenceAudio)
 
     const runtime = await readRuntimeLlmConfiguration()
     assert.equal(runtime.chat.providerId, 'api-starter-openai')
@@ -1099,6 +1187,12 @@ test.group('Agent configuration', (group) => {
     assert.equal(runtime.chat.contextWindow, 3_000_000)
     assert.equal(runtime.chat.maxTokens, 1_100_000)
     assert.equal(runtime.chat.reasoningLevel, 'medium')
+    assert.equal(runtime.tts.apiKey, 'synthetic-tts-secret')
+    assert.equal(runtime.tts.baseURL, 'http://127.0.0.1:8001/v1')
+    assert.equal(runtime.tts.model, 'Breeze-TTS-2-mlx-4bit-test')
+    assert.equal(runtime.tts.referenceAudio, referenceAudio.toString('base64'))
+    assert.equal(runtime.tts.referenceAudioExtension, 'wav')
+    assert.equal(runtime.tts.referenceText, referenceText)
   })
 
   test('rejects invalid OpenAI chat model limits', async ({ client }) => {

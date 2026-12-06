@@ -201,6 +201,30 @@ export async function transcribeAiChatAudio(token: string | null, audio: Blob, f
   return readItem(response).text
 }
 
+export async function generateAiChatSpeech(
+  token: string | null,
+  text: string,
+  signal?: AbortSignal
+) {
+  const path = '/api/v1/ai-chat/speech'
+  const headers = apiRequestHeaders(path)
+  headers.set('Accept', 'audio/mpeg, application/json')
+  headers.set('Content-Type', 'application/json')
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  const response = await fetch(apiUrl(path), {
+    method: 'POST',
+    credentials: apiRequestCredentials(path),
+    headers,
+    body: JSON.stringify({ text }),
+    signal,
+  })
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null)
+    throw new ApiError(payload?.message ?? 'Unable to generate speech', response.status)
+  }
+  return response.blob()
+}
+
 async function streamAiChatRequest(
   token: string | null,
   path: string,

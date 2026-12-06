@@ -52,8 +52,24 @@ export const updateLlmConfigurationValidator = vine.compile(
     .use(validChatModelLimits())
 )
 
+export const updateTtsConfigurationValidator = vine.compile(
+  vine.object({
+    ttsApiKey: vine.string().trim().maxLength(500).optional().nullable(),
+    ttsBaseUrl: vine
+      .string()
+      .trim()
+      .url({ require_tld: false })
+      .maxLength(500)
+      .optional()
+      .nullable(),
+    ttsModel: vine.string().trim().minLength(1).maxLength(160),
+    referenceAudio: vine.file({ size: '10mb' }).optional(),
+    referenceText: vine.string().trim().maxLength(1000).optional().nullable(),
+  })
+)
+
 export const testLlmConnectionValidator = vine.compile(
   vine.object({
-    service: vine.enum(['chat', 'asr', 'embedding'] as const).optional(),
+    service: vine.enum(['chat', 'asr', 'tts', 'embedding'] as const).optional(),
   })
 )

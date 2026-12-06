@@ -57,7 +57,9 @@ export type ScannedRoutes = {
     'agent_configurations.update_configuration': { paramsTuple?: []; params?: {} }
     'agent_configurations.update_mineru_configuration': { paramsTuple?: []; params?: {} }
     'agent-config.llm.show': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.tts-reference-audio': { paramsTuple?: []; params?: {} }
     'agent-config.llm.update': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.update-tts': { paramsTuple?: []; params?: {} }
     'agent-config.llm.test': { paramsTuple?: []; params?: {} }
     'agent_skills.skills': { paramsTuple?: []; params?: {} }
     'agent_extensions.extensions': { paramsTuple?: []; params?: {} }
@@ -108,6 +110,7 @@ export type ScannedRoutes = {
     'ai_chat.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat.update_approval_mode': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat_support.transcribe': { paramsTuple?: []; params?: {} }
+    'ai_chat_support.speech': { paramsTuple?: []; params?: {} }
     'ai_chat_message_sending.send_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat_messages.stop_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat_messages.show_message_image': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'messageId': ParamValue} }
@@ -124,6 +127,7 @@ export type ScannedRoutes = {
     'integrations.ai_chat.ai_chat.store': { paramsTuple?: []; params?: {} }
     'integrations.ai_chat.ai_chat.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'integrations.ai_chat.ai_chat_support.transcribe': { paramsTuple?: []; params?: {} }
+    'integrations.ai_chat.ai_chat_support.speech': { paramsTuple?: []; params?: {} }
     'integrations.ai_chat.ai_chat_message_sending.send_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'integrations.ai_chat.ai_chat_messages.stop_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'integrations.ai_chat.ai_chat_messages.show_message_image': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'messageId': ParamValue} }
@@ -138,6 +142,7 @@ export type ScannedRoutes = {
     'embed.ai_chat.ai_chat.store': { paramsTuple?: []; params?: {} }
     'embed.ai_chat.ai_chat.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat_support.transcribe': { paramsTuple?: []; params?: {} }
+    'embed.ai_chat.ai_chat_support.speech': { paramsTuple?: []; params?: {} }
     'embed.ai_chat.ai_chat_message_sending.send_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat_messages.stop_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat_messages.show_message_image': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'messageId': ParamValue} }
@@ -167,6 +172,7 @@ export type ScannedRoutes = {
     'llm-config.legacy.show': { paramsTuple?: []; params?: {} }
     'agent_configurations.show': { paramsTuple?: []; params?: {} }
     'agent-config.llm.show': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.tts-reference-audio': { paramsTuple?: []; params?: {} }
     'agent_skills.skills': { paramsTuple?: []; params?: {} }
     'agent_extensions.extensions': { paramsTuple?: []; params?: {} }
     'agent_mcp_configurations.mcp_servers': { paramsTuple?: []; params?: {} }
@@ -219,6 +225,7 @@ export type ScannedRoutes = {
     'llm-config.legacy.show': { paramsTuple?: []; params?: {} }
     'agent_configurations.show': { paramsTuple?: []; params?: {} }
     'agent-config.llm.show': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.tts-reference-audio': { paramsTuple?: []; params?: {} }
     'agent_skills.skills': { paramsTuple?: []; params?: {} }
     'agent_extensions.extensions': { paramsTuple?: []; params?: {} }
     'agent_mcp_configurations.mcp_servers': { paramsTuple?: []; params?: {} }
@@ -291,6 +298,7 @@ export type ScannedRoutes = {
     'media_images.upload': { paramsTuple?: []; params?: {} }
     'ai_chat.store': { paramsTuple?: []; params?: {} }
     'ai_chat_support.transcribe': { paramsTuple?: []; params?: {} }
+    'ai_chat_support.speech': { paramsTuple?: []; params?: {} }
     'ai_chat_message_sending.send_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat_messages.stop_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat_messages.steer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -301,6 +309,7 @@ export type ScannedRoutes = {
     'ai_chat_confirmation.cancel_ai_agent_action_stream': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'integrations.ai_chat.ai_chat.store': { paramsTuple?: []; params?: {} }
     'integrations.ai_chat.ai_chat_support.transcribe': { paramsTuple?: []; params?: {} }
+    'integrations.ai_chat.ai_chat_support.speech': { paramsTuple?: []; params?: {} }
     'integrations.ai_chat.ai_chat_message_sending.send_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'integrations.ai_chat.ai_chat_messages.stop_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'integrations.ai_chat.ai_chat_messages.steer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -309,6 +318,7 @@ export type ScannedRoutes = {
     'integrations.ai_chat.ai_chat_confirmation.cancel_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'embed.ai_chat.ai_chat.store': { paramsTuple?: []; params?: {} }
     'embed.ai_chat.ai_chat_support.transcribe': { paramsTuple?: []; params?: {} }
+    'embed.ai_chat.ai_chat_support.speech': { paramsTuple?: []; params?: {} }
     'embed.ai_chat.ai_chat_message_sending.send_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat_messages.stop_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat_messages.steer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -325,6 +335,7 @@ export type ScannedRoutes = {
     'agent_configurations.update_configuration': { paramsTuple?: []; params?: {} }
     'agent_configurations.update_mineru_configuration': { paramsTuple?: []; params?: {} }
     'agent-config.llm.update': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.update-tts': { paramsTuple?: []; params?: {} }
     'agent_skills.update_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
     'agent_mcp_configurations.update_mcp_configuration': { paramsTuple?: []; params?: {} }
     'agent_mcp_configurations.update_mcp_server': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

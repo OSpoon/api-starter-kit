@@ -4,6 +4,8 @@ import type { AiAgentThinkingLevel } from '#ai/core/ai_agent_config'
 import LlmConfiguration from '#models/llm_configuration'
 
 const DEFAULT_EMBEDDING_MODEL = 'Qwen3-Embedding-0.6B-4bit-DWQ'
+const DEFAULT_TTS_MODEL = 'Breeze-TTS-2-mlx-4bit'
+const DEFAULT_TTS_BASE_URL = 'http://127.0.0.1:8001/v1'
 
 export const LLM_REQUEST_TIMEOUT_MS = 180_000
 
@@ -41,9 +43,19 @@ export async function getLlmConfiguration() {
     chatMaxTokens: 16384,
     chatReasoningLevel: 'medium',
     asrModel: 'Qwen3-ASR-0.6B-4bit',
+    ttsBaseUrl: DEFAULT_TTS_BASE_URL,
+    ttsModel: DEFAULT_TTS_MODEL,
     embeddingModel: DEFAULT_EMBEDDING_MODEL,
     embeddingDimensions: 1024,
   })
+}
+
+export async function getTtsReferenceAudio() {
+  const config = await getLlmConfiguration()
+  const audioBase64 = decryptSecret(config.ttsReferenceAudio)
+  const extension = config.ttsReferenceAudioExtension
+  if (!audioBase64 || !extension) return null
+  return { audio: Buffer.from(audioBase64, 'base64'), extension }
 }
 
 export async function readRuntimeLlmConfiguration() {
@@ -63,6 +75,14 @@ export async function readRuntimeLlmConfiguration() {
       apiKey: decryptSecret(config.asrApiKey),
       baseURL: config.asrBaseUrl,
       model: config.asrModel,
+    },
+    tts: {
+      apiKey: decryptSecret(config.ttsApiKey),
+      baseURL: config.ttsBaseUrl,
+      model: config.ttsModel || DEFAULT_TTS_MODEL,
+      referenceAudio: decryptSecret(config.ttsReferenceAudio),
+      referenceAudioExtension: config.ttsReferenceAudioExtension,
+      referenceText: decryptSecret(config.ttsReferenceText),
     },
     embedding: {
       apiKey: decryptSecret(config.embeddingApiKey) ?? decryptSecret(config.chatApiKey) ?? 'no-key',
@@ -91,6 +111,26 @@ export async function updateLlmConfiguration(input: LlmConfigInput) {
   return config
 }
 
+export async function updateTtsConfiguration(input: {
+  apiKey?: string | null
+  baseUrl?: string | null
+  model: string
+  referenceAudio?: { data: Buffer; extension: string }
+  referenceText?: string | null
+}) {
+  const config = await getLlmConfiguration()
+  config.ttsBaseUrl = input.baseUrl?.trim() || null
+  config.ttsModel = input.model.trim() || DEFAULT_TTS_MODEL
+  if (input.apiKey?.trim()) config.ttsApiKey = encryptSecret(input.apiKey)
+  if (input.referenceAudio) {
+    config.ttsReferenceAudio = encryption.encrypt(input.referenceAudio.data.toString('base64'))
+    config.ttsReferenceAudioExtension = input.referenceAudio.extension
+  }
+  if (input.referenceText?.trim()) config.ttsReferenceText = encryptSecret(input.referenceText)
+  await config.save()
+  return config
+}
+
 export function serializeLlmConfiguration(config: LlmConfiguration) {
   return {
     chat: {
@@ -105,6 +145,14 @@ export function serializeLlmConfiguration(config: LlmConfiguration) {
       baseUrl: config.asrBaseUrl,
       model: config.asrModel,
       apiKeyConfigured: Boolean(config.asrApiKey),
+    },
+    tts: {
+      baseUrl: config.ttsBaseUrl,
+      model: config.ttsModel || DEFAULT_TTS_MODEL,
+      referenceAudioConfigured: Boolean(config.ttsReferenceAudio),
+      referenceTextConfigured: Boolean(config.ttsReferenceText),
+      referenceText: decryptSecret(config.ttsReferenceText),
+      apiKeyConfigured: Boolean(config.ttsApiKey),
     },
     embedding: {
       baseUrl: config.embeddingBaseUrl,

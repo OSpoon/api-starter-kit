@@ -324,11 +324,23 @@ const routes = {
     tokens: [{"old":"/api/v1/system/agent-config/llm","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/llm","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/llm","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/llm","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/llm","type":0,"val":"llm","end":""}],
     types: placeholder as Registry['agent-config.llm.show']['types'],
   },
+  'agent-config.llm.tts-reference-audio': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/system/agent-config/llm/tts/reference-audio',
+    tokens: [{"old":"/api/v1/system/agent-config/llm/tts/reference-audio","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/llm/tts/reference-audio","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/llm/tts/reference-audio","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/llm/tts/reference-audio","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/llm/tts/reference-audio","type":0,"val":"llm","end":""},{"old":"/api/v1/system/agent-config/llm/tts/reference-audio","type":0,"val":"tts","end":""},{"old":"/api/v1/system/agent-config/llm/tts/reference-audio","type":0,"val":"reference-audio","end":""}],
+    types: placeholder as Registry['agent-config.llm.tts-reference-audio']['types'],
+  },
   'agent-config.llm.update': {
     methods: ["PUT"],
     pattern: '/api/v1/system/agent-config/llm',
     tokens: [{"old":"/api/v1/system/agent-config/llm","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/llm","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/llm","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/llm","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/llm","type":0,"val":"llm","end":""}],
     types: placeholder as Registry['agent-config.llm.update']['types'],
+  },
+  'agent-config.llm.update-tts': {
+    methods: ["PUT"],
+    pattern: '/api/v1/system/agent-config/llm/tts',
+    tokens: [{"old":"/api/v1/system/agent-config/llm/tts","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/llm/tts","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/llm/tts","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/llm/tts","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/llm/tts","type":0,"val":"llm","end":""},{"old":"/api/v1/system/agent-config/llm/tts","type":0,"val":"tts","end":""}],
+    types: placeholder as Registry['agent-config.llm.update-tts']['types'],
   },
   'agent-config.llm.test': {
     methods: ["POST"],
@@ -630,6 +642,12 @@ const routes = {
     tokens: [{"old":"/api/v1/ai-chat/transcribe","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/transcribe","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/transcribe","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/transcribe","type":0,"val":"transcribe","end":""}],
     types: placeholder as Registry['ai_chat_support.transcribe']['types'],
   },
+  'ai_chat_support.speech': {
+    methods: ["POST"],
+    pattern: '/api/v1/ai-chat/speech',
+    tokens: [{"old":"/api/v1/ai-chat/speech","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/speech","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/speech","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/speech","type":0,"val":"speech","end":""}],
+    types: placeholder as Registry['ai_chat_support.speech']['types'],
+  },
   'ai_chat_message_sending.send_message': {
     methods: ["POST"],
     pattern: '/api/v1/ai-chat/conversations/:id/messages',
@@ -726,6 +744,12 @@ const routes = {
     tokens: [{"old":"/api/v1/integrations/ai-chat/transcribe","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/transcribe","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/transcribe","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/transcribe","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/transcribe","type":0,"val":"transcribe","end":""}],
     types: placeholder as Registry['integrations.ai_chat.ai_chat_support.transcribe']['types'],
   },
+  'integrations.ai_chat.ai_chat_support.speech': {
+    methods: ["POST"],
+    pattern: '/api/v1/integrations/ai-chat/speech',
+    tokens: [{"old":"/api/v1/integrations/ai-chat/speech","type":0,"val":"api","end":""},{"old":"/api/v1/integrations/ai-chat/speech","type":0,"val":"v1","end":""},{"old":"/api/v1/integrations/ai-chat/speech","type":0,"val":"integrations","end":""},{"old":"/api/v1/integrations/ai-chat/speech","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/integrations/ai-chat/speech","type":0,"val":"speech","end":""}],
+    types: placeholder as Registry['integrations.ai_chat.ai_chat_support.speech']['types'],
+  },
   'integrations.ai_chat.ai_chat_message_sending.send_message': {
     methods: ["POST"],
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/messages',
@@ -809,6 +833,12 @@ const routes = {
     pattern: '/api/v1/embed/ai-chat/transcribe',
     tokens: [{"old":"/api/v1/embed/ai-chat/transcribe","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/transcribe","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/transcribe","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/transcribe","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/transcribe","type":0,"val":"transcribe","end":""}],
     types: placeholder as Registry['embed.ai_chat.ai_chat_support.transcribe']['types'],
+  },
+  'embed.ai_chat.ai_chat_support.speech': {
+    methods: ["POST"],
+    pattern: '/api/v1/embed/ai-chat/speech',
+    tokens: [{"old":"/api/v1/embed/ai-chat/speech","type":0,"val":"api","end":""},{"old":"/api/v1/embed/ai-chat/speech","type":0,"val":"v1","end":""},{"old":"/api/v1/embed/ai-chat/speech","type":0,"val":"embed","end":""},{"old":"/api/v1/embed/ai-chat/speech","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/embed/ai-chat/speech","type":0,"val":"speech","end":""}],
+    types: placeholder as Registry['embed.ai_chat.ai_chat_support.speech']['types'],
   },
   'embed.ai_chat.ai_chat_message_sending.send_message': {
     methods: ["POST"],

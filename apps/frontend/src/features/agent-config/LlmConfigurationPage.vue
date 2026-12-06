@@ -12,7 +12,7 @@ import {
 } from '@lucide/vue'
 import { toTypedSchema } from '@vee-validate/zod'
 import { useForm } from 'vee-validate'
-import { nextTick } from 'vue'
+import { nextTick, onBeforeUnmount } from 'vue'
 import { toast } from 'vue-sonner'
 import { z } from 'zod'
 
@@ -43,6 +43,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import { firstFormError } from '@/lib/form-validation'
 import { usePermission } from '@/lib/permission'
 import { useAuthStore } from '@/stores/auth'
@@ -53,15 +54,18 @@ import AgentSkillsCard from './AgentSkillsCard.vue'
 import AgentToolsCard from './AgentToolsCard.vue'
 import {
   getLlmConfiguration,
+  getTtsReferenceAudio,
   type LlmConfiguration,
   type LlmServiceName,
   testLlmConfiguration,
   updateLlmConfiguration,
+  updateTtsConfiguration,
 } from './api'
 import {
   buildLlmConfigurationUpdate,
   convertModelTokenAmount,
   hasUnsavedLlmConfiguration,
+  type LlmConfigurationDraft,
 } from './form-state'
 
 const { t, locale } = useI18n()
@@ -88,10 +92,10 @@ const sections = computed(() => [
 ])
 const loading = ref(true)
 const saving = ref(false)
-const savingService = ref<'chat' | 'asr' | 'embedding' | null>(null)
+const savingService = ref<LlmServiceName | null>(null)
 const testingService = ref<LlmServiceName | null>(null)
 const testing = computed(() => testingService.value !== null)
-const validationService = ref<'chat' | 'asr' | 'embedding'>('chat')
+const validationService = ref<LlmServiceName>('chat')
 const savedConfiguration = ref<LlmConfiguration | null>(null)
 const unitConverterOpen = ref(false)
 const unitConverterAmount = ref(1)
@@ -110,6 +114,10 @@ const initialValues = {
   asrApiKey: '',
   asrBaseUrl: '',
   asrModel: 'Qwen3-ASR-0.6B-4bit',
+  ttsApiKey: '',
+  ttsBaseUrl: 'http://127.0.0.1:8001/v1',
+  ttsModel: 'Breeze-TTS-2-mlx-4bit',
+  ttsReferenceText: '',
   embeddingApiKey: '',
   embeddingBaseUrl: '',
   embeddingModel: 'Qwen3-Embedding-0.6B-4bit-DWQ',
@@ -156,6 +164,12 @@ const asrSchema = z.object({
   asrBaseUrl: optionalUrl(),
   asrModel: requiredModel(),
 })
+const ttsSchema = z.object({
+  ttsApiKey: z.string(),
+  ttsBaseUrl: optionalUrl(),
+  ttsModel: requiredModel(),
+  ttsReferenceText: z.string().trim().max(1000, t('llm_config.validation_reference_text_max')),
+})
 const embeddingSchema = z.object({
   embeddingApiKey: z.string(),
   embeddingBaseUrl: optionalUrl(),
@@ -167,19 +181,75 @@ const formSchema = computed(() =>
       ? chatSchema
       : validationService.value === 'asr'
         ? asrSchema
-        : embeddingSchema
+        : validationService.value === 'tts'
+          ? ttsSchema
+          : embeddingSchema
   )
 )
 const form = useForm({
   validationSchema: formSchema,
   initialValues,
 })
+const ttsReferenceAudioFile = ref<File | null>(null)
+const ttsReferenceAudioDirty = ref(false)
+const savedTtsReferenceText = ref('')
+const ttsReferenceAudioPreviewUrl = ref<string | null>(null)
+const ttsReferenceAudioPreviewLoading = ref(false)
+const ttsReferenceAudioPreviewFailed = ref(false)
+let ttsReferenceAudioPreviewController: AbortController | null = null
+
+function clearTtsReferenceAudioPreview() {
+  ttsReferenceAudioPreviewController?.abort()
+  ttsReferenceAudioPreviewController = null
+  if (ttsReferenceAudioPreviewUrl.value) URL.revokeObjectURL(ttsReferenceAudioPreviewUrl.value)
+  ttsReferenceAudioPreviewUrl.value = null
+  ttsReferenceAudioPreviewLoading.value = false
+  ttsReferenceAudioPreviewFailed.value = false
+}
+
+function onTtsReferenceAudioChange(event: Event) {
+  const input = event.currentTarget as HTMLInputElement
+  clearTtsReferenceAudioPreview()
+  ttsReferenceAudioFile.value = input.files?.[0] ?? null
+  ttsReferenceAudioDirty.value = ttsReferenceAudioFile.value !== null
+  if (ttsReferenceAudioFile.value) {
+    ttsReferenceAudioPreviewUrl.value = URL.createObjectURL(ttsReferenceAudioFile.value)
+  }
+}
+
+async function previewTtsReferenceAudio() {
+  if (ttsReferenceAudioPreviewLoading.value || ttsReferenceAudioPreviewUrl.value) return
+
+  const controller = new AbortController()
+  ttsReferenceAudioPreviewController = controller
+  ttsReferenceAudioPreviewLoading.value = true
+  ttsReferenceAudioPreviewFailed.value = false
+  try {
+    const audio =
+      ttsReferenceAudioFile.value ?? (await getTtsReferenceAudio(auth.token, controller.signal))
+    if (!controller.signal.aborted) {
+      ttsReferenceAudioPreviewUrl.value = URL.createObjectURL(audio)
+    }
+  } catch {
+    if (!controller.signal.aborted) ttsReferenceAudioPreviewFailed.value = true
+  } finally {
+    if (ttsReferenceAudioPreviewController === controller) {
+      ttsReferenceAudioPreviewController = null
+      ttsReferenceAudioPreviewLoading.value = false
+    }
+  }
+}
+
+onBeforeUnmount(clearTtsReferenceAudioPreview)
 
 watch(activeModule, (module) => {
   if (module !== 'models') form.resetForm({ values: form.values })
 })
 
-function applySavedConfiguration(config: LlmConfiguration) {
+function applySavedConfiguration(
+  config: LlmConfiguration,
+  ttsReferenceText = config.tts.referenceText ?? ''
+) {
   form.resetForm({
     values: {
       chatApiKey: '',
@@ -191,18 +261,24 @@ function applySavedConfiguration(config: LlmConfiguration) {
       asrApiKey: '',
       asrBaseUrl: config.asr.baseUrl ?? '',
       asrModel: config.asr.model,
+      ttsApiKey: '',
+      ttsBaseUrl: config.tts.baseUrl ?? '',
+      ttsModel: config.tts.model,
+      ttsReferenceText,
       embeddingApiKey: '',
       embeddingBaseUrl: config.embedding.baseUrl ?? '',
       embeddingModel: config.embedding.model,
     },
   })
   savedConfiguration.value = config
+  savedTtsReferenceText.value = ttsReferenceText
 }
 
 async function load() {
   try {
     const config = await getLlmConfiguration(auth.token)
     applySavedConfiguration(config)
+    if (config.tts.referenceAudioConfigured) void previewTtsReferenceAudio()
   } catch (error) {
     toast.error(error instanceof Error ? error.message : t('llm_config.load_failed'))
   } finally {
@@ -217,14 +293,31 @@ async function submit() {
   }
 
   const service = validationService.value
+  const draft = form.values as LlmConfigurationDraft
   saving.value = true
   savingService.value = service
   try {
-    const config = await updateLlmConfiguration(
-      auth.token,
-      buildLlmConfigurationUpdate(form.values, savedConfiguration.value, service)
-    )
-    applySavedConfiguration(config)
+    const ttsReferenceText = draft.ttsReferenceText.trim()
+    const config =
+      service === 'tts'
+        ? await updateTtsConfiguration(auth.token, {
+            apiKey: draft.ttsApiKey || undefined,
+            baseUrl: draft.ttsBaseUrl.trim(),
+            model: draft.ttsModel.trim(),
+            referenceText: ttsReferenceText || undefined,
+            referenceAudio: ttsReferenceAudioDirty.value
+              ? (ttsReferenceAudioFile.value ?? undefined)
+              : undefined,
+          })
+        : await updateLlmConfiguration(
+            auth.token,
+            buildLlmConfigurationUpdate(form.values, savedConfiguration.value, service)
+          )
+    applySavedConfiguration(config, ttsReferenceText)
+    if (service === 'tts') {
+      savedTtsReferenceText.value = ttsReferenceText
+      ttsReferenceAudioDirty.value = false
+    }
     toast.success(t('llm_config.service_saved', { service: t(`llm_config.${service}_title`) }))
   } catch (error) {
     toast.error(error instanceof Error ? error.message : t('llm_config.save_failed'))
@@ -238,7 +331,7 @@ const submitForm = form.handleSubmit(submit, ({ errors }) =>
   toast.error(firstFormError(errors, t('common.form_check_errors')))
 )
 
-async function saveService(service: 'chat' | 'asr' | 'embedding') {
+async function saveService(service: LlmServiceName) {
   if (saving.value || testing.value) return
   validationService.value = service
   await nextTick()
@@ -250,7 +343,15 @@ async function testConnection(service: LlmServiceName) {
     toast.error(t('llm_config.test_config_unavailable'))
     return
   }
-  if (hasUnsavedLlmConfiguration(form.values, savedConfiguration.value, service)) {
+  if (
+    hasUnsavedLlmConfiguration(
+      form.values,
+      savedConfiguration.value,
+      service,
+      savedTtsReferenceText.value
+    ) ||
+    (service === 'tts' && ttsReferenceAudioDirty.value)
+  ) {
     toast.info(t('llm_config.save_before_test'))
     return
   }
@@ -583,6 +684,136 @@ onMounted(load)
                 :disabled="saving || testing || !can('agent-config:update') || !savedConfiguration"
               >
                 <LoaderCircle v-if="savingService === 'asr'" class="size-4 animate-spin" />
+                <Save v-else class="size-4" />{{ t('common.save') }}
+              </Button>
+            </CardFooter>
+          </Card>
+        </form>
+
+        <form class="space-y-4" @submit.prevent="saveService('tts')">
+          <Card>
+            <CardHeader>
+              <CardTitle>{{ t('llm_config.tts_title') }}</CardTitle>
+              <CardDescription>{{ t('llm_config.tts_description') }}</CardDescription>
+            </CardHeader>
+            <CardContent class="grid items-start gap-4 md:grid-cols-2">
+              <FormField
+                v-slot="{ componentField }"
+                name="ttsBaseUrl"
+                :validate-on-blur="false"
+                class="md:col-span-2"
+              >
+                <FormItem>
+                  <FormLabel>{{ t('llm_config.base_url') }}</FormLabel>
+                  <FormControl
+                    ><Input
+                      v-bind="componentField"
+                      :disabled="saving || testing || !can('agent-config:update')"
+                      :placeholder="t('llm_config.tts_base_url_placeholder')"
+                  /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              </FormField>
+              <FormField v-slot="{ componentField }" name="ttsModel" :validate-on-blur="false">
+                <FormItem>
+                  <FormLabel>{{ t('llm_config.model') }}</FormLabel>
+                  <FormControl
+                    ><Input
+                      v-bind="componentField"
+                      :disabled="saving || testing || !can('agent-config:update')"
+                      :placeholder="t('llm_config.tts_model_placeholder')"
+                  /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              </FormField>
+              <FormField v-slot="{ componentField }" name="ttsApiKey" :validate-on-blur="false">
+                <FormItem>
+                  <FormLabel>{{ t('llm_config.api_key') }}</FormLabel>
+                  <FormControl
+                    ><Input
+                      v-bind="componentField"
+                      type="password"
+                      :disabled="saving || testing || !can('agent-config:update')"
+                      :placeholder="t('llm_config.keep_existing')"
+                  /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              </FormField>
+              <div class="space-y-2 md:col-span-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <label for="tts-reference-audio" class="text-sm font-medium">
+                    {{ t('llm_config.tts_reference_audio') }}
+                  </label>
+                  <LoaderCircle
+                    v-if="ttsReferenceAudioPreviewLoading"
+                    class="size-4 shrink-0 animate-spin text-muted-foreground"
+                    role="status"
+                    :aria-label="t('llm_config.tts_reference_audio_loading')"
+                  />
+                  <audio
+                    v-else-if="ttsReferenceAudioPreviewUrl"
+                    :src="ttsReferenceAudioPreviewUrl"
+                    controls
+                    preload="metadata"
+                    class="h-8 w-64 max-w-full"
+                    :aria-label="t('llm_config.tts_reference_audio_player')"
+                  />
+                </div>
+                <input
+                  id="tts-reference-audio"
+                  type="file"
+                  class="h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+                  accept=".wav,.mp3,.m4a,.ogg,.flac,audio/wav,audio/mpeg,audio/mp4,audio/ogg,audio/flac"
+                  :disabled="saving || testing || !can('agent-config:update')"
+                  @change="onTtsReferenceAudioChange"
+                />
+                <p class="text-xs text-muted-foreground">
+                  {{ t('llm_config.tts_reference_audio_help') }}
+                </p>
+                <p
+                  v-if="ttsReferenceAudioPreviewFailed"
+                  class="text-xs text-destructive"
+                  role="status"
+                >
+                  {{ t('llm_config.tts_reference_audio_preview_failed') }}
+                </p>
+              </div>
+              <div class="w-full min-w-0 md:col-span-2">
+                <FormField
+                  v-slot="{ componentField }"
+                  name="ttsReferenceText"
+                  :validate-on-blur="false"
+                >
+                  <FormItem class="w-full min-w-0">
+                    <FormLabel>{{ t('llm_config.tts_reference_text') }}</FormLabel>
+                    <FormControl
+                      ><Textarea
+                        v-bind="componentField"
+                        class="w-full min-w-0"
+                        rows="4"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        :placeholder="t('llm_config.tts_reference_text_placeholder')"
+                    /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+              </div>
+            </CardContent>
+            <CardFooter class="justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                :disabled="saving || testing || !can('agent-config:update') || !savedConfiguration"
+                @click="testConnection('tts')"
+              >
+                <LoaderCircle v-if="testingService === 'tts'" class="size-4 animate-spin" />
+                <TestTube v-else class="size-4" />{{ t('llm_config.test') }}
+              </Button>
+              <Button
+                type="submit"
+                :disabled="saving || testing || !can('agent-config:update') || !savedConfiguration"
+              >
+                <LoaderCircle v-if="savingService === 'tts'" class="size-4 animate-spin" />
                 <Save v-else class="size-4" />{{ t('common.save') }}
               </Button>
             </CardFooter>

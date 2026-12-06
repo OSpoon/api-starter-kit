@@ -142,6 +142,12 @@ export const aiChatAudioTranscriptionSchema: ApiSchema = {
   properties: { text: { type: 'string' } },
 }
 
+export const aiChatSpeechRequestSchema: ApiSchema = {
+  type: 'object',
+  required: ['text'],
+  properties: { text: { type: 'string', minLength: 1, maxLength: 4096 } },
+}
+
 export const aiChatSendMessageMultipartSchema: ApiSchema = {
   type: 'object',
   properties: {

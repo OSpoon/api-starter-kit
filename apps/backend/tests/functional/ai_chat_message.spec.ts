@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 
 import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
+import openapi from '@foadonis/openapi/services/main'
 import { test } from '@japa/runner'
 
 import AiChatConversation from '#models/ai_chat_conversation'
@@ -13,11 +14,81 @@ import {
   listAiChatPdfAttachments,
   readAiChatPdf,
 } from '#services/ai_chat_pdf_service'
+import { updateTtsConfiguration } from '#services/llm_configuration_service'
 import { updateMineruToken } from '#services/mineru_configuration_service'
 import { serializeAiChatMessage } from '#transformers/ai_chat_transformer'
 
 test.group('AI chat messages', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+
+  test('validates speech requests and documents the binary TTS response', async ({
+    client,
+    assert,
+  }) => {
+    const unauthenticated = await client.post('/api/v1/ai-chat/speech').json({ text: '你好' })
+    unauthenticated.assertStatus(401)
+
+    const user = await User.create({
+      fullName: 'TTS request test',
+      email: `tts-${crypto.randomUUID()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    const accessToken = await User.accessTokens.create(user)
+    const token = accessToken.value!.release()
+    const invalid = await client
+      .post('/api/v1/ai-chat/speech')
+      .bearerToken(token)
+      .json({ text: '' })
+    invalid.assertStatus(422)
+
+    const referenceAudio = Buffer.from('synthetic-reference-audio')
+    await updateTtsConfiguration({
+      apiKey: 'synthetic-tts-secret',
+      baseUrl: 'http://tts.example.test/v1',
+      model: 'Breeze-TTS-2-mlx-4bit',
+      referenceAudio: { data: referenceAudio, extension: 'wav' },
+      referenceText: 'reference transcript',
+    })
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = async (input, init) => {
+      assert.equal(String(input), 'http://tts.example.test/v1/audio/speech')
+      assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer synthetic-tts-secret')
+      const { ref_audio: referenceAudioBase64, ...body } = JSON.parse(String(init?.body)) as Record<
+        string,
+        string
+      >
+      assert.deepEqual(body, {
+        model: 'Breeze-TTS-2-mlx-4bit',
+        input: '你好，阿哲。',
+        ref_text: 'reference transcript',
+        response_format: 'mp3',
+      })
+      assert.equal(referenceAudioBase64, referenceAudio.toString('base64'))
+      return new Response(Buffer.from('synthetic-mp3'), {
+        headers: { 'Content-Type': 'audio/mpeg' },
+      })
+    }
+    try {
+      const generated = await client
+        .post('/api/v1/ai-chat/speech')
+        .bearerToken(token)
+        .json({ text: '你好，阿哲。' })
+      generated.assertStatus(200)
+      assert.include(generated.header('content-type') ?? '', 'audio/mpeg')
+      assert.equal(generated.header('cache-control'), 'no-store')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+    const document = await openapi.buildDocument()
+    const operation = document.paths['/api/v1/embed/ai-chat/speech']?.post
+    assert.isDefined(operation)
+    assert.include(JSON.stringify(operation?.requestBody), 'maxLength')
+    assert.include(JSON.stringify(operation?.responses['200']), 'audio/mpeg')
+    assert.include(JSON.stringify(operation?.responses['200']), 'binary')
+    assert.isDefined(operation?.responses['429'])
+    assert.isDefined(operation?.responses['502'])
+    assert.isDefined(operation?.responses['503'])
+  })
 
   test('uses MinerU only for authorized PDF reads and reuses cached text in the same conversation', async ({
     assert,

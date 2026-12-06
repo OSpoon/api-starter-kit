@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { BookOpen, Copy, FileText, RotateCcw, X } from '@lucide/vue'
+import { BookOpen, Copy, FileText, LoaderCircle, RotateCcw, Volume2, X } from '@lucide/vue'
+import { onBeforeUnmount } from 'vue'
 
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
@@ -16,11 +17,12 @@ import {
   TraceLine,
   TraceTitle,
 } from '@/components/ui/trace'
-import { getAiChatMessageImage } from '@/features/ai/api'
+import { generateAiChatSpeech, getAiChatMessageImage } from '@/features/ai/api'
 import {
   hasAiChatAssistantFailure,
   hasAiChatMessageContent,
 } from '@/features/ai/conversation-state'
+import { getAiChatSpeechText } from '@/features/ai/speech-text'
 import type { DisplayAiChatMessage } from '@/features/ai/types'
 import { useAuthStore } from '@/stores/auth'
 
@@ -63,6 +65,10 @@ const auth = useAuthStore()
 const imageSource = ref<string | null>(null)
 const imageLoadFailed = ref(false)
 const imagePreviewOpen = ref(false)
+const speechAudioUrl = ref<string | null>(null)
+const speechLoading = ref(false)
+const speechFailed = ref(false)
+let speechRequestController: AbortController | null = null
 
 watch(
   () =>
@@ -151,6 +157,56 @@ function getMessageContent(message: AiChatMessageItemData) {
   if (isMessageInProgress(message)) return ''
   return t('ai_chat.message_content_fallback')
 }
+
+function getSpeechContent(message: AiChatMessageItemData) {
+  if (
+    message.role !== 'assistant' ||
+    message.id === 'welcome' ||
+    isMessageInProgress(message) ||
+    hasAiChatAssistantFailure(message)
+  ) {
+    return ''
+  }
+
+  return getAiChatSpeechText(getMessageContent(message))
+}
+
+const speechContent = computed(() => getSpeechContent(props.message))
+const speechTooLong = computed(() => speechContent.value.length > 4096)
+
+function clearSpeech() {
+  speechRequestController?.abort()
+  speechRequestController = null
+  speechLoading.value = false
+  speechFailed.value = false
+  if (speechAudioUrl.value) URL.revokeObjectURL(speechAudioUrl.value)
+  speechAudioUrl.value = null
+}
+
+watch(speechContent, clearSpeech)
+
+async function requestSpeech() {
+  if (!speechContent.value || speechTooLong.value || speechLoading.value || speechAudioUrl.value)
+    return
+
+  const controller = new AbortController()
+  speechRequestController = controller
+  speechLoading.value = true
+  speechFailed.value = false
+  try {
+    const audio = await generateAiChatSpeech(auth.token, speechContent.value, controller.signal)
+    if (!controller.signal.aborted) speechAudioUrl.value = URL.createObjectURL(audio)
+  } catch {
+    if (!controller.signal.aborted) speechFailed.value = true
+  } finally {
+    if (speechRequestController === controller) {
+      speechRequestController = null
+      speechLoading.value = false
+    }
+  }
+}
+
+onBeforeUnmount(clearSpeech)
 
 function getRenderedMessageContent(message: AiChatMessageItemData) {
   const content = getMessageContent(message)
@@ -329,6 +385,36 @@ function canRetryMessage(message: AiChatMessageItemData) {
         class="relative z-10 flex h-8 items-center gap-1 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100"
         :class="message.role === 'user' ? 'justify-end' : 'justify-start'"
       >
+        <span v-if="speechTooLong" class="text-xs text-muted-foreground" role="status">
+          {{ t('ai_chat.speech.too_long') }}
+        </span>
+        <Button
+          v-else-if="speechContent && !speechAudioUrl"
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          class="text-muted-foreground"
+          :title="t('ai_chat.speech.read')"
+          :aria-label="t('ai_chat.speech.read')"
+          :disabled="speechLoading"
+          @click="requestSpeech"
+        >
+          <LoaderCircle v-if="speechLoading" class="size-3.5 animate-spin" />
+          <Volume2 v-else class="size-3.5" />
+        </Button>
+        <span v-if="speechLoading" class="text-xs text-muted-foreground" role="status">
+          {{ t('ai_chat.speech.generating') }}
+        </span>
+        <span v-else-if="speechFailed" class="text-xs text-destructive" role="status">
+          {{ t('ai_chat.speech.failed') }}
+        </span>
+        <audio
+          v-if="speechAudioUrl"
+          :src="speechAudioUrl"
+          controls
+          class="ai-chat-speech-player"
+          :aria-label="t('ai_chat.speech.player_label')"
+        />
         <Button
           type="button"
           variant="ghost"

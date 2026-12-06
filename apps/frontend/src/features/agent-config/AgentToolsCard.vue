@@ -77,6 +77,9 @@ const toolDraftMode = ref<AgentToolSetting['mode']>('direct')
 const toolSettingsTool = computed(() =>
   tools.value.find((tool) => tool.code === toolSettingsCode.value)
 )
+const toolSettingsName = computed(() =>
+  toolSettingsCode.value ? t(`agent_config.tool_names.${toolSettingsCode.value}`) : ''
+)
 const mineruDraftMode = ref<AgentToolSetting['mode']>('direct')
 type ToolTableRow = AgentToolSetting & { isOpenApi?: boolean }
 const tableTools = computed<ToolTableRow[]>(() => [
@@ -396,7 +399,7 @@ onMounted(load)
     <FormDialogContent
       :title="
         t('agent_config.tool_settings_title', {
-          name: t(`agent_config.tool_names.${toolSettingsCode ?? ''}`),
+          name: toolSettingsName,
         })
       "
       :description="t('agent_config.tool_settings_description')"
@@ -412,7 +415,7 @@ onMounted(load)
             :disabled="!canUpdate || saving"
             :aria-label="
               t('agent_config.set_tool_mode', {
-                name: t(`agent_config.tool_names.${toolSettingsCode ?? ''}`),
+                name: toolSettingsName,
               })
             "
             @update:model-value="setToolDraftMode"
