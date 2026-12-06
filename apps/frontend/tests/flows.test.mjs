@@ -579,7 +579,7 @@ test('session approval refreshes state when another request already processed it
       state,
       async () => conversation,
       async () => undefined,
-      (confirmations) => {
+      (_confirmations) => {
         approvalDismissed.value = false
       }
     )
