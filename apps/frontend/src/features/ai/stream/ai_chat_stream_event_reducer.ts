@@ -58,7 +58,6 @@ export function applyAiChatStreamEvent(
         phase: event.phase,
         detail: event.detail,
       }
-      assistantMessage.activity = activity
       const timeline = assistantMessage.timeline ?? []
       const existingIndex = timeline.findIndex(
         (item) => item.kind === 'tool' && item.callId === event.callId
@@ -70,7 +69,6 @@ export function applyAiChatStreamEvent(
       return true
     }
     case 'agent_plan': {
-      assistantMessage.plan = event.steps
       const planType = event.planType ?? 'confirmation'
       const timeline = assistantMessage.timeline ?? []
       const turn = event.turn ?? 1

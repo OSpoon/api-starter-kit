@@ -1,6 +1,6 @@
 import type { AiMessageContentStatus } from '@/components/ai-chat/AiMessageContent.vue'
 
-import type { AiChatAgentActivity, AiChatCitation, AiChatPlanStep, AiChatTimelineItem } from './api'
+import type { AiChatCitation, AiChatTimelineItem } from './api'
 
 export type DisplayAiChatMessage = {
   id?: string | number
@@ -14,8 +14,6 @@ export type DisplayAiChatMessage = {
   candidateCallId?: string
   status?: AiMessageContentStatus
   citations?: AiChatCitation[]
-  activity?: AiChatAgentActivity
-  plan?: AiChatPlanStep[]
   timeline?: AiChatTimelineItem[]
 }
 

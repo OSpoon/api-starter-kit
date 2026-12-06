@@ -18,13 +18,11 @@ export function hasAiChatConversationContent(messages: AiChatMessageContent[]) {
 export function hasAiChatAssistantFailure(message: {
   role: 'assistant' | 'user'
   status?: string
-  activity?: { state?: string }
   timeline?: AiChatTimelineItem[]
 }) {
   return (
     message.role === 'assistant' &&
     (message.status === 'error' ||
-      message.activity?.state === 'error' ||
       message.timeline?.some(
         (item) =>
           (item.kind === 'tool' || item.kind === 'run' || item.kind === 'phase') &&

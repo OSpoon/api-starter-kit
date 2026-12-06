@@ -34,7 +34,7 @@ export type AiChatConversationState = {
   stopPromise: Ref<Promise<void> | null>
   confirmations: Ref<AiChatConfirmation[]>
   credentialDisclosure?: Ref<AiChatCredentialDisclosure | null>
-  pendingConfirmation: Ref<AiChatConfirmation | null>
+  pendingConfirmation: Readonly<Ref<AiChatConfirmation | null>>
   approvalDismissed: Ref<boolean>
   runMeta: Ref<AiChatRunMeta | null>
 }
@@ -132,7 +132,6 @@ export function useAiChatConversations(
     state.streamingMessages.value = []
     state.streamingMessageId.value = null
     state.confirmations.value = []
-    state.pendingConfirmation.value = null
     state.approvalDismissed.value = false
     state.runMeta.value = null
   }
@@ -169,7 +168,6 @@ export function useAiChatConversations(
     try {
       resetCurrentConversation()
       state.conversation.value = await getAiChatConversation(getToken(), Number(id))
-      state.confirmations.value = state.conversation.value.confirmations ?? []
       presentLatestConfirmation(state.confirmations.value)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : translate('common.error'))
