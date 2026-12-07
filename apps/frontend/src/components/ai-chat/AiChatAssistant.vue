@@ -380,6 +380,8 @@ watch(
 
       <AiChatAssistantHeader
         :assistant-title="assistantTitle"
+        :owner-name="auth.user?.fullName?.trim() ?? ''"
+        :owner-initials="auth.user?.initials ?? ''"
         :is-standalone="isStandalone"
         :is-selecting-messages="isSelectingMessages"
         :selectable-message-count="selectableMessageCount"
