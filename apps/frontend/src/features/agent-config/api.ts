@@ -1,4 +1,4 @@
-import { apiRequest } from '@/lib/api'
+import { ApiError, apiRequest, apiRequestCredentials, apiRequestHeaders, apiUrl } from '@/lib/api'
 import type { ApiEnvelope } from '@/lib/api-types'
 import { readItem } from '@/lib/api-types'
 
@@ -12,6 +12,14 @@ export interface LlmConfiguration {
     apiKeyConfigured: boolean
   }
   asr: { baseUrl: string | null; model: string; apiKeyConfigured: boolean }
+  tts: {
+    baseUrl: string | null
+    model: string
+    referenceAudioConfigured: boolean
+    referenceTextConfigured: boolean
+    referenceText: string | null
+    apiKeyConfigured: boolean
+  }
   embedding: {
     baseUrl: string | null
     model: string
@@ -37,7 +45,15 @@ export interface UpdateLlmConfigurationInput {
   embeddingDimensions: 1024
 }
 
-export type LlmServiceName = 'chat' | 'asr' | 'embedding'
+export interface UpdateTtsConfigurationInput {
+  apiKey?: string
+  baseUrl: string
+  model: string
+  referenceText?: string
+  referenceAudio?: File
+}
+
+export type LlmServiceName = 'chat' | 'asr' | 'tts' | 'embedding'
 
 export interface LlmConnectionTestResult {
   ok: boolean
@@ -50,6 +66,23 @@ export async function getLlmConfiguration(token: string | null) {
   )
 }
 
+export async function getTtsReferenceAudio(token: string | null, signal?: AbortSignal) {
+  const path = '/api/v1/system/agent-config/llm/tts/reference-audio'
+  const headers = apiRequestHeaders(path)
+  headers.set('Accept', 'audio/*, application/json')
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  const response = await fetch(apiUrl(path), {
+    credentials: apiRequestCredentials(path),
+    headers,
+    signal,
+  })
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { message?: string } | null
+    throw new ApiError(payload?.message ?? 'Unable to load reference audio', response.status)
+  }
+  return response.blob()
+}
+
 export async function updateLlmConfiguration(
   token: string | null,
   payload: UpdateLlmConfigurationInput
@@ -59,6 +92,26 @@ export async function updateLlmConfiguration(
       method: 'PUT',
       token,
       body: JSON.stringify(payload),
+    })
+  )
+}
+
+export async function updateTtsConfiguration(
+  token: string | null,
+  payload: UpdateTtsConfigurationInput
+) {
+  const body = new FormData()
+  if (payload.apiKey) body.append('ttsApiKey', payload.apiKey)
+  if (payload.baseUrl) body.append('ttsBaseUrl', payload.baseUrl)
+  body.append('ttsModel', payload.model)
+  if (payload.referenceText) body.append('referenceText', payload.referenceText)
+  if (payload.referenceAudio) body.append('referenceAudio', payload.referenceAudio)
+
+  return readItem(
+    await apiRequest<ApiEnvelope<LlmConfiguration>>('/api/v1/system/agent-config/llm/tts', {
+      method: 'PUT',
+      token,
+      body,
     })
   )
 }

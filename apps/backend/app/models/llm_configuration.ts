@@ -35,6 +35,24 @@ export default class LlmConfiguration extends BaseModel {
   declare asrModel: string
 
   @column({ serializeAs: null })
+  declare ttsApiKey: string | null
+
+  @column()
+  declare ttsBaseUrl: string | null
+
+  @column()
+  declare ttsModel: string
+
+  @column({ serializeAs: null })
+  declare ttsReferenceAudio: string | null
+
+  @column({ serializeAs: null })
+  declare ttsReferenceAudioExtension: string | null
+
+  @column({ serializeAs: null })
+  declare ttsReferenceText: string | null
+
+  @column({ serializeAs: null })
   declare embeddingApiKey: string | null
 
   @column()

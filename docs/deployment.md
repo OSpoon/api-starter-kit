@@ -26,7 +26,7 @@ Backend 主要配置：
 | `CORS_ORIGIN`                                      | 跨域客户端的 origin，多个值以逗号分隔；同源访问由 Nginx 代理。 |
 | `SESSION_DRIVER`、`OPENAPI_DOCS_ENABLED`           | 按部署策略设置；生产环境通常关闭 API 文档。                    |
 
-`NODE_ENV`、`HOST` 和 `PORT` 由生产 Compose 设置。OAuth 和 Turnstile 等可选配置见 `.env.example`。LLM、Embedding、ASR 与 Bot 凭据在系统「Agent 配置」中维护。
+`NODE_ENV`、`HOST` 和 `PORT` 由生产 Compose 设置。OAuth 和 Turnstile 等可选配置见 `.env.example`。LLM、Embedding、ASR、TTS 与 Bot 凭据在系统「Agent 配置」中维护。
 
 ### 前端构建
 

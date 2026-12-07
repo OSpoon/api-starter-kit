@@ -664,6 +664,14 @@ test('LLM connection test draft comparison detects unsaved fields and secrets', 
       apiKeyConfigured: true,
     },
     asr: { baseUrl: null, model: 'asr-model', apiKeyConfigured: false },
+    tts: {
+      baseUrl: 'https://tts.example',
+      model: 'tts-model',
+      referenceAudioConfigured: true,
+      referenceTextConfigured: true,
+      referenceText: 'saved transcript',
+      apiKeyConfigured: true,
+    },
     embedding: {
       baseUrl: 'https://embed.example',
       model: 'embedding-model',
@@ -682,6 +690,10 @@ test('LLM connection test draft comparison detects unsaved fields and secrets', 
     asrApiKey: '',
     asrBaseUrl: '',
     asrModel: 'asr-model',
+    ttsApiKey: '',
+    ttsBaseUrl: 'https://tts.example',
+    ttsModel: 'tts-model',
+    ttsReferenceText: '',
     embeddingApiKey: '',
     embeddingBaseUrl: 'https://embed.example',
     embeddingModel: 'embedding-model',
@@ -699,6 +711,19 @@ test('LLM connection test draft comparison detects unsaved fields and secrets', 
     true
   )
   assert.equal(hasUnsavedLlmConfiguration(unchanged, null), true)
+  assert.equal(
+    hasUnsavedLlmConfiguration({ ...unchanged, ttsReferenceText: 'new transcript' }, saved, 'tts'),
+    true
+  )
+  assert.equal(
+    hasUnsavedLlmConfiguration(
+      { ...unchanged, ttsReferenceText: 'saved transcript' },
+      saved,
+      'tts',
+      'saved transcript'
+    ),
+    false
+  )
 })
 
 test('saving one LLM model keeps the other saved models unchanged', () => {

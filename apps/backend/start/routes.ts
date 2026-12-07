@@ -70,6 +70,9 @@ function registerAiChatRoutes(mode: 'user' | 'api-key' | 'embed') {
         router.patch('conversations/:id/approval-mode', [AiChatController, 'updateApprovalMode'])
       }
       router.post('transcribe', [AiChatSupportController, 'transcribe'])
+      router
+        .post('speech', [AiChatSupportController, 'speech'])
+        .use(middleware.throttle({ max: 5, windowSeconds: 60, key: 'ip' }))
       router.post('conversations/:id/messages', [AiChatMessageSendingController, 'sendMessage'])
       router.post('conversations/:id/stop', [AiChatMessagesController, 'stopMessage'])
       router.get('conversations/:id/messages/:messageId/image', [
@@ -434,8 +437,19 @@ router
           .as('agent-config.llm.show')
           .use(middleware.permission(['agent-config:read']))
         router
+          .get('agent-config/llm/tts/reference-audio', [
+            LlmConfigurationsController,
+            'ttsReferenceAudio',
+          ])
+          .as('agent-config.llm.tts-reference-audio')
+          .use(middleware.permission(['agent-config:read']))
+        router
           .put('agent-config/llm', [LlmConfigurationsController, 'update'])
           .as('agent-config.llm.update')
+          .use(middleware.permission(['agent-config:update']))
+        router
+          .put('agent-config/llm/tts', [LlmConfigurationsController, 'updateTts'])
+          .as('agent-config.llm.update-tts')
           .use(middleware.permission(['agent-config:update']))
         router
           .post('agent-config/llm/test', [LlmConfigurationsController, 'test'])

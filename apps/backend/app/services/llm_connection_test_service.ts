@@ -5,12 +5,13 @@ import OpenAI, { toFile } from 'openai'
 import type { AgentModelConfig } from '#ai/agent'
 import { createAiPrivacySession } from '#ai/agent/pi/privacy_boundary'
 import { createPiModels } from '#ai/agent/pi/provider'
+import { synthesizeAiChatSpeech } from '#services/ai_speech_service'
 import {
   LLM_REQUEST_TIMEOUT_MS,
   readRuntimeLlmConfiguration,
 } from '#services/llm_configuration_service'
 
-export type LlmServiceName = 'chat' | 'asr' | 'embedding'
+export type LlmServiceName = 'chat' | 'asr' | 'tts' | 'embedding'
 
 export type LlmConnectionTestResult = {
   ok: boolean
@@ -105,6 +106,10 @@ async function testEmbeddingConnection(
   if (!response.data.length) throw new Error('Embedding service returned no vector')
 }
 
+async function testTtsConnection() {
+  await synthesizeAiChatSpeech('连接测试')
+}
+
 export async function testLlmConnections(
   service?: LlmServiceName
 ): Promise<LlmConnectionTestResult> {
@@ -112,6 +117,7 @@ export async function testLlmConnections(
   const tests: Record<LlmServiceName, () => Promise<void>> = {
     chat: () => testChatConnection(config),
     asr: () => testAsrConnection(config),
+    tts: testTtsConnection,
     embedding: () => testEmbeddingConnection(config),
   }
   const services = service ? [service] : (Object.keys(tests) as LlmServiceName[])

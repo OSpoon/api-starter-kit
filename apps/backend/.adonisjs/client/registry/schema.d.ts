@@ -643,6 +643,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['show']>>>
     }
   }
+  'agent-config.llm.tts-reference-audio': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/system/agent-config/llm/tts/reference-audio'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['ttsReferenceAudio']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['ttsReferenceAudio']>>>
+    }
+  }
   'agent-config.llm.update': {
     methods: ["PUT"]
     pattern: '/api/v1/system/agent-config/llm'
@@ -653,6 +665,18 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/llm_configuration').updateLlmConfigurationValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['update']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'agent-config.llm.update-tts': {
+    methods: ["PUT"]
+    pattern: '/api/v1/system/agent-config/llm/tts'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/llm_configuration').updateTtsConfigurationValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/llm_configuration').updateTtsConfigurationValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['updateTts']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/llm_configurations/llm_configurations_controller').default['updateTts']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'agent-config.llm.test': {
@@ -1255,6 +1279,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
     }
   }
+  'ai_chat_support.speech': {
+    methods: ["POST"]
+    pattern: '/api/v1/ai-chat/speech'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat_speech').aiChatSpeechValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat_speech').aiChatSpeechValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['speech']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['speech']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'ai_chat_message_sending.send_message': {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/conversations/:id/messages'
@@ -1447,6 +1483,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
     }
   }
+  'integrations.ai_chat.ai_chat_support.speech': {
+    methods: ["POST"]
+    pattern: '/api/v1/integrations/ai-chat/speech'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat_speech').aiChatSpeechValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat_speech').aiChatSpeechValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['speech']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['speech']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'integrations.ai_chat.ai_chat_message_sending.send_message': {
     methods: ["POST"]
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/messages'
@@ -1613,6 +1661,18 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
+    }
+  }
+  'embed.ai_chat.ai_chat_support.speech': {
+    methods: ["POST"]
+    pattern: '/api/v1/embed/ai-chat/speech'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat_speech').aiChatSpeechValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat_speech').aiChatSpeechValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['speech']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['speech']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'embed.ai_chat.ai_chat_message_sending.send_message': {

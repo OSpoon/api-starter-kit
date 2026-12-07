@@ -1,4 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import logger from '@adonisjs/core/services/logger'
 import {
   ApiBody,
   ApiOperation,
@@ -11,13 +12,20 @@ import { currentUser } from '#controllers/ai_chat/helpers'
 import {
   aiChatAudioTranscriptionSchema,
   aiChatAudioUploadSchema,
+  aiChatSpeechRequestSchema,
   aiChatUsageSchema,
   supportSchemas,
 } from '#controllers/ai_chat/schemas'
 import { listEnabledAiAgentSkills } from '#services/ai_agent_skill_service'
-import { getAudioMimeType, transcribeAudio } from '#services/ai_speech_service'
+import {
+  AiSpeechConfigurationError,
+  getAudioMimeType,
+  synthesizeAiChatSpeech,
+  transcribeAudio,
+} from '#services/ai_speech_service'
 import { getAiUsageSummary } from '#services/ai_usage_service'
 import { clampLimit } from '#support/pagination'
+import { aiChatSpeechValidator } from '#validators/ai_chat_speech'
 import { paginationSearchQueryValidator } from '#validators/pagination'
 
 import {
@@ -120,6 +128,37 @@ export default class AiChatSupportController {
       return response.unprocessableEntity({
         message: error instanceof Error ? error.message : '语音转写失败，请稍后重试',
       })
+    }
+  }
+
+  @ApiOperation({
+    summary: '为 AI 助手回复生成语音',
+    description: '用户点击朗读后调用已配置的 TTS 模型；音频仅在响应中返回，不保存或缓存。',
+  })
+  @ApiBody({ required: true, schema: aiChatSpeechRequestSchema })
+  @ApiResponse({
+    status: 200,
+    description: 'MP3 语音内容',
+    mediaType: 'audio/mpeg',
+    schema: { type: 'string', format: 'binary' },
+  })
+  @ApiResponse({ status: 422, description: '文本无效', schema: errorResponseSchema })
+  @ApiResponse({ status: 429, description: '语音生成请求过于频繁', schema: errorResponseSchema })
+  @ApiResponse({ status: 502, description: 'TTS 服务生成失败', schema: errorResponseSchema })
+  @ApiResponse({ status: 503, description: 'TTS 服务未配置', schema: errorResponseSchema })
+  async speech(ctx: HttpContext) {
+    const { request, response } = ctx
+    const { text } = await request.validateUsing(aiChatSpeechValidator)
+    try {
+      const audio = await synthesizeAiChatSpeech(text)
+      response.header('Cache-Control', 'no-store')
+      return response.type('audio/mpeg').send(audio)
+    } catch (error) {
+      if (error instanceof AiSpeechConfigurationError) {
+        return response.serviceUnavailable({ message: '语音服务尚未配置，请联系管理员。' })
+      }
+      logger.error({ err: error }, 'AI chat speech generation failed')
+      return response.badGateway({ message: '语音生成失败，请稍后重试。' })
     }
   }
 

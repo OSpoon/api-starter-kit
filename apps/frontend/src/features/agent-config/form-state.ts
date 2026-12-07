@@ -10,6 +10,10 @@ export type LlmConfigurationDraft = {
   asrApiKey: string
   asrBaseUrl: string
   asrModel: string
+  ttsApiKey: string
+  ttsBaseUrl: string
+  ttsModel: string
+  ttsReferenceText: string
   embeddingApiKey: string
   embeddingBaseUrl: string
   embeddingModel: string
@@ -18,7 +22,8 @@ export type LlmConfigurationDraft = {
 export function hasUnsavedLlmConfiguration(
   draft: Partial<LlmConfigurationDraft>,
   saved: LlmConfiguration | null,
-  service?: LlmServiceName
+  service?: LlmServiceName,
+  savedTtsReferenceText = ''
 ) {
   if (!saved) return true
 
@@ -35,6 +40,12 @@ export function hasUnsavedLlmConfiguration(
       draft.asrApiKey ||
       draft.asrBaseUrl !== (saved.asr.baseUrl ?? '') ||
       draft.asrModel !== saved.asr.model
+    ),
+    tts: Boolean(
+      draft.ttsApiKey ||
+      draft.ttsBaseUrl !== (saved.tts.baseUrl ?? '') ||
+      draft.ttsModel !== saved.tts.model ||
+      (draft.ttsReferenceText?.trim() ?? '') !== savedTtsReferenceText
     ),
     embedding: Boolean(
       draft.embeddingApiKey ||
