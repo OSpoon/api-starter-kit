@@ -158,7 +158,7 @@ function getMessageContent(message: AiChatMessageItemData) {
   return t('ai_chat.message_content_fallback')
 }
 
-function getSpeechContent(message: AiChatMessageItemData) {
+function getSpeechMarkdown(message: AiChatMessageItemData) {
   if (
     message.role !== 'assistant' ||
     message.id === 'welcome' ||
@@ -168,11 +168,34 @@ function getSpeechContent(message: AiChatMessageItemData) {
     return ''
   }
 
-  return getAiChatSpeechText(getMessageContent(message))
+  return getMessageContent(message)
 }
 
-const speechContent = computed(() => getSpeechContent(props.message))
+const speechContent = ref('')
 const speechTooLong = computed(() => speechContent.value.length > 4096)
+
+watch(
+  () => getSpeechMarkdown(props.message),
+  (content, _previous, onCleanup) => {
+    speechContent.value = ''
+    if (!content) return
+
+    let current = true
+    onCleanup(() => {
+      current = false
+    })
+
+    void getAiChatSpeechText(content).then(
+      (text) => {
+        if (current) speechContent.value = text
+      },
+      () => {
+        if (current) speechContent.value = ''
+      }
+    )
+  },
+  { immediate: true }
+)
 
 function clearSpeech() {
   speechRequestController?.abort()
