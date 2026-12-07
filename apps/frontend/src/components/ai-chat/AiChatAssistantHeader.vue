@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { History, ListChecks, MessageCirclePlus, Minus, RefreshCw, Trash2, X } from '@lucide/vue'
+import {
+  History,
+  ListChecks,
+  MessageCirclePlus,
+  Minus,
+  Printer,
+  RefreshCw,
+  Trash2,
+  X,
+} from '@lucide/vue'
 import { useTimeoutFn } from '@vueuse/core'
 import { computed, ref, toRefs } from 'vue'
 
@@ -12,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { AiChatUsageSummary } from '@/features/ai/api'
+import AiChatUsageReceipt from '@/features/ai/components/AiChatUsageReceipt.vue'
 
 import AiChatAssistantAvatar from './AiChatAssistantAvatar.vue'
 
@@ -22,6 +32,8 @@ interface ChatConversation {
 
 const props = defineProps<{
   assistantTitle: string
+  ownerName: string
+  ownerInitials: string
   isStandalone: boolean
   isSelectingMessages: boolean
   selectableMessageCount: number
@@ -36,6 +48,8 @@ const props = defineProps<{
 }>()
 const {
   assistantTitle,
+  ownerName,
+  ownerInitials,
   isStandalone,
   isSelectingMessages,
   selectableMessageCount,
@@ -59,6 +73,7 @@ const emit = defineEmits<{
 }>()
 const { t, locale } = useI18n()
 const usagePopoverOpen = ref(false)
+const usageReceiptOpen = ref(false)
 const usageCloseTimer = useTimeoutFn(() => (usagePopoverOpen.value = false), 180, {
   immediate: false,
 })
@@ -88,6 +103,12 @@ function openUsagePopover() {
 function scheduleCloseUsagePopover() {
   usageCloseTimer.stop()
   usageCloseTimer.start()
+}
+
+function openUsageReceipt() {
+  usageCloseTimer.stop()
+  usagePopoverOpen.value = false
+  usageReceiptOpen.value = true
 }
 
 function selectConversation(id: string | number) {
@@ -242,6 +263,17 @@ function closeAssistant() {
                 </span>
               </div>
             </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              class="w-full"
+              @click="openUsageReceipt"
+            >
+              <Printer class="mr-2 size-3.5" aria-hidden="true" />
+              {{ t('ai_chat.usage.receipt.open') }}
+            </Button>
           </div>
         </PopoverContent>
       </Popover>
@@ -350,5 +382,13 @@ function closeAssistant() {
         <X class="size-4" />
       </Button>
     </div>
+    <AiChatUsageReceipt
+      :open="usageReceiptOpen"
+      :title="assistantTitle"
+      :owner-name="ownerName"
+      :owner-initials="ownerInitials"
+      :usage="usage"
+      @update:open="usageReceiptOpen = $event"
+    />
   </div>
 </template>

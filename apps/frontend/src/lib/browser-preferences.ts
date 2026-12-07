@@ -11,6 +11,9 @@ type BrowserPreferences = {
   version: 1
   locale?: string
   tables: Record<string, TablePreference>
+  aiUsageReceipt?: {
+    theme?: string
+  }
 }
 
 const storageKey = 'api-starter-kit:preferences'
@@ -95,6 +98,24 @@ export function getStoredLocale() {
 
 export function setStoredLocale(locale: string) {
   preferences.value = { ...preferences.value, version: 1, locale }
+}
+
+function updateAiUsageReceiptPreference(
+  update: Partial<NonNullable<BrowserPreferences['aiUsageReceipt']>>
+) {
+  preferences.value = {
+    ...preferences.value,
+    version: 1,
+    aiUsageReceipt: { ...preferences.value.aiUsageReceipt, ...update },
+  }
+}
+
+export function useAiUsageReceiptPreferences() {
+  const theme = computed({
+    get: () => preferences.value.aiUsageReceipt?.theme ?? 'classic',
+    set: (value: string) => updateAiUsageReceiptPreference({ theme: value }),
+  })
+  return { theme }
 }
 
 export function useTablePreferences(tableKey: string) {
