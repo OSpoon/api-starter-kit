@@ -47,6 +47,7 @@
     "rows_selected": "项已选择",
     "selection_count": "已选择 {count} 项",
     "selection_actions": "已选行操作",
+    "open_calendar": "打开日历",
     "form_check_errors": "请检查表单中的错误项后重试"
   },
   "auth": {
@@ -500,6 +501,7 @@
     "language": "语言",
     "language_switched": "语言已切换",
     "schema_builder": "Schema 构建器",
+    "time_picker": "时间选择器",
     "sql_editor": "SQL 编辑器",
     "markdown_editor": "Markdown 编辑器",
     "sql_workspace": "SQL 工作区",
@@ -2129,6 +2131,21 @@
     "message": "发生了意外错误，请尝试重新加载页面。",
     "reload": "重新加载",
     "go_home": "返回首页"
+  },
+  "time_picker": {
+    "title": "时间选择器",
+    "description": "预览时间和日期时间选择器，并查看当前选中的值。",
+    "time_title": "时间",
+    "time_description": "使用 24 小时制和 12 小时制分段输入选择本地时间。",
+    "hours": "小时",
+    "minutes": "分钟",
+    "seconds": "秒",
+    "period": "时段",
+    "datetime_title": "日期和时间",
+    "datetime_description": "在同一个弹层中选择日期和时间。",
+    "datetime_label": "日期和时间",
+    "datetime_placeholder": "选择日期",
+    "selected_value": "当前选择："
   },
   "todo_board": {
     "title": "Todo 看板",

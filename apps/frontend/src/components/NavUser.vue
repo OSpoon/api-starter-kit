@@ -2,6 +2,7 @@
 import {
   BadgeCheck,
   BookOpenText,
+  CalendarClock,
   Check,
   ChevronsUpDown,
   CircleHelp,
@@ -58,6 +59,9 @@ const emit = defineEmits<{
 
 const { isMobile } = useSidebar()
 const todoBoardRoute = workbenchRoutes.at(0)?.children?.find((route) => route.name === 'todo-board')
+const timePickerRoute = workbenchRoutes
+  .at(0)
+  ?.children?.find((route) => route.name === 'time-picker')
 const router = useRouter()
 const route = useRoute()
 const { t, locale } = useI18n()
@@ -181,6 +185,13 @@ function setTheme(mode: 'light' | 'dark' | 'auto') {
                   @click="navigateTo(`/${todoBoardRoute.path}`)"
                 >
                   <LayoutList />{{ t(String(todoBoardRoute.meta?.title)) }}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  v-if="timePickerRoute"
+                  @click="navigateTo(`/${timePickerRoute.path}`)"
+                >
+                  <CalendarClock />
+                  {{ t('nav.time_picker') }}
                 </DropdownMenuItem>
                 <DropdownMenuItem v-if="apiDocsUrl" @click="openApiDocs">
                   <BookOpenText />
