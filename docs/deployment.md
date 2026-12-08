@@ -4,7 +4,7 @@ Compose 文件按服务拆分：基础文件定义 PostgreSQL，应用、助手 
 
 ## 配置
 
-需要 Docker Engine 和 Docker Compose v2.17+（支持重复 `--env-file`）、外网访问，以及足够的持久化磁盘空间。所有 Compose 命令从仓库根目录运行。
+需要 OpenSSL CLI、Docker Engine 和 Docker Compose v2.17+（支持重复 `--env-file`）、外网访问，以及足够的持久化磁盘空间。所有 Compose 命令从仓库根目录运行。
 
 复制并填写环境变量文件：
 
@@ -13,18 +13,18 @@ cp apps/backend/.env.example apps/backend/.env
 cp apps/frontend/.env.example apps/frontend/.env
 ```
 
-生产部署前，替换 backend 示例中的管理员和数据库密码，使用彼此不同的随机密码；管理员密码至少 15 位。不要提交 `.env`，或将服务端密钥放进 frontend 配置。
+生产部署前，使用 `apps/backend/.env.example` 中的命令分别生成 `APP_KEY`、管理员密码和数据库密码；不要复用密码。管理员密码至少 15 位。不要提交 `.env`，或将服务端密钥放进 frontend 配置。
 
 Backend 主要配置：
 
-| 变量                                               | 要求                                                           |
-| -------------------------------------------------- | -------------------------------------------------------------- |
-| `APP_KEY`                                          | 使用稳定的高强度密钥；更换会影响加密数据。                     |
-| `APP_URL`                                          | Backend 对外 URL。                                             |
-| `ADMIN_EMAIL`、`ADMIN_PASSWORD`、`ADMIN_FULL_NAME` | 首次初始化管理员；已有同邮箱账号不会重置密码。                 |
-| `DB_USER`、`DB_PASSWORD`、`DB_DATABASE`            | PostgreSQL 凭据；不得与其他密码复用。                          |
-| `CORS_ORIGIN`                                      | 跨域客户端的 origin，多个值以逗号分隔；同源访问由 Nginx 代理。 |
-| `SESSION_DRIVER`、`OPENAPI_DOCS_ENABLED`           | 按部署策略设置；生产环境通常关闭 API 文档。                    |
+| 变量                                               | 要求                                                                 |
+| -------------------------------------------------- | -------------------------------------------------------------------- |
+| `APP_KEY`                                          | 用 `openssl rand -hex 32` 生成稳定的高强度密钥；更换会影响加密数据。 |
+| `APP_URL`                                          | Backend 对外 URL。                                                   |
+| `ADMIN_EMAIL`、`ADMIN_PASSWORD`、`ADMIN_FULL_NAME` | 首次初始化管理员；已有同邮箱账号不会重置密码。                       |
+| `DB_USER`、`DB_PASSWORD`、`DB_DATABASE`            | PostgreSQL 凭据；不得与其他密码复用。                                |
+| `CORS_ORIGIN`                                      | 跨域客户端的 origin，多个值以逗号分隔；同源访问由 Nginx 代理。       |
+| `SESSION_DRIVER`、`OPENAPI_DOCS_ENABLED`           | 按部署策略设置；生产环境通常关闭 API 文档。                          |
 
 `NODE_ENV`、`HOST` 和 `PORT` 由生产 Compose 设置。OAuth 和 Turnstile 等可选配置见 `.env.example`。LLM、Embedding、ASR、TTS 与 Bot 凭据在系统「Agent 配置」中维护。
 

@@ -6,6 +6,7 @@
 
 - Node.js `24.15.0`（仓库版本见 `.nvmrc`）
 - pnpm `11.9.0`
+- OpenSSL CLI（生成应用密钥和随机密码）
 - Docker Compose v2.17+，或可访问的 PostgreSQL 15+ 实例
 
 ## 安装与配置
@@ -14,13 +15,12 @@
 pnpm install
 cp apps/backend/.env.example apps/backend/.env
 cp apps/frontend/.env.example apps/frontend/.env
-APP_KEY=bootstrap-only pnpm --dir apps/backend exec node ace generate:key --show
+openssl rand -hex 32
 ```
 
-Adonis 启动命令前会校验必填环境变量；这里的 `bootstrap-only` 只为生成命令临时提供
-非空 `APP_KEY`，不会写入 `.env`。将命令输出的密钥填入 `apps/backend/.env` 的 `APP_KEY`。
-启动服务前，替换示例中的
-`ADMIN_PASSWORD` 和 `DB_PASSWORD`，使用彼此不同的高强度密码；管理员密码至少 15 位。
+将生成的 64 个十六进制字符填入 `apps/backend/.env` 的 `APP_KEY`。同一文件中
+`ADMIN_PASSWORD` 和 `DB_PASSWORD` 旁边标注了各自的 OpenSSL 生成命令；分别生成不同的高强度值，
+管理员密码至少 15 位。
 按部署域名调整 `apps/frontend/.env` 中的公开构建配置。不要提交 `.env` 文件或复用示例密码。
 
 `ADMIN_EMAIL`、`ADMIN_PASSWORD` 和 `ADMIN_FULL_NAME` 用于初始化管理员。同邮箱账号已存在时，初始化不会重置密码，也不会自动启用已停用账号。
