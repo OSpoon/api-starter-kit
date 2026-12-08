@@ -144,6 +144,10 @@ business domain.
 - Do not finish initial product setup while starter identity remains in active
   product surfaces. Check cross-app references and persisted identifiers before
   renaming, and preserve existing user data when the project already has users.
+- Do not rename explicitly named `external: true` Docker volumes during branding
+  cleanup. Their names point to existing data; keep them when that data must
+  remain available. For isolated new storage, confirm the intended data boundary
+  and provide a backup or migration path before changing the reference.
 - If the product name is unknown, ask for it before renaming. Preserve starter
   branding when maintaining this template or when the user requests it.
 - Before proposing files, routes, permissions, or data models for a new
