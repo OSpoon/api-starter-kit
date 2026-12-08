@@ -28,4 +28,10 @@ export const developmentWorkbenchRoutes: RouteRecordRaw[] = [
     component: () => import('@/views/SqlWorkspaceView.vue'),
     meta: { title: 'sidebar.sql_workspace', pageKind: 'utility' },
   },
+  {
+    path: 'time-picker',
+    name: 'time-picker',
+    component: () => import('@/views/TimePickerPreviewView.vue'),
+    meta: { title: 'time_picker.title', pageKind: 'utility' },
+  },
 ]

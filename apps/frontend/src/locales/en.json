@@ -47,6 +47,7 @@
     "rows_selected": "rows selected",
     "selection_count": "{count} rows selected",
     "selection_actions": "Selected row actions",
+    "open_calendar": "Open calendar",
     "form_check_errors": "Please check the form for errors"
   },
   "auth": {
@@ -500,6 +501,7 @@
     "language": "Language",
     "language_switched": "Language switched",
     "schema_builder": "Schema Builder",
+    "time_picker": "Time Picker",
     "sql_editor": "SQL Editor",
     "markdown_editor": "Markdown Editor",
     "sql_workspace": "SQL Workspace",
@@ -2129,6 +2131,21 @@
     "message": "An unexpected error occurred. Please try reloading the page.",
     "reload": "Reload",
     "go_home": "Go Home"
+  },
+  "time_picker": {
+    "title": "Time Picker",
+    "description": "Preview the time and date-time picker components and inspect their selected values.",
+    "time_title": "Time",
+    "time_description": "Select a local time using 24-hour and 12-hour segmented fields.",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "seconds": "Seconds",
+    "period": "Period",
+    "datetime_title": "Date and time",
+    "datetime_description": "Choose a date and time together in one popover.",
+    "datetime_label": "Date and time",
+    "datetime_placeholder": "Pick a date",
+    "selected_value": "Selected value:"
   },
   "todo_board": {
     "title": "Todo Board",
