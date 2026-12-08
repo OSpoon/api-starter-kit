@@ -132,6 +132,18 @@ business domain.
   unless requested. Keep business code in user-defined feature modules.
 - A new product is incomplete while its authenticated shell or default route
   still exposes starter dashboard content or demo navigation.
+- When the first task starts a distinct product from this starter, search
+  tracked files for `API Starter Kit` and `api-starter-kit` before feature work.
+  If the product name is known, update applicable starter identity across
+  workspace package names and imports, the lockfile, user-visible branding,
+  app identifiers, deployment names, telemetry, storage namespaces, repository
+  links, and current-state docs. Inspect each match and change product identity
+  only; retain template history and identifiers required for compatibility.
+- Do not finish initial product setup while starter identity remains in active
+  product surfaces. Check cross-app references and persisted identifiers before
+  renaming, and preserve existing user data when the project already has users.
+- If the product name is unknown, ask for it before renaming. Preserve starter
+  branding when maintaining this template or when the user requests it.
 - Before proposing files, routes, permissions, or data models for a new
   capability, determine whether it is a system capability or a user-defined
   business capability.
