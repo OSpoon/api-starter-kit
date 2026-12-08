@@ -14,10 +14,12 @@
 pnpm install
 cp apps/backend/.env.example apps/backend/.env
 cp apps/frontend/.env.example apps/frontend/.env
-pnpm --dir apps/backend exec node ace generate:key --show
+APP_KEY=bootstrap-only pnpm --dir apps/backend exec node ace generate:key --show
 ```
 
-将生成的密钥填入 `apps/backend/.env` 的 `APP_KEY`。启动服务前，替换示例中的
+Adonis 启动命令前会校验必填环境变量；这里的 `bootstrap-only` 只为生成命令临时提供
+非空 `APP_KEY`，不会写入 `.env`。将命令输出的密钥填入 `apps/backend/.env` 的 `APP_KEY`。
+启动服务前，替换示例中的
 `ADMIN_PASSWORD` 和 `DB_PASSWORD`，使用彼此不同的高强度密码；管理员密码至少 15 位。
 按部署域名调整 `apps/frontend/.env` 中的公开构建配置。不要提交 `.env` 文件或复用示例密码。
 
