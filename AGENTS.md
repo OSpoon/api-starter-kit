@@ -133,19 +133,24 @@ business domain.
 - A new product is incomplete while its authenticated shell or default route
   still exposes starter dashboard content or demo navigation.
 - When a developer starts a brand-new project from a fresh copy of this starter,
-  search tracked files for `API Starter Kit` and `api-starter-kit` before feature
-  work. Do not apply this rebranding rule to this template repository or an
-  existing product built from it.
-  If the product name is known, update applicable starter identity across
-  workspace package names and imports, the lockfile, user-visible branding,
-  app identifiers, Docker Compose project names in both top-level `name:` fields
-  and explicit `docker compose -p` flags, telemetry, storage namespaces,
-  explicitly named external Docker volumes, repository links, and current-state
-  docs. Inspect each match and change product identity only; retain template
-  history and identifiers required for compatibility.
+  search tracked files case-insensitively for the old display name, slug, and
+  derived forms before feature work. Do not apply this rule to this template
+  repository or an existing product built from it.
+- If the new product name is known, update applicable starter identity across
+  workspace package names and imports, the lockfile, user-visible and OpenAPI
+  branding, app identifiers, Docker Compose project names (`name:` and explicit
+  `docker compose -p` flags), container image and build-cache names, telemetry,
+  OAuth/TOTP identifiers, browser/mobile storage namespaces, explicitly named
+  external Docker volumes, repository/CI/site links, prompts, tests, evaluations,
+  and current-state docs. Inspect each match and change product identity only;
+  retain template history and identifiers required for compatibility.
 - Do not finish initial product setup while starter identity remains in active
   product surfaces. Check cross-app references and persisted identifiers before
   renaming.
+- Repeat the case-insensitive search after renaming. Classify every remaining
+  match as template history or a deliberate compatibility identifier; remove old
+  identity from active source, runtime/build/deployment config, tests/evaluations,
+  and user-facing docs before finishing.
 - Name explicitly declared `external: true` Docker volumes after the new product
   slug and provision them as empty volumes during initial setup. Do not retain the
   starter volume name or add backup and migration steps for a brand-new project.
