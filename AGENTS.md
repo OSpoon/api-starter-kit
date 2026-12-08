@@ -133,9 +133,9 @@ business domain.
 - A new product is incomplete while its authenticated shell or default route
   still exposes starter dashboard content or demo navigation.
 - When a developer starts a brand-new project from a fresh copy of this starter,
-  search tracked files case-insensitively for the old display name, slug, and
-  derived forms before feature work. Do not apply this rule to this template
-  repository or an existing product built from it.
+  search tracked file paths and contents case-insensitively for the old display
+  name, slug, and derived forms before feature work. Do not apply this rule to
+  this template repository or an existing product built from it.
 - If the new product name is known, update applicable starter identity across
   workspace package names and imports, the lockfile, user-visible and OpenAPI
   branding, app identifiers, Docker Compose project names (`name:` and explicit
@@ -147,7 +147,7 @@ business domain.
 - Do not finish initial product setup while starter identity remains in active
   product surfaces. Check cross-app references and persisted identifiers before
   renaming.
-- Repeat the case-insensitive search after renaming. Classify every remaining
+- Repeat the path-and-content search after renaming. Classify every remaining
   match as template history or a deliberate compatibility identifier; remove old
   identity from active source, runtime/build/deployment config, tests/evaluations,
   and user-facing docs before finishing.
