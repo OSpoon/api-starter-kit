@@ -132,10 +132,11 @@ business domain.
   unless requested. Keep business code in user-defined feature modules.
 - A new product is incomplete while its authenticated shell or default route
   still exposes starter dashboard content or demo navigation.
-- When a developer starts a brand-new project from a fresh copy of this starter,
-  search tracked file paths and contents case-insensitively for the old display
-  name, slug, and derived forms before feature work. Do not apply this rule to
-  this template repository or an existing product built from it.
+- When a developer starts a brand-new project from a fresh copy of this starter
+  as a distinct product, search tracked file paths and contents case-insensitively
+  for the old display name, slug, and derived forms before feature work, including
+  `API Starter Kit` and `api-starter-kit`. Do not apply this search rule to this
+  template repository or an existing product built from it.
 - If the new product name is known, update applicable starter identity across
   workspace package names and imports, the lockfile, user-visible and OpenAPI
   branding, app identifiers, Docker Compose project names (`name:` and explicit
@@ -143,7 +144,8 @@ business domain.
   OAuth/TOTP identifiers, browser/mobile storage namespaces, explicitly named
   external Docker volumes, repository/CI/site links, prompts, tests, evaluations,
   and current-state docs. Inspect each match and change product identity only;
-  retain template history and identifiers required for compatibility.
+  retain template history and identifiers required for compatibility. Preserve
+  existing user data when updating a project that already has users.
 - Do not finish initial product setup while starter identity remains in active
   product surfaces. Check cross-app references and persisted identifiers before
   renaming.
