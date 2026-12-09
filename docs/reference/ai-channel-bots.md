@@ -207,19 +207,19 @@ dingtalk-bot
 技能由 backend 安装和管理。Compose 将同一个 `assistant-skills` 持久卷挂载到
 backend 和三个 Bot worker 的 `PI_AGENT_HOME/skills` 子目录。
 脚本由各 backend/Bot 进程通过 OS sandbox 执行，不需要独立 runner 服务。自行部署独立 worker 时，
-也必须挂载相同的技能目录；Linux 部署还需提供 bubblewrap、socat、ripgrep 和可用的 namespace 支持。
+也必须挂载相同的技能目录；Linux 部署还需提供 bubblewrap、socat、ripgrep 和可用的 namespace 支持。以下 Compose 命令从仓库根目录运行。
 
 ```bash
-docker compose -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml ps
-docker compose -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml logs -f wecom-bot
-docker compose -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml logs -f feishu-bot
-docker compose -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml logs -f dingtalk-bot
+docker compose --project-directory . -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml ps
+docker compose --project-directory . -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml logs -f wecom-bot
+docker compose --project-directory . -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml logs -f feishu-bot
+docker compose --project-directory . -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml logs -f dingtalk-bot
 ```
 
 系统状态页通过共享数据库心跳读取各 Bot 进程状态。worker 每 10 秒上报一次，超过 30 秒没有心跳会显示为离线。这反映进程存活状态，不代表 IM 平台连接正常。
 
 Bot worker 会监听 PostgreSQL 的 IM 配置变更通知。管理员在「Agent管理 → Bot 渠道」页面保存后，
-对应渠道会自动使用新配置建立连接，无需执行 `docker compose restart`。如果配置不完整，
+对应渠道会自动使用新配置建立连接，无需手动重启。如果配置不完整，
 worker 会保持运行并等待；如果 PostgreSQL 监听连接断开，worker 会自动重连并重新读取
 数据库配置。
 
@@ -329,5 +329,5 @@ git diff --check
 
 ```bash
 pnpm --dir apps/backend exec node ace migration:status
-docker compose --env-file apps/backend/.env --env-file apps/frontend/.env -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml config
+docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml config
 ```

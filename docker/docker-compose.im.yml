@@ -1,13 +1,13 @@
 x-bot-worker: &bot-worker
-  image: ${BACKEND_IMAGE:-api-starter-kit-backend:latest}
+  image: ${BACKEND_IMAGE:-${COMPOSE_PROJECT_NAME}-backend:latest}
   env_file:
-    - ../apps/backend/.env
+    - apps/backend/.env
   environment:
     NODE_ENV: production
     DB_HOST: postgres
     PI_AGENT_HOME: /data/pi
   volumes:
-    - ${PI_AGENT_DIR:-../apps/backend/config/pi}:/data/pi:rw
+    - ${PI_AGENT_DIR:-./apps/backend/config/pi}:/data/pi:rw
     - assistant-skills:/data/pi/skills
   depends_on:
     backend:

@@ -1,10 +1,8 @@
-name: ${COMPOSE_PROJECT_NAME:-api-starter-kit}
-
 services:
   postgres:
     image: pgvector/pgvector:pg15
     env_file:
-      - ../apps/backend/.env
+      - apps/backend/.env
     ports:
       - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     command:
