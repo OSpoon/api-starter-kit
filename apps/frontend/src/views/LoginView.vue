@@ -7,6 +7,7 @@ import CardPageShell from '@/components/common/CardPageShell.vue'
 import SegmentedCodeInput from '@/components/common/SegmentedCodeInput.vue'
 import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldGroup } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
@@ -20,6 +21,7 @@ const { t } = useI18n()
 
 const email = ref('')
 const password = ref('')
+const rememberCredentials = ref(false)
 const passwordVisible = ref(false)
 const isTwoFactorStep = ref(false)
 const twoFactorCode = ref('')
@@ -36,6 +38,11 @@ const props = withDefaults(
     showConnectionLink?: boolean
     hideGithubLogin?: boolean
     compact?: boolean
+    credentialStore?: {
+      load: () => Promise<{ email: string; password: string } | null>
+      save: (email: string, password: string) => Promise<void>
+      clear: () => Promise<void>
+    }
   }>(),
   {
     showConnectionLink: false,
@@ -106,7 +113,39 @@ async function completeGithubLogin() {
   }
 }
 
-onMounted(() => void completeGithubLogin())
+async function loadRememberedCredentials() {
+  if (!props.credentialStore) return
+
+  try {
+    const saved = await props.credentialStore.load()
+    if (saved && !email.value && !password.value) {
+      email.value = saved.email
+      password.value = saved.password
+      rememberCredentials.value = true
+    }
+  } catch {
+    toast.warning(t('auth.remember_credentials_read_failed'))
+  }
+}
+
+async function syncRememberedCredentials(allowSave = true) {
+  if (!props.credentialStore) return
+
+  try {
+    if (allowSave && rememberCredentials.value) {
+      await props.credentialStore.save(email.value, password.value)
+    } else {
+      await props.credentialStore.clear()
+    }
+  } catch {
+    toast.warning(t('auth.remember_credentials_save_failed'))
+  }
+}
+
+onMounted(() => {
+  void completeGithubLogin()
+  void loadRememberedCredentials()
+})
 
 async function handleSubmit() {
   if (isTwoFactorStep.value) {
@@ -117,6 +156,7 @@ async function handleSubmit() {
 
     try {
       await auth.verify2fa(tempToken.value, twoFactorCode.value)
+      await syncRememberedCredentials(!pendingPasswordChange.value)
       toast.success(t('auth.login_success'))
       if (pendingPasswordChange.value) {
         toast.warning(t('auth.password_expired'))
@@ -186,11 +226,13 @@ async function handleSubmit() {
 
     toast.success(t('auth.login_success'))
     if (result.requiresPasswordChange) {
+      await syncRememberedCredentials(false)
       toast.warning(t('auth.password_expired'))
       await router.push('/change-password?reason=expired')
       return
     }
 
+    await syncRememberedCredentials()
     const redirect = (route.query.redirect as string) || '/dashboard'
     await router.push(redirect)
   } catch (cause) {
@@ -314,6 +356,23 @@ function backToLogin() {
             />
           </Field>
         </FieldGroup>
+
+        <label
+          v-if="props.credentialStore && !isTwoFactorStep && !githubBindingPending"
+          class="mt-3 flex cursor-pointer items-start gap-2.5 text-sm"
+        >
+          <Checkbox
+            :model-value="rememberCredentials"
+            :disabled="auth.loading"
+            @update:model-value="rememberCredentials = Boolean($event)"
+          />
+          <span class="grid gap-1">
+            <span>{{ t('auth.remember_credentials') }}</span>
+            <span class="text-xs text-muted-foreground">{{
+              t('auth.remember_credentials_hint')
+            }}</span>
+          </span>
+        </label>
 
         <Button
           type="submit"

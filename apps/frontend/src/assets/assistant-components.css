@@ -865,8 +865,17 @@
 }
 
 .starter-login--compact .starter-login__card > aside {
-  min-height: 12rem;
-  padding: 1.5rem;
+  min-height: 8rem;
+  padding: clamp(0.75rem, 2.5svh, 1rem);
+}
+
+.starter-login--compact .starter-login__card > div {
+  gap: clamp(0.5rem, 2svh, 0.75rem);
+  padding-block: clamp(0.75rem, 3svh, 1.25rem);
+}
+
+.starter-login--compact .starter-login__fields {
+  gap: clamp(0.75rem, 2.5svh, 1rem);
 }
 
 .starter-login--compact .starter-login__eyebrow,
@@ -937,6 +946,32 @@
 
   .starter-login > div {
     min-width: 15.625rem;
+  }
+}
+
+.starter-login--compact {
+  padding-block: clamp(1rem, 3svh, 2.5rem);
+}
+
+@media (max-height: 620px) {
+  .starter-login--compact .starter-login__card > aside {
+    min-height: 0;
+    padding: 0.75rem;
+  }
+
+  .starter-login--compact .starter-login__card > div {
+    gap: 0.5rem;
+    padding-block: 0.75rem;
+  }
+
+  .starter-login--compact .starter-login__fields {
+    gap: 0.75rem;
+  }
+
+  .starter-login--compact .starter-login__form > label,
+  .starter-login--compact .starter-login__submit[data-slot='button'],
+  .starter-login--compact .starter-login__connection-link {
+    margin-top: 0.5rem;
   }
 }
 

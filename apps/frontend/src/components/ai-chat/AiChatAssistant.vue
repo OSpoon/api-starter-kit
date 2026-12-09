@@ -115,6 +115,7 @@ const emit = defineEmits<{
   importMessages: [messages: DisplayAiChatMessage[]]
   retryMessage: [message: DisplayAiChatMessage]
   stop: []
+  logout: []
   approveConfirmation: []
   approvalModeChange: [mode: 'manual' | 'session_auto']
   dismissConfirmation: []
@@ -399,6 +400,7 @@ watch(
         @delete-conversation="emit('deleteConversation', $event)"
         @load-more-conversations="emit('loadMoreConversations')"
         @close="closeAssistant"
+        @logout="emit('logout')"
         @usage-open="emit('usageOpen')"
       />
 
@@ -413,7 +415,11 @@ watch(
           @select-conversation="selectConversation"
           @delete-conversation="emit('deleteConversation', $event)"
           @load-more-conversations="emit('loadMoreConversations')"
-        />
+        >
+          <template #sidebarFooter>
+            <slot name="sidebarFooter" />
+          </template>
+        </AiChatConversationSidebar>
 
         <div class="flex min-h-0 min-w-0 flex-1 flex-col">
           <div

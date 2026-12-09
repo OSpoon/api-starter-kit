@@ -1,3 +1,4 @@
+mod login_credentials;
 mod usage_receipt;
 
 use tauri::Manager;
@@ -8,6 +9,9 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(usage_receipt::UsageReceiptState::default())
         .invoke_handler(tauri::generate_handler![
+            login_credentials::load_remembered_login,
+            login_credentials::save_remembered_login,
+            login_credentials::clear_remembered_login,
             usage_receipt::open_usage_receipt,
             usage_receipt::usage_receipt_state,
             usage_receipt::close_usage_receipt,

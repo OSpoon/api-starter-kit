@@ -3,12 +3,34 @@ import { useAuthStore } from '@/stores/auth'
 
 import { initializeAssistantEmbed } from '@assistant/lib/embed'
 import {
+  getAssistantApiBaseUrl,
   hasConfiguredAssistantServer,
   isAssistantConnectionRuntime,
   isDesktopRuntime,
   isExtensionRuntime,
 } from '@assistant/lib/runtime'
+import { invoke } from '@tauri-apps/api/core'
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
+
+const credentialStore = isDesktopRuntime()
+  ? {
+      async load() {
+        const origin = getAssistantApiBaseUrl()
+        return origin
+          ? invoke<{ email: string; password: string } | null>('load_remembered_login', { origin })
+          : null
+      },
+      async save(email: string, password: string) {
+        const origin = getAssistantApiBaseUrl()
+        if (!origin) throw new Error('No assistant server configured')
+        await invoke('save_remembered_login', { origin, email, password })
+      },
+      async clear() {
+        const origin = getAssistantApiBaseUrl()
+        if (origin) await invoke('clear_remembered_login', { origin })
+      },
+    }
+  : undefined
 
 const router = createRouter({
   history: isExtensionRuntime()
@@ -52,6 +74,7 @@ const router = createRouter({
         showConnectionLink: isAssistantConnectionRuntime(),
         hideGithubLogin: isAssistantConnectionRuntime(),
         compact: isDesktopRuntime(),
+        credentialStore,
       }),
       meta: { guestOnly: true, title: 'auth.title', pageKind: 'auth' },
     },
