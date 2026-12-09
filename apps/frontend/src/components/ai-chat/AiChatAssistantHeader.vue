@@ -2,11 +2,13 @@
 import {
   History,
   ListChecks,
+  LogOut,
   MessageCirclePlus,
   Minus,
   Printer,
   RefreshCw,
   Trash2,
+  UserRound,
   X,
 } from '@lucide/vue'
 import { useTimeoutFn } from '@vueuse/core'
@@ -74,6 +76,7 @@ const emit = defineEmits<{
   deleteConversation: [id: string | number]
   loadMoreConversations: []
   close: []
+  logout: []
   usageOpen: []
 }>()
 const { t, locale } = useI18n()
@@ -389,6 +392,25 @@ function closeAssistant() {
               }}
             </Button>
           </div>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DropdownMenu v-if="isStandalone">
+        <DropdownMenuTrigger as-child>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            class="text-muted-foreground md:hidden"
+            :title="t('nav.account')"
+            :aria-label="t('nav.account')"
+          >
+            <UserRound class="size-4" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem @click="emit('logout')">
+            <LogOut class="size-4" aria-hidden="true" />
+            {{ t('auth.logout') }}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <Button

@@ -169,6 +169,7 @@ const assistantState = computed(() => ({
         @select-conversation="handleAiSelectConversation"
         @stop="handleAiStop"
         @usage-open="refreshAiUsage"
+        @logout="handleLogout"
       >
         <template v-if="!isEmbedded" #sidebarFooter>
           <DropdownMenu>

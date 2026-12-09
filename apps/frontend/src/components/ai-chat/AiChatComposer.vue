@@ -158,7 +158,7 @@ function stopGeneration() {
 </script>
 
 <template>
-  <div :class="isStandalone ? 'px-16 pt-0' : 'p-3 pt-0'">
+  <div :class="isStandalone ? 'px-7 pt-0' : 'p-3 pt-0'">
     <AiChatCredentialCard
       v-if="credentialDisclosure && !loading && !approval"
       :credential="credentialDisclosure"
