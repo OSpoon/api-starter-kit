@@ -1,8 +1,8 @@
 services:
   assistant-web:
-    image: ${ASSISTANT_WEB_IMAGE:-api-starter-kit-assistant-web:latest}
+    image: ${ASSISTANT_WEB_IMAGE:-${COMPOSE_PROJECT_NAME}-assistant-web:latest}
     build:
-      context: ..
+      context: .
       dockerfile: docker/Dockerfile
       target: assistant-web
       args:

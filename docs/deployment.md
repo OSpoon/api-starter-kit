@@ -17,16 +17,15 @@ cp apps/frontend/.env.example apps/frontend/.env
 
 Backend 主要配置：
 
-| 变量                                               | 要求                                                                   |
-| -------------------------------------------------- | ---------------------------------------------------------------------- |
-| `APP_KEY`                                          | 用 `openssl rand -hex 32` 生成稳定的高强度密钥；更换会影响加密数据。   |
-| `APP_NAME`                                         | 产品展示名，用于 backend 日志、OpenAPI 和 TOTP issuer。                |
-| `APP_URL`                                          | Backend 对外 URL。                                                     |
-| `COMPOSE_PROJECT_NAME`                             | Compose 资源名前缀；首次启动前设置，并行项目使用不同 slug 后保持不变。 |
-| `ADMIN_EMAIL`、`ADMIN_PASSWORD`、`ADMIN_FULL_NAME` | 首次初始化管理员；已有同邮箱账号不会重置密码。                         |
-| `DB_USER`、`DB_PASSWORD`、`DB_DATABASE`            | PostgreSQL 凭据；不得与其他密码复用。                                  |
-| `CORS_ORIGIN`                                      | 跨域客户端的 origin，多个值以逗号分隔；同源访问由 Nginx 代理。         |
-| `SESSION_DRIVER`、`OPENAPI_DOCS_ENABLED`           | 按部署策略设置；生产环境通常关闭 API 文档。                            |
+| 变量                                               | 要求                                                                 |
+| -------------------------------------------------- | -------------------------------------------------------------------- |
+| `APP_KEY`                                          | 用 `openssl rand -hex 32` 生成稳定的高强度密钥；更换会影响加密数据。 |
+| `APP_NAME`                                         | 产品展示名，用于 backend 日志、OpenAPI 和 TOTP issuer。              |
+| `APP_URL`                                          | Backend 对外 URL。                                                   |
+| `ADMIN_EMAIL`、`ADMIN_PASSWORD`、`ADMIN_FULL_NAME` | 首次初始化管理员；已有同邮箱账号不会重置密码。                       |
+| `DB_USER`、`DB_PASSWORD`、`DB_DATABASE`            | PostgreSQL 凭据；不得与其他密码复用。                                |
+| `CORS_ORIGIN`                                      | 跨域客户端的 origin，多个值以逗号分隔；同源访问由 Nginx 代理。       |
+| `SESSION_DRIVER`、`OPENAPI_DOCS_ENABLED`           | 按部署策略设置；生产环境通常关闭 API 文档。                          |
 
 `NODE_ENV`、`HOST` 和 `PORT` 由生产 Compose 设置。OAuth 和 Turnstile 等可选配置见 `.env.example`。LLM、Embedding、ASR、TTS 与 Bot 凭据在系统「Agent 配置」中维护。
 
@@ -35,6 +34,8 @@ Backend 主要配置：
 Vite 和 Docker 构建都使用 `apps/frontend/.env`；CI 从示例文件生成该文件。Compose 将 frontend 配置传给构建目标，frontend 容器不读取运行时 `.env`；backend 和 PostgreSQL 从服务级 `env_file` 读取 `apps/backend/.env`。
 
 `VITE_PUBLIC_URL` 必须是带末尾斜线的前端公开 URL；正式部署时改为正式域名。`VITE_API_URL` 留空表示同源 API。Frontend 只从自己的 `.env` 读取 `VITE_PLATFORM_NAME`；backend 只从自己的 `.env` 读取 `APP_NAME`。两者可独立设置，若共享品牌则将它们设为相同值。`VITE_REPOSITORY_URL` 设置用户菜单中的可选仓库链接。其他 `VITE_` 值均会公开给浏览器，修改后需重新构建。Turnstile 需设置 `TURNSTILE_ENABLED`、`TURNSTILE_SECRET_KEY` 和 `VITE_TURNSTILE_SITE_KEY`。
+
+Compose 项目名跟随项目目录名。首次启动前将新项目的仓库目录改为产品 slug。本仓库的 Compose 文件放在 `docker/` 下，因此从仓库根目录运行 Compose 时都要加 `--project-directory .`，资源会自动使用仓库目录名作为前缀。无需设置顶层 `name` 或额外项目名变量；如果旧 backend `.env` 中仍有 `COMPOSE_PROJECT_NAME`，请删除，它会覆盖目录名。当前 volume 由 Compose 管理，声明 `postgres-data:` 即可自动获得项目前缀；仅在使用 `external: true` 时才需要指定完整名称，例如 `name: "${COMPOSE_PROJECT_NAME}_postgres-data"`，并预先创建该 volume。首次启动后改动项目目录名会改变资源前缀；已有数据需继续使用原 volume 或先迁移。
 
 助手 Web 默认端口为 `17070`，使用同源 `/api/` 代理；跨域部署需设置 `VITE_API_URL`、将 Web origin 加入 backend 的 `CORS_ORIGIN`，并使用 HTTPS。嵌入网站时，其 CSP 需允许助手 Web 的 `script-src` 和 `frame-src`，backend CORS 也需允许该 origin。桌面端连接远程 API 需 HTTPS，并将目标平台的 Tauri origin 加入 `CORS_ORIGIN`。客户端详情见[助手 Web](../apps/assistant-web/README.md)、[桌面端](../apps/assistant-desktop/README.md)和[扩展](../apps/assistant-extension/README.md)。
 
@@ -53,11 +54,11 @@ Compose 的 `PI_AGENT_DIR` 是宿主机上的统一目录根；不设置时使�
 检查 Compose 配置并启动 PostgreSQL、backend 和管理端：
 
 ```bash
-docker compose --env-file apps/backend/.env --env-file apps/frontend/.env \
+docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env \
   -f docker/docker-compose.yml \
   -f docker/docker-compose.app.yml config
 
-docker compose --env-file apps/backend/.env --env-file apps/frontend/.env \
+docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env \
   -f docker/docker-compose.yml \
   -f docker/docker-compose.app.yml up -d --build
 ```
@@ -66,12 +67,12 @@ docker compose --env-file apps/backend/.env --env-file apps/frontend/.env \
 
 ```bash
 # 助手 Web
-docker compose --env-file apps/backend/.env --env-file apps/frontend/.env \
+docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env \
   -f docker/docker-compose.yml -f docker/docker-compose.app.yml \
   -f docker/docker-compose.assistant-web.yml up -d --build assistant-web ai-automation-worker
 
 # IM Bot
-docker compose --env-file apps/backend/.env \
+docker compose --project-directory . --env-file apps/backend/.env \
   -f docker/docker-compose.yml -f docker/docker-compose.app.yml \
   -f docker/docker-compose.im.yml up -d
 ```
@@ -81,10 +82,10 @@ docker compose --env-file apps/backend/.env \
 变更现有 PostgreSQL volume 的 `DB_PASSWORD` 不会更新数据库内部密码；先轮换数据库用户密码，再更新配置。更新前备份数据库并检查迁移状态：
 
 ```bash
-docker compose -f docker/docker-compose.yml exec postgres \
+docker compose --project-directory . -f docker/docker-compose.yml exec postgres \
   sh -c 'pg_dump -U "$DB_USER" -d "$DB_DATABASE"' > backup.sql
 
-docker compose --env-file apps/backend/.env \
+docker compose --project-directory . --env-file apps/backend/.env \
   -f docker/docker-compose.yml -f docker/docker-compose.app.yml \
   exec backend node ace migration:status
 ```
@@ -98,7 +99,7 @@ docker compose --env-file apps/backend/.env \
 | `docker-compose.assistant-web.yml` | 助手 Web                       | `17070`                                  |
 | `docker-compose.im.yml`            | 企业微信、飞书、钉钉 Bot       | 不映射宿主机端口                         |
 
-PostgreSQL volume `postgres-data` 保存应用数据；backend volume `media-images` 保存本地上传的图片。`docker compose down` 保留 volume；`down -v` 会删除所选配置声明的 volume 和数据。
+PostgreSQL volume `postgres-data` 保存应用数据；backend volume `media-images` 保存本地上传的图片。`docker compose --project-directory . down` 保留 volume；`down -v` 会删除所选配置声明的 volume 和数据。
 
 Agent 技能脚本使用 bubblewrap 隔离，宿主机需支持 user namespace 和所需 capability。Ubuntu 26 默认 AppArmor 配置可能阻止运行；不要用 `privileged` 或 `seccomp=unconfined` 绕过。目标环境不支持时，禁用技能脚本或使用独立 Docker daemon/VM。
 

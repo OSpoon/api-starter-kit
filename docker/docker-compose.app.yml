@@ -1,14 +1,14 @@
 services:
   backend:
-    image: ${BACKEND_IMAGE:-api-starter-kit-backend:latest}
+    image: ${BACKEND_IMAGE:-${COMPOSE_PROJECT_NAME}-backend:latest}
     build:
-      context: ..
+      context: .
       dockerfile: docker/Dockerfile
       target: backend
       args:
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com/}
     env_file:
-      - ../apps/backend/.env
+      - apps/backend/.env
     environment:
       HOST: 0.0.0.0
       MIGRATE: 'true'
@@ -16,7 +16,7 @@ services:
       DB_HOST: postgres
       PI_AGENT_HOME: /data/pi
     volumes:
-      - ${PI_AGENT_DIR:-../apps/backend/config/pi}:/data/pi:rw
+      - ${PI_AGENT_DIR:-./apps/backend/config/pi}:/data/pi:rw
       - assistant-skills:/data/pi/skills
       - media-images:/app/storage/media
     ports:
@@ -33,16 +33,16 @@ services:
         condition: service_healthy
 
   ai-automation-worker:
-    image: ${BACKEND_IMAGE:-api-starter-kit-backend:latest}
+    image: ${BACKEND_IMAGE:-${COMPOSE_PROJECT_NAME}-backend:latest}
     command: ['node', 'ace', 'ai:automation:worker']
     env_file:
-      - ../apps/backend/.env
+      - apps/backend/.env
     environment:
       NODE_ENV: production
       DB_HOST: postgres
       PI_AGENT_HOME: /data/pi
     volumes:
-      - ${PI_AGENT_DIR:-../apps/backend/config/pi}:/data/pi:rw
+      - ${PI_AGENT_DIR:-./apps/backend/config/pi}:/data/pi:rw
       - assistant-skills:/data/pi/skills
     restart: unless-stopped
     depends_on:
@@ -50,9 +50,9 @@ services:
         condition: service_healthy
 
   frontend:
-    image: ${FRONTEND_IMAGE:-api-starter-kit-frontend:latest}
+    image: ${FRONTEND_IMAGE:-${COMPOSE_PROJECT_NAME}-frontend:latest}
     build:
-      context: ..
+      context: .
       dockerfile: docker/Dockerfile
       target: frontend
       args:

@@ -132,18 +132,24 @@ business domain.
   unless requested. Keep business code in user-defined feature modules.
 - A new product is incomplete while its authenticated shell or default route
   still exposes starter dashboard content or demo navigation.
-- Keep product branding separate from stable template identifiers. Initializing a
-  product must not trigger a repository-wide rename or a search-and-replace of
-  every occurrence of the starter name.
-- For a new product, update the brand where end users see it (app titles and
-  navigation, OpenAPI title, TOTP issuer, and extension store listing), plus the
-  root README and repository links that are meant to point to the new project.
-  Read backend branding from its `APP_NAME` and frontend branding from its own
+- Keep product branding separate from stable template identifiers. Replace
+  template branding in the required user-facing and runtime surfaces so a new
+  product does not show the starter name, but do not rename the whole repository
+  or search-and-replace every occurrence.
+- Read backend branding from its `APP_NAME` and frontend branding from its own
   `VITE_PLATFORM_NAME`; set the same value when both apps share a brand. Read
   the optional frontend repository link from `VITE_REPOSITORY_URL`. Do not
-  hardcode the product name or repository URL in application code. Use
-  `COMPOSE_PROJECT_NAME` for product-specific Compose resources when projects
-  may run side by side.
+  hardcode the product name or repository URL in application code. Keep generic
+  extension names and descriptions generic by default; product-specific
+  extension branding is a manual product decision.
+  Compose project names follow the project directory. Set a new product's
+  directory name to its slug before first startup. Since Compose files live under
+  `docker/`, commands must pass `--project-directory .` from the repository
+  root. Do not add a separate project-name environment variable. Compose-managed
+  resources get this project prefix automatically. For external volumes, use the
+  built-in `${COMPOSE_PROJECT_NAME}_<volume>` in `name` and provision the volume
+  before startup. Renaming the project directory changes the resource prefix;
+  do not abandon existing data volumes without a migration plan.
   Update OS bundle identifiers only when preparing that app for distribution
   and after choosing the publisher's reverse-DNS namespace.
 - Keep workspace package scopes/imports, browser and mobile storage keys,
@@ -155,8 +161,6 @@ business domain.
 - Verify branding in the affected user-facing surfaces. Remaining starter-name
   matches in stable internal identifiers, template history, or technical
   documentation are expected and do not block initial product setup.
-- Name newly provisioned `external: true` Docker volumes after the product slug.
-  Do not rename an existing external volume without a data migration plan.
 - If the new product name is unknown, ask for it before renaming. Preserve starter
   branding when maintaining this template or when the user requests it.
 - Before proposing files, routes, permissions, or data models for a new
