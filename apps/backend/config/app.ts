@@ -3,6 +3,8 @@ import app from '@adonisjs/core/services/app'
 
 import env from '#start/env'
 
+export const appName = env.get('APP_NAME')?.trim() || 'Application'
+
 /**
  * The app URL can be used in various places where you want to create absolute
  * URLs to your application. For example, when sending emails, images should

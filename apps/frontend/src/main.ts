@@ -6,6 +6,7 @@ import App from './App.vue'
 import { permissionDirective } from './directives/permission'
 import i18n, { loadLocaleMessages } from './i18n'
 import router from './router'
+import { useSettingsStore } from './stores/settings'
 
 const app = createApp(App)
 
@@ -19,6 +20,12 @@ app.use(pinia)
 app.use(i18n)
 app.use(router)
 app.directive('permission', permissionDirective)
+
+const platformName = useSettingsStore().platformName
+document.title = platformName
+document
+  .querySelector('meta[property="og:title"]')
+  ?.setAttribute('content', `${platformName} 管理端`)
 
 // Load the user's locale and the fallback locale before mounting so the
 // first render has translations. Each locale is a separate lazy chunk.

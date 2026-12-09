@@ -1,4 +1,4 @@
-name: api-starter-kit
+name: ${COMPOSE_PROJECT_NAME:-api-starter-kit}
 
 services:
   postgres:

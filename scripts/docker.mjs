@@ -109,7 +109,7 @@ function createComposeArgs(selectedGroups) {
     services.push(...group.services)
   }
 
-  const args = ['compose', '-p', 'api-starter-kit']
+  const args = ['compose']
   for (const envFile of envFiles) args.push('--env-file', envFile)
   for (const file of files) args.push('-f', file)
   args.push('up', '-d', '--build', '--wait', '--wait-timeout', '60', ...services)

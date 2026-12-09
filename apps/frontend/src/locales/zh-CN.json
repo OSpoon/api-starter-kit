@@ -60,7 +60,6 @@
     "hide_password": "隐藏密码",
     "logout": "退出登录",
     "title": "登录您的账户",
-    "brand_name": "API Starter Kit",
     "brand_tagline": "全栈业务系统模板",
     "brand_eyebrow": "安全 · 治理 · 可观测性",
     "brand_headline": "为业务系统提供统一基础",
@@ -103,7 +102,7 @@
   },
   "assistant_connection": {
     "title": "连接助手服务",
-    "description": "输入兼容 API Starter Kit 的服务端地址，将此客户端连接到对应部署。",
+    "description": "输入兼容的助手 API 服务地址，将此客户端连接到对应部署。",
     "server_url": "服务端地址",
     "url_placeholder": "https://api.example.com",
     "url_hint": "填写服务端 origin；不要添加路径、查询参数或账号密码。客户端会先检查 /api/v1/health/ready。",

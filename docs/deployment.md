@@ -17,14 +17,16 @@ cp apps/frontend/.env.example apps/frontend/.env
 
 Backend 主要配置：
 
-| 变量                                               | 要求                                                                 |
-| -------------------------------------------------- | -------------------------------------------------------------------- |
-| `APP_KEY`                                          | 用 `openssl rand -hex 32` 生成稳定的高强度密钥；更换会影响加密数据。 |
-| `APP_URL`                                          | Backend 对外 URL。                                                   |
-| `ADMIN_EMAIL`、`ADMIN_PASSWORD`、`ADMIN_FULL_NAME` | 首次初始化管理员；已有同邮箱账号不会重置密码。                       |
-| `DB_USER`、`DB_PASSWORD`、`DB_DATABASE`            | PostgreSQL 凭据；不得与其他密码复用。                                |
-| `CORS_ORIGIN`                                      | 跨域客户端的 origin，多个值以逗号分隔；同源访问由 Nginx 代理。       |
-| `SESSION_DRIVER`、`OPENAPI_DOCS_ENABLED`           | 按部署策略设置；生产环境通常关闭 API 文档。                          |
+| 变量                                               | 要求                                                                   |
+| -------------------------------------------------- | ---------------------------------------------------------------------- |
+| `APP_KEY`                                          | 用 `openssl rand -hex 32` 生成稳定的高强度密钥；更换会影响加密数据。   |
+| `APP_NAME`                                         | 产品展示名，用于 backend 日志、OpenAPI 和 TOTP issuer。                |
+| `APP_URL`                                          | Backend 对外 URL。                                                     |
+| `COMPOSE_PROJECT_NAME`                             | Compose 资源名前缀；首次启动前设置，并行项目使用不同 slug 后保持不变。 |
+| `ADMIN_EMAIL`、`ADMIN_PASSWORD`、`ADMIN_FULL_NAME` | 首次初始化管理员；已有同邮箱账号不会重置密码。                         |
+| `DB_USER`、`DB_PASSWORD`、`DB_DATABASE`            | PostgreSQL 凭据；不得与其他密码复用。                                  |
+| `CORS_ORIGIN`                                      | 跨域客户端的 origin，多个值以逗号分隔；同源访问由 Nginx 代理。         |
+| `SESSION_DRIVER`、`OPENAPI_DOCS_ENABLED`           | 按部署策略设置；生产环境通常关闭 API 文档。                            |
 
 `NODE_ENV`、`HOST` 和 `PORT` 由生产 Compose 设置。OAuth 和 Turnstile 等可选配置见 `.env.example`。LLM、Embedding、ASR、TTS 与 Bot 凭据在系统「Agent 配置」中维护。
 
@@ -32,7 +34,7 @@ Backend 主要配置：
 
 Vite 和 Docker 构建都使用 `apps/frontend/.env`；CI 从示例文件生成该文件。Compose 将 frontend 配置传给构建目标，frontend 容器不读取运行时 `.env`；backend 和 PostgreSQL 从服务级 `env_file` 读取 `apps/backend/.env`。
 
-`VITE_PUBLIC_URL` 必须是带末尾斜线的前端公开 URL；正式部署时改为正式域名。`VITE_API_URL` 留空表示同源 API。其他 `VITE_` 值均会公开给浏览器，修改后需重新构建。Turnstile 需设置 `TURNSTILE_ENABLED`、`TURNSTILE_SECRET_KEY` 和 `VITE_TURNSTILE_SITE_KEY`。
+`VITE_PUBLIC_URL` 必须是带末尾斜线的前端公开 URL；正式部署时改为正式域名。`VITE_API_URL` 留空表示同源 API。Frontend 只从自己的 `.env` 读取 `VITE_PLATFORM_NAME`；backend 只从自己的 `.env` 读取 `APP_NAME`。两者可独立设置，若共享品牌则将它们设为相同值。`VITE_REPOSITORY_URL` 设置用户菜单中的可选仓库链接。其他 `VITE_` 值均会公开给浏览器，修改后需重新构建。Turnstile 需设置 `TURNSTILE_ENABLED`、`TURNSTILE_SECRET_KEY` 和 `VITE_TURNSTILE_SITE_KEY`。
 
 助手 Web 默认端口为 `17070`，使用同源 `/api/` 代理；跨域部署需设置 `VITE_API_URL`、将 Web origin 加入 backend 的 `CORS_ORIGIN`，并使用 HTTPS。嵌入网站时，其 CSP 需允许助手 Web 的 `script-src` 和 `frame-src`，backend CORS 也需允许该 origin。桌面端连接远程 API 需 HTTPS，并将目标平台的 Tauri origin 加入 `CORS_ORIGIN`。客户端详情见[助手 Web](../apps/assistant-web/README.md)、[桌面端](../apps/assistant-desktop/README.md)和[扩展](../apps/assistant-extension/README.md)。
 

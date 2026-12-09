@@ -13,10 +13,12 @@ import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { ApiError, apiUrl } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
+import { useSettingsStore } from '@/stores/settings'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
+const settingsStore = useSettingsStore()
 const { t } = useI18n()
 
 const email = ref('')
@@ -280,7 +282,7 @@ function backToLogin() {
         <div class="starter-login__brand-lockup">
           <img class="starter-login__logo" :src="assistantLogo" alt="" aria-hidden="true" />
           <div>
-            <p class="starter-login__brand-name">{{ t('auth.brand_name') }}</p>
+            <p class="starter-login__brand-name">{{ settingsStore.platformName }}</p>
             <p class="starter-login__brand-tagline">{{ t('auth.brand_tagline') }}</p>
           </div>
         </div>

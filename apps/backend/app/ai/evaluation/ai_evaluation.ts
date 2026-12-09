@@ -1,5 +1,6 @@
 import type { AgentTool } from '#ai/agent'
 import { isAiAgentTerminalToolResult } from '#ai/core/ai_agent_tool_errors'
+import { appName } from '#config/app'
 
 export type AiEvaluationTurn = {
   question: string
@@ -19,7 +20,7 @@ export const aiAssistantEvaluationCases: readonly AiEvaluationCase[] = [
     name: 'knowledge document',
     turns: [
       {
-        question: '找一下 API Starter Kit 所用的技术栈。',
+        question: `找一下 ${appName} 所用的技术栈。`,
         expectedTools: ['search_knowledge_catalog', 'search_knowledge'],
         expectedToolSequence: ['search_knowledge_catalog', 'search_knowledge'],
       },
@@ -29,7 +30,7 @@ export const aiAssistantEvaluationCases: readonly AiEvaluationCase[] = [
     name: 'product guidance',
     turns: [
       {
-        question: '如何启动 API Starter Kit 项目？',
+        question: `如何启动 ${appName} 项目？`,
         expectedTools: ['search_knowledge_catalog', 'search_knowledge'],
         expectedToolSequence: ['search_knowledge_catalog', 'search_knowledge'],
       },

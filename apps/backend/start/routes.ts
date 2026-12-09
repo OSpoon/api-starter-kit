@@ -2,6 +2,7 @@ import router from '@adonisjs/core/services/router'
 import openapi from '@foadonis/openapi/services/main'
 import YAML from 'yaml'
 
+import { appName } from '#config/app'
 import { controllers } from '#generated/controllers'
 import { middleware } from '#start/kernel'
 
@@ -235,7 +236,7 @@ if (process.env.OPENAPI_DOCS_ENABLED === 'true') {
       ...document,
       info: {
         ...document.info,
-        title: 'API Starter Kit',
+        title: appName,
         description: '全量后端 API 文档。受保护的接口仍需提供对应的用户 Bearer Token 或 API Key。',
       },
       paths,

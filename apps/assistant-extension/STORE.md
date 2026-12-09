@@ -6,9 +6,9 @@ submission.
 
 ## Listing
 
-- Name: API Starter Kit AI Assistant
+- Name: AI Assistant
 - Summary: Open the AI assistant from Chrome's side panel.
-- Description: Open the API Starter Kit AI assistant in Chrome's side panel.
+- Description: Open the AI assistant in Chrome's side panel.
 - Category: TODO choose the appropriate store category.
 - Screenshots: TODO add current Chrome Web Store screenshots.
 
@@ -24,7 +24,7 @@ origin storage. It does not read or transmit active-page content.
 
 ### Single purpose
 
-Provide a Chrome side-panel entry point for the API Starter Kit AI assistant.
+Provide a Chrome side-panel entry point for the AI assistant.
 
 ### Permissions justification
 

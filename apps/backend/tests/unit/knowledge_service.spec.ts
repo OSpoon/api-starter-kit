@@ -39,14 +39,7 @@ test.group('knowledge service', () => {
   })
 
   test('extracts multilingual terms without a hard-coded stop-word policy', ({ assert }) => {
-    assert.deepEqual(extractKnowledgeSearchTerms('如何启动 API Starter Kit 项目？'), [
-      '如何',
-      '启动',
-      'api',
-      'starter',
-      'kit',
-      '项目',
-    ])
+    assert.deepEqual(extractKnowledgeSearchTerms('如何启动项目？'), ['如何', '启动', '项目'])
   })
 
   test('splits normalized document text into overlapping chunks', ({ assert }) => {
