@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "usage-receipt",
+  "description": "Allow the receipt window to receive its live data updates.",
+  "windows": ["usage-receipt"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

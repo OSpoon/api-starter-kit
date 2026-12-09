@@ -17,4 +17,6 @@ Production builds package the assistant-web `dist/` output. An API server can be
 
 The packaged app supports email/password and 2FA. GitHub OAuth is hidden until a native callback flow is available. Automatic updates are not configured; releases require platform signing and distribution setup.
 
+The usage summary's receipt action opens a transparent, always-on-top receipt window. macOS raises it above the menu bar and shows it across Spaces; Windows and Linux place the simulated notch at the top center of the primary display's work area. The floating toolbar reuses the Web receipt's theme, replay, copy, download, and close actions.
+
 On macOS, the app declares the microphone usage description for voice recording. Keep Tauri permissions and the Content Security Policy limited to the integrations the app uses. Desktop constraints are in [`AGENTS.md`](AGENTS.md); shared UI and AI behavior are documented in the [assistant-web README](../assistant-web/README.md).
