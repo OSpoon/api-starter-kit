@@ -66,7 +66,7 @@ const router = useRouter()
 const route = useRoute()
 const { t, locale } = useI18n()
 
-const repositoryUrl = 'https://github.com/OSpoon/api-starter-kit'
+const repositoryUrl = import.meta.env.VITE_REPOSITORY_URL?.trim() || ''
 const menuOpen = ref(false)
 const showDevelopmentTools = import.meta.env.DEV
 const colorMode = useColorMode({ attribute: 'class' })
@@ -272,7 +272,7 @@ function setTheme(mode: 'light' | 'dark' | 'auto') {
             </DropdownMenuSub>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem @click="openRepository">
+          <DropdownMenuItem v-if="repositoryUrl" @click="openRepository">
             <svg
               aria-hidden="true"
               class="size-4 fill-current"

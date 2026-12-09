@@ -60,7 +60,6 @@
     "hide_password": "Hide password",
     "logout": "Log out",
     "title": "Login to your account",
-    "brand_name": "API Starter Kit",
     "brand_tagline": "Full-stack business application starter",
     "brand_eyebrow": "Security · governance · observability",
     "brand_headline": "A shared foundation for business systems",
@@ -103,7 +102,7 @@
   },
   "assistant_connection": {
     "title": "Connect the assistant",
-    "description": "Connect this client to a deployment compatible with the API Starter Kit contract.",
+    "description": "Connect this client to a compatible assistant API service.",
     "server_url": "Server URL",
     "url_placeholder": "https://api.example.com",
     "url_hint": "Enter the server origin only; do not include a path, query, or credentials. The client checks /api/v1/health/ready first.",

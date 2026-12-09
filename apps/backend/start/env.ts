@@ -20,6 +20,7 @@ export default await Env.create(new URL('../', import.meta.url), {
   HTTP_BODY_ROUTES: Env.schema.string.optional(),
 
   // App
+  APP_NAME: Env.schema.string.optional(),
   APP_KEY: Env.schema.secret(),
   APP_URL: Env.schema.string({ format: 'url', tld: false }),
 

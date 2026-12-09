@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 
+import { appName } from '#config/app'
 import GithubIdentity from '#models/github_identity'
 import GithubLinkState from '#models/github_link_state'
 import GithubLoginChallenge from '#models/github_login_challenge'
@@ -117,7 +118,7 @@ export async function fetchGithubIdentity(code: string) {
   const headers = {
     Accept: 'application/vnd.github+json',
     Authorization: `Bearer ${tokenPayload.access_token}`,
-    'User-Agent': 'api-starter-kit',
+    'User-Agent': appName,
   }
   const [userResponse, emailsResponse] = await Promise.all([
     fetch(GITHUB_USER_URL, { headers }),

@@ -6,6 +6,7 @@ import { ApiBody, ApiOperation, ApiResponse, ApiSecurity } from '@foadonis/opena
 import { generateSecret, generateURI, verify } from 'otplib'
 import QRCode from 'qrcode'
 
+import { appName } from '#config/app'
 import { twoFactorAuthSchemas } from '#controllers/two_factor_auth/schemas'
 import User from '#models/user'
 import {
@@ -39,7 +40,7 @@ export default class TwoFactorAuthController {
     const otpauth = generateURI({
       secret,
       label: user.email,
-      issuer: 'API Starter Kit',
+      issuer: appName,
     })
     const qrCode = await QRCode.toDataURL(otpauth)
 

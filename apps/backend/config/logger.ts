@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, targets } from '@adonisjs/core/logger'
 import app from '@adonisjs/core/services/app'
 
+import { appName } from '#config/app'
 import env from '#start/env'
 
 const configDirectory = dirname(fileURLToPath(import.meta.url))
@@ -32,7 +33,7 @@ const loggerConfig = defineConfig({
       /**
        * Logger name shown in log records.
        */
-      name: env.get('APP_NAME'),
+      name: appName,
 
       /**
        * Minimum level to output (trace, debug, info, warn, error, fatal).

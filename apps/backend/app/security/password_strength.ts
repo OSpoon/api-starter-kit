@@ -1,3 +1,5 @@
+import { appName } from '#config/app'
+
 export const PASSWORD_MIN_LENGTH = 12
 export const PASSWORD_MAX_LENGTH = 128
 export const PASSWORD_MIN_SCORE = 3
@@ -19,8 +21,7 @@ const COMMON_PASSWORD_BLOCKLIST = new Set(
 
 export function passwordContext(values: Array<string | null | undefined> = []) {
   return [
-    'api starter kit',
-    'API Starter Kit',
+    appName,
     ...values
       .flatMap((value) => String(value ?? '').split(/[\s@._-]+/))
       .map((value) => value.trim())

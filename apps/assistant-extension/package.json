@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Chrome side-panel client for the API Starter Kit AI assistant",
+  "description": "Chrome side-panel client for an AI assistant",
   "engines": {
     "node": ">=24.12.0"
   },

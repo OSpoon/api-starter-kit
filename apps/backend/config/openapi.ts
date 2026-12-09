@@ -1,11 +1,13 @@
 import { defineConfig } from '@foadonis/openapi'
 
+import { appName } from '#config/app'
+
 export default defineConfig({
   ui: 'scalar',
   document: {
     openapi: '3.0.0',
     info: {
-      title: 'API Starter Kit',
+      title: appName,
       version: '0.1.0',
       description: '全栈应用 API，涵盖账户、访问控制、助手、知识库、自动化和外部集成。',
     },

@@ -1,4 +1,5 @@
 import type { AiAgentCapabilityMode } from '#ai/core/ai_agent_tool_context'
+import { appName } from '#config/app'
 
 export interface AiAgentPageContext {
   route: string
@@ -30,7 +31,7 @@ System policy:
 
 const domainPolicies = `
 Domain policies:
-1. For API Starter Kit/repository questions about source, setup, configuration, deployment, routes, features, or workflows, prefer the knowledge base for project documentation; catalog metadata is not evidence. If relevant excerpts are unavailable, use another enabled source that directly addresses the request. If no enabled source can confirm a project-specific fact, say so and keep general guidance clearly separate.
+1. For ${appName}/repository questions about source, setup, configuration, deployment, routes, features, or workflows, prefer the knowledge base for project documentation; catalog metadata is not evidence. If relevant excerpts are unavailable, use another enabled source that directly addresses the request. If no enabled source can confirm a project-specific fact, say so and keep general guidance clearly separate.
 2. Use available OpenAPI operations for current application records, permissions, server health, and resource metrics; use other enabled tools only for their documented source domains.`
 
 function formatPageContext(context?: AiAgentPageContext) {
