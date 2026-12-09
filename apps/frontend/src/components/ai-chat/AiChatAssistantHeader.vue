@@ -10,7 +10,7 @@ import {
   X,
 } from '@lucide/vue'
 import { useTimeoutFn } from '@vueuse/core'
-import { computed, ref, toRefs } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, toRefs } from 'vue'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -22,6 +22,11 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { AiChatUsageSummary } from '@/features/ai/api'
 import AiChatUsageReceipt from '@/features/ai/components/AiChatUsageReceipt.vue'
+import {
+  USAGE_RECEIPT_FAILED_EVENT,
+  USAGE_RECEIPT_REQUEST_EVENT,
+  type UsageReceiptPayload,
+} from '@/features/ai/components/usage-receipt-payload'
 
 import AiChatAssistantAvatar from './AiChatAssistantAvatar.vue'
 
@@ -105,11 +110,36 @@ function scheduleCloseUsagePopover() {
   usageCloseTimer.start()
 }
 
+function handleUsageReceiptFailure() {
+  usageReceiptOpen.value = true
+}
+
 function openUsageReceipt() {
   usageCloseTimer.stop()
   usagePopoverOpen.value = false
+  const handled = !window.dispatchEvent(
+    new CustomEvent<UsageReceiptPayload>(USAGE_RECEIPT_REQUEST_EVENT, {
+      cancelable: true,
+      detail: {
+        title: assistantTitle.value,
+        ownerName: ownerName.value,
+        ownerInitials: ownerInitials.value,
+        usage: usage.value,
+      },
+    })
+  )
+
+  if (handled) return
   usageReceiptOpen.value = true
 }
+
+onMounted(() => {
+  window.addEventListener(USAGE_RECEIPT_FAILED_EVENT, handleUsageReceiptFailure)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener(USAGE_RECEIPT_FAILED_EVENT, handleUsageReceiptFailure)
+})
 
 function selectConversation(id: string | number) {
   emit('selectConversation', id)

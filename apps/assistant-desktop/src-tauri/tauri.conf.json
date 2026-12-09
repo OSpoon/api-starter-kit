@@ -9,6 +9,7 @@
     "frontendDist": "../../assistant-web/dist"
   },
   "app": {
+    "macOSPrivateApi": true,
     "windows": [
       {
         "title": "AI Assistant",
