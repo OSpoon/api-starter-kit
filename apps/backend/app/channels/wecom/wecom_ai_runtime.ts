@@ -10,7 +10,6 @@ export async function createWecomAiRuntime() {
     const adapter = new WecomBotAdapter({
       botId: config.identifier,
       secret: config.secret,
-      tenantId: config.tenantId!,
       wsUrl: config.endpoint,
       onMessage: (message) => bridge.handleMessage(message),
       onMessageStream: (message, emit) => bridge.handleMessageStream(message, emit),

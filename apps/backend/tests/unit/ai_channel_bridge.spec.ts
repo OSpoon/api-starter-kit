@@ -32,7 +32,7 @@ test.group('AI channel bridge', () => {
   test('refuses card actions when the guest principal lookup fails', async ({ assert }) => {
     const adapter: ChannelAdapter = {
       channel: 'wecom',
-      tenantId: 'test-tenant',
+      identityScopeId: 'test-tenant',
       async start() {},
       async stop() {},
       async send() {},

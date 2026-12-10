@@ -9,7 +9,6 @@ export interface ImBot {
   name: string
   channel: ImBotChannel
   identifier: string | null
-  tenantId: string | null
   endpoint: string | null
   cardTemplateId: string | null
   streamingCardTemplateId: string | null
@@ -23,7 +22,6 @@ export interface ImBotInput {
   channel?: ImBotChannel
   identifier: string
   secret?: string
-  tenantId?: string
   endpoint?: string
   cardTemplateId?: string
   streamingCardTemplateId?: string

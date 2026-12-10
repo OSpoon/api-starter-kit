@@ -233,8 +233,6 @@
     "wecom_bot_id": "Bot ID",
     "wecom_bot_id_placeholder": "e.g. bot_123456",
     "wecom_secret": "Bot Secret",
-    "wecom_tenant_id": "Tenant ID",
-    "wecom_tenant_id_placeholder": "e.g. tenant_123456",
     "wecom_ws_url": "WebSocket URL",
     "wecom_ws_url_placeholder": "e.g. wss://example.com/wecom/bot",
     "feishu_title": "Feishu bot",
@@ -462,8 +460,6 @@
     "wecom_secret_placeholder": "Copy the WeCom bot secret",
     "dingtalk_secret_placeholder": "Copy the DingTalk app Client Secret / AppSecret",
     "feishu_secret_placeholder": "Copy the Feishu app secret",
-    "wecom_tenant_id": "Tenant ID",
-    "wecom_tenant_id_placeholder": "Copy the enterprise Tenant ID",
     "wecom_endpoint": "WebSocket URL (optional)",
     "wecom_endpoint_placeholder": "Enter a custom WebSocket URL",
     "feishu_endpoint": "Service domain (optional)",
@@ -492,8 +488,7 @@
     "validation": {
       "name_required": "Enter a bot name",
       "identifier_required": "Enter an app identifier",
-      "secret_required": "Enter a secret",
-      "tenant_required": "Enter a tenant ID"
+      "secret_required": "Enter a secret"
     }
   },
   "nav": {

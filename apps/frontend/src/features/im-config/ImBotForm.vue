@@ -40,7 +40,6 @@ function createSchema(translate: Composer['t']) {
       channel: z.enum(['wecom', 'feishu', 'dingtalk']),
       identifier: z.string().trim().max(160),
       secret: z.string().trim(),
-      tenantId: z.string().trim(),
       endpoint: z.string().trim(),
       cardTemplateId: z.string().trim(),
       streamingCardTemplateId: z.string().trim(),
@@ -67,13 +66,6 @@ function createSchema(translate: Composer['t']) {
           message: translate('im_config.validation.secret_required'),
         })
       }
-      if (!props.bot && values.channel === 'wecom' && !values.tenantId) {
-        context.addIssue({
-          code: 'custom',
-          path: ['tenantId'],
-          message: translate('im_config.validation.tenant_required'),
-        })
-      }
     })
 }
 
@@ -85,7 +77,6 @@ const form = useForm({
     channel: 'wecom' as ImBotChannel,
     identifier: '',
     secret: '',
-    tenantId: '',
     endpoint: '',
     cardTemplateId: '',
     streamingCardTemplateId: '',
@@ -102,7 +93,6 @@ watch(
         channel: bot?.channel ?? 'wecom',
         identifier: bot?.identifier ?? '',
         secret: '',
-        tenantId: bot?.tenantId ?? '',
         endpoint: bot?.endpoint ?? '',
         cardTemplateId: bot?.cardTemplateId ?? '',
         streamingCardTemplateId: bot?.streamingCardTemplateId ?? '',
@@ -122,7 +112,6 @@ const onSubmit = form.handleSubmit((values) => {
     channel: props.bot ? undefined : values.channel,
     identifier: values.identifier,
     secret: values.secret || undefined,
-    tenantId: values.channel === 'wecom' ? values.tenantId : undefined,
     endpoint: values.channel === 'dingtalk' ? undefined : values.endpoint,
     cardTemplateId: values.channel === 'dingtalk' ? values.cardTemplateId : undefined,
     streamingCardTemplateId:
@@ -206,25 +195,6 @@ const onSubmit = form.handleSubmit((values) => {
                     bot
                       ? t('im_config.keep_existing')
                       : t(`im_config.${form.values.channel}_secret_placeholder`)
-                  "
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          </FormField>
-        </div>
-
-        <div v-if="form.values.channel === 'wecom'" class="min-w-0 md:col-span-2">
-          <FormField v-slot="{ componentField }" name="tenantId" :validate-on-blur="false">
-            <FormItem>
-              <FormLabel>{{ t('im_config.wecom_tenant_id') }}</FormLabel>
-              <FormControl>
-                <Input
-                  v-bind="componentField"
-                  :placeholder="
-                    bot
-                      ? t('im_config.keep_existing_optional')
-                      : t('im_config.wecom_tenant_id_placeholder')
                   "
                 />
               </FormControl>

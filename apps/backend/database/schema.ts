@@ -832,7 +832,6 @@ export class ImBotSchema extends BaseModel {
     'name',
     'secret',
     'streamingCardTemplateId',
-    'tenantId',
     'updatedAt',
   ] as const
   $columns = ImBotSchema.$columns
@@ -858,8 +857,6 @@ export class ImBotSchema extends BaseModel {
   declare secret: string | null
   @column()
   declare streamingCardTemplateId: string | null
-  @column()
-  declare tenantId: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
 }

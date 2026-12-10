@@ -77,8 +77,9 @@ AiChannelBridge
 | ------------- | ------------------------------------------------------------------ |
 | Bot ID        | 企微机器人后台获取的机器人 ID                                      |
 | Bot Secret    | 企微机器人后台获取的 Secret，后端加密保存                          |
-| Tenant ID     | 企业/租户标识；按企业微信机器人配置填写                            |
 | WebSocket URL | 长连接地址；通常使用官方默认地址，私有部署按企业后台提供的地址填写 |
+
+身份绑定和会话隔离使用各机器人配置的唯一标识：企业微信 Bot ID、飞书 App ID、钉钉 Client ID。同一企业配置多个机器人或应用时，每个实例需要分别绑定账号。
 
 ### 飞书字段
 
@@ -106,7 +107,7 @@ pnpm --dir apps/backend exec node ace migration:status
 ## 5. 企业微信配置
 
 1. 在企业微信管理后台创建或打开智能机器人。
-2. 进入智能机器人 API 配置，取得 Bot ID、Secret、Tenant ID 和 WebSocket 地址。
+2. 进入智能机器人 API 配置，取得 Bot ID、Secret 和 WebSocket 地址。
 3. 在本系统「Agent管理 → Bot 渠道」新增企业微信机器人，填写名称和对应凭据。
 4. 启动企业微信 Bot worker；平台下启用的机器人由同一 worker 进程分别连接。
 5. 向机器人发送消息，首次回复会包含一次性绑定码。
@@ -225,10 +226,10 @@ worker 会保持运行并等待；如果 PostgreSQL 监听连接断开，worker 
 
 ## 9. 统一绑定与权限模型
 
-绑定记录由渠道、租户和外部用户身份共同确定：
+绑定记录由渠道、机器人/应用实例标识和外部用户身份共同确定：
 
 ```text
-channel + externalTenantId + externalUserId → system user
+channel + externalTenantId（机器人/应用 ID） + externalUserId → system user
 ```
 
 多个渠道身份可以绑定到同一系统用户。绑定后，私聊沿用该用户的权限、查询范围和确认流程；外部渠道不能自行授予系统权限。MCP 工具目前不提供给 IM Bot。

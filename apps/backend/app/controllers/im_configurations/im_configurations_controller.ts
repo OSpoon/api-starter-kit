@@ -76,9 +76,6 @@ export default class ImConfigurationsController {
   @ApiResponse({ status: 422, description: '机器人配置无效', schema: errorResponseSchema })
   async store(ctx: HttpContext) {
     const payload = await ctx.request.validateUsing(createImBotValidator)
-    if (payload.channel === 'wecom' && !payload.tenantId) {
-      return ctx.response.unprocessableEntity({ message: '企业微信机器人必须填写企业标识' })
-    }
     try {
       const bot = await createImBot(payload)
       await recordAuditEvent(ctx, {
@@ -117,9 +114,8 @@ export default class ImConfigurationsController {
     const bot = await ImBot.findOrFail(Number(id))
     const identifier = payload.identifier?.trim() || bot.identifier
     const secret = payload.secret?.trim() ? payload.secret : bot.secret
-    const tenantId = payload.tenantId?.trim() || bot.tenantId
     const enabled = payload.enabled ?? bot.enabled
-    if (enabled && (!identifier || !secret || (bot.channel === 'wecom' && !tenantId))) {
+    if (enabled && (!identifier || !secret)) {
       return response.unprocessableEntity({ message: '启用机器人需要完整的应用凭据' })
     }
     try {

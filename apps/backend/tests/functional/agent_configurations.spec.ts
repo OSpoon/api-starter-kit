@@ -970,7 +970,6 @@ test.group('Agent configuration', (group) => {
         channel: 'wecom',
         identifier: `wecom-bot-${marker}`,
         secret: 'wecom-secret',
-        tenantId: 'wecom-tenant',
       })
     wecom.assertStatus(201)
     const feishu = await client

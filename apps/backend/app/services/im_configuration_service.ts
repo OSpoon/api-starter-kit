@@ -10,7 +10,6 @@ export type ImBotInput = {
   channel?: ChannelName
   identifier?: string | null
   secret?: string | null
-  tenantId?: string | null
   endpoint?: string | null
   cardTemplateId?: string | null
   streamingCardTemplateId?: string | null
@@ -27,7 +26,6 @@ function serializeImBot(bot: ImBot) {
     name: bot.name,
     channel: bot.channel,
     identifier: bot.identifier,
-    tenantId: bot.tenantId,
     endpoint: bot.endpoint,
     cardTemplateId: bot.cardTemplateId,
     streamingCardTemplateId: bot.streamingCardTemplateId,
@@ -62,7 +60,6 @@ export async function createImBot(input: ImBotInput) {
     channel: input.channel!,
     identifier: input.identifier?.trim() || null,
     secret: encryptSecret(input.secret),
-    tenantId: input.tenantId?.trim() || null,
     endpoint: input.endpoint?.trim() || null,
     cardTemplateId: input.cardTemplateId?.trim() || null,
     streamingCardTemplateId: input.streamingCardTemplateId?.trim() || null,
@@ -77,7 +74,6 @@ export async function updateImBot(bot: ImBot, input: ImBotInput) {
   let runtimeChanged = false
   for (const field of [
     'identifier',
-    'tenantId',
     'endpoint',
     'cardTemplateId',
     'streamingCardTemplateId',
@@ -109,14 +105,13 @@ export async function listRuntimeImBots(channel: ChannelName) {
     } catch (error) {
       logger.error({ err: error, botId: bot.id }, 'Unable to decrypt IM bot secret')
     }
-    if (!bot.identifier || !secret || (channel === 'wecom' && !bot.tenantId)) return []
+    if (!bot.identifier || !secret) return []
     return [
       {
         id: String(bot.id),
         name: bot.name,
         identifier: bot.identifier,
         secret,
-        tenantId: bot.tenantId ?? undefined,
         endpoint: bot.endpoint ?? undefined,
         cardTemplateId: bot.cardTemplateId ?? undefined,
         streamingCardTemplateId: bot.streamingCardTemplateId ?? undefined,
