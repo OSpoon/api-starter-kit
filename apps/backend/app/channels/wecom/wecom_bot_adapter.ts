@@ -19,7 +19,6 @@ import { LatestContentStream } from '#channels/latest_content_stream'
 import { getAiChatImageValidationMessage } from '#services/ai_chat_image_service'
 
 export interface WecomBotAdapterOptions {
-  tenantId: string
   botId: string
   secret: string
   wsUrl?: string
@@ -82,7 +81,7 @@ export function createWecomConfirmationCard(
  */
 export class WecomBotAdapter implements ChannelAdapter {
   readonly channel = 'wecom' as const
-  readonly tenantId: string
+  readonly identityScopeId: string
   private readonly log = logger.child({ channel: this.channel })
   private readonly sdkLog = this.log.child({ component: 'wecom_sdk' })
   private readonly client: InstanceType<typeof AiBot.WSClient>
@@ -91,7 +90,7 @@ export class WecomBotAdapter implements ChannelAdapter {
   private rejectStartup: ((error: Error) => void) | null = null
 
   constructor(private readonly options: WecomBotAdapterOptions) {
-    this.tenantId = options.tenantId
+    this.identityScopeId = options.botId
     this.logger = options.logger ?? {
       debug: () => undefined,
       info: (message) => this.sdkLog.info(message),
@@ -335,7 +334,7 @@ export class WecomBotAdapter implements ChannelAdapter {
     return {
       channel: this.channel,
       conversationType: body.chatid ? 'group' : 'direct',
-      externalTenantId: this.options.tenantId,
+      externalTenantId: this.identityScopeId,
       externalUserId,
       conversationKey: body.chatid ?? externalUserId,
       messageId: body.msgid,
@@ -362,7 +361,7 @@ export class WecomBotAdapter implements ChannelAdapter {
       await this.send(
         {
           channel: this.channel,
-          externalTenantId: this.options.tenantId,
+          externalTenantId: this.identityScopeId,
           conversationKey: message.conversationKey,
         },
         reply
@@ -376,7 +375,7 @@ export class WecomBotAdapter implements ChannelAdapter {
       await this.send(
         {
           channel: this.channel,
-          externalTenantId: this.options.tenantId,
+          externalTenantId: this.identityScopeId,
           conversationKey: message.conversationKey,
         },
         { kind: 'text', content: '本次请求处理失败，请稍后重试。' }
@@ -391,7 +390,7 @@ export class WecomBotAdapter implements ChannelAdapter {
     await this.send(
       {
         channel: this.channel,
-        externalTenantId: this.options.tenantId,
+        externalTenantId: this.identityScopeId,
         conversationKey: body.chatid ?? userId,
       },
       {
@@ -531,7 +530,7 @@ export class WecomBotAdapter implements ChannelAdapter {
         await this.send(
           {
             channel: this.channel,
-            externalTenantId: this.options.tenantId,
+            externalTenantId: this.identityScopeId,
             conversationKey,
           },
           message
@@ -559,7 +558,7 @@ export class WecomBotAdapter implements ChannelAdapter {
     const reply = await this.options.onMessage({
       channel: this.channel,
       conversationType: body.chatid ? 'group' : 'direct',
-      externalTenantId: this.options.tenantId,
+      externalTenantId: this.identityScopeId,
       externalUserId: body.from.userid,
       conversationKey: body.chatid ?? body.from.userid,
       messageId: body.msgid,
@@ -576,7 +575,7 @@ export class WecomBotAdapter implements ChannelAdapter {
       await this.send(
         {
           channel: this.channel,
-          externalTenantId: this.options.tenantId,
+          externalTenantId: this.identityScopeId,
           conversationKey: body.chatid ?? body.from.userid,
         },
         reply
@@ -612,13 +611,13 @@ export class WecomBotAdapter implements ChannelAdapter {
       actionKey: event.event_key,
       taskId: event.task_id,
       channel: this.channel,
-      externalTenantId: this.tenantId,
+      externalTenantId: this.identityScopeId,
     })
     if (reply) {
       await this.send(
         {
           channel: this.channel,
-          externalTenantId: this.options.tenantId,
+          externalTenantId: this.identityScopeId,
           conversationKey: body.chatid ?? body.from.userid,
         },
         reply

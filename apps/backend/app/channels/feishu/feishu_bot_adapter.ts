@@ -23,7 +23,6 @@ import { getAudioMimeType, transcribeAudio } from '#services/ai_speech_service'
 export interface FeishuBotAdapterOptions {
   appId: string
   secret: string
-  tenantId?: string
   domain?: string
   onMessage: (message: NormalizedInboundMessage) => Promise<OutboundMessage | void>
   onMessageStream?: (
@@ -41,7 +40,6 @@ type FeishuSdkLogger = NonNullable<ConstructorParameters<typeof Lark.EventDispat
 interface FeishuCardActionEvent {
   action?: { value?: unknown }
   operator?: { open_id?: string }
-  tenant_key?: string
   context?: { open_chat_id?: string }
   open_chat_id?: string
 }
@@ -162,7 +160,7 @@ export function getSafeFeishuErrorDetails(error: unknown) {
 
 export class FeishuBotAdapter implements ChannelAdapter {
   readonly channel = 'feishu' as const
-  readonly tenantId: string
+  readonly identityScopeId: string
   private readonly log = logger.child({ channel: this.channel })
   private readonly sdkLog = this.log.child({ component: 'feishu_sdk' })
   private readonly client: Lark.Client
@@ -174,7 +172,7 @@ export class FeishuBotAdapter implements ChannelAdapter {
   private readonly handledMessageIds = new Map<string, number>()
 
   constructor(private readonly options: FeishuBotAdapterOptions) {
-    this.tenantId = options.tenantId ?? 'feishu'
+    this.identityScopeId = options.appId
     this.sdkLogger = {
       trace: () => undefined,
       debug: () => undefined,
@@ -328,7 +326,7 @@ export class FeishuBotAdapter implements ChannelAdapter {
         await this.send(
           {
             channel: this.channel,
-            externalTenantId: event.tenant_key ?? this.tenantId,
+            externalTenantId: this.identityScopeId,
             conversationKey: event.message.chat_id,
           },
           { kind: 'text', content: '目前每条消息只支持一张图片，请拆开发送。' }
@@ -340,7 +338,7 @@ export class FeishuBotAdapter implements ChannelAdapter {
         await this.send(
           {
             channel: this.channel,
-            externalTenantId: event.tenant_key ?? this.tenantId,
+            externalTenantId: this.identityScopeId,
             conversationKey: event.message.chat_id,
           },
           { kind: 'text', content: '未能读取图片，请重新发送。' }
@@ -369,7 +367,7 @@ export class FeishuBotAdapter implements ChannelAdapter {
         await this.send(
           {
             channel: this.channel,
-            externalTenantId: event.tenant_key ?? this.tenantId,
+            externalTenantId: this.identityScopeId,
             conversationKey: event.message.chat_id,
           },
           {
@@ -384,7 +382,7 @@ export class FeishuBotAdapter implements ChannelAdapter {
       await this.send(
         {
           channel: this.channel,
-          externalTenantId: event.tenant_key ?? this.tenantId,
+          externalTenantId: this.identityScopeId,
           conversationKey: event.message.chat_id,
         },
         { kind: 'text', content: '未能读取图片，请重新发送。' }
@@ -407,7 +405,7 @@ export class FeishuBotAdapter implements ChannelAdapter {
         await this.send(
           {
             channel: this.channel,
-            externalTenantId: event.tenant_key ?? this.tenantId,
+            externalTenantId: this.identityScopeId,
             conversationKey: event.message.chat_id,
           },
           { kind: 'text', content: '语音转写失败，请稍后重试。' }
@@ -419,7 +417,7 @@ export class FeishuBotAdapter implements ChannelAdapter {
     const message: NormalizedInboundMessage = {
       channel: this.channel,
       conversationType: event.message.chat_type === 'group' ? 'group' : 'direct',
-      externalTenantId: event.tenant_key ?? this.tenantId,
+      externalTenantId: this.identityScopeId,
       externalUserId: senderId,
       conversationKey: event.message.chat_id,
       messageId: event.message.message_id,
@@ -611,7 +609,7 @@ export class FeishuBotAdapter implements ChannelAdapter {
 
     const reply = await this.options.onTemplateCardEvent?.({
       channel: this.channel,
-      externalTenantId: event.tenant_key ?? this.tenantId,
+      externalTenantId: this.identityScopeId,
       externalUserId,
       conversationKey,
       actionKey,
@@ -622,7 +620,7 @@ export class FeishuBotAdapter implements ChannelAdapter {
       await this.send(
         {
           channel: this.channel,
-          externalTenantId: event.tenant_key ?? this.tenantId,
+          externalTenantId: this.identityScopeId,
           conversationKey,
         },
         reply

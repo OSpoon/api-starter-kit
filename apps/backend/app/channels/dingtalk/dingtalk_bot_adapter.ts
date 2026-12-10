@@ -88,13 +88,14 @@ function formatDingTalkError(status: number, result: Record<string, unknown>) {
 
 export class DingTalkBotAdapter implements ChannelAdapter {
   readonly channel = 'dingtalk' as const
-  readonly tenantId = 'dingtalk'
+  readonly identityScopeId: string
   private readonly log = logger.child({ channel: this.channel })
   private readonly client: DWClient
   private readonly conversations = new Map<string, CachedConversation>()
   private started = false
 
   constructor(private readonly options: DingTalkBotAdapterOptions) {
+    this.identityScopeId = options.clientId
     // shortcut: DingTalk SDK writes connection logs to console; revisit when it exposes logger injection.
     this.client = new DWClient({
       clientId: options.clientId,
@@ -191,8 +192,7 @@ export class DingTalkBotAdapter implements ChannelAdapter {
     }
     this.conversations.set(conversationKey, {
       message,
-      externalTenantId:
-        event.headers.eventCorpId || message.chatbotCorpId || message.senderCorpId || this.tenantId,
+      externalTenantId: this.identityScopeId,
       expiresAt: normalizeSessionWebhookExpiry(message.sessionWebhookExpiredTime),
     })
     const messageContent =
@@ -294,8 +294,7 @@ export class DingTalkBotAdapter implements ChannelAdapter {
     const normalized: NormalizedInboundMessage = {
       channel: this.channel,
       conversationType: message.conversationType === '2' ? 'group' : 'direct',
-      externalTenantId:
-        event.headers.eventCorpId || message.chatbotCorpId || message.senderCorpId || this.tenantId,
+      externalTenantId: this.identityScopeId,
       externalUserId,
       conversationKey,
       messageId: message.msgId,
@@ -427,10 +426,7 @@ export class DingTalkBotAdapter implements ChannelAdapter {
       this.readString(params.externalUserId) ??
       this.readString(body.senderStaffId) ??
       this.readString(body.userId)
-    const externalTenantId =
-      this.readString(params.externalTenantId) ??
-      this.readString(event.headers.eventCorpId) ??
-      this.tenantId
+    const externalTenantId = this.identityScopeId
     if (!actionKey || !taskId || !conversationKey || !externalUserId) {
       this.client.socketCallBackResponse(event.headers.messageId, EventAck.SUCCESS)
       this.log.warn(

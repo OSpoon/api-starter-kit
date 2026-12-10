@@ -53,7 +53,7 @@ export type OutboundMessage = TextOutboundMessage | ConfirmationOutboundMessage
 
 export interface ChannelAdapter {
   readonly channel: ChannelName
-  readonly tenantId: string
+  readonly identityScopeId: string
   start(): Promise<void>
   stop(): Promise<void>
   send(target: ChannelTarget, message: OutboundMessage): Promise<void>

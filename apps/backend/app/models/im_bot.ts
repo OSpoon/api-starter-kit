@@ -22,9 +22,6 @@ export default class ImBot extends BaseModel {
   declare secret: string | null
 
   @column()
-  declare tenantId: string | null
-
-  @column()
   declare endpoint: string | null
 
   @column()

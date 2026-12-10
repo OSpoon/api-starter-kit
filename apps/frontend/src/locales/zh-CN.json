@@ -233,8 +233,6 @@
     "wecom_bot_id": "机器人 Bot ID",
     "wecom_bot_id_placeholder": "例如：bot_123456",
     "wecom_secret": "机器人 Secret",
-    "wecom_tenant_id": "企业 Tenant ID",
-    "wecom_tenant_id_placeholder": "例如：tenant_123456",
     "wecom_ws_url": "WebSocket 地址",
     "wecom_ws_url_placeholder": "例如：wss://example.com/wecom/bot",
     "feishu_title": "飞书机器人",
@@ -462,8 +460,6 @@
     "wecom_secret_placeholder": "复制企业微信机器人 Secret",
     "dingtalk_secret_placeholder": "复制钉钉应用 Client Secret / AppSecret",
     "feishu_secret_placeholder": "复制飞书应用 App Secret",
-    "wecom_tenant_id": "企业 Tenant ID",
-    "wecom_tenant_id_placeholder": "复制企业 Tenant ID",
     "wecom_endpoint": "WebSocket 地址（可选）",
     "wecom_endpoint_placeholder": "填写自定义 WebSocket 地址",
     "feishu_endpoint": "服务域名（可选）",
@@ -492,8 +488,7 @@
     "validation": {
       "name_required": "请输入机器人名称",
       "identifier_required": "请输入应用标识",
-      "secret_required": "请输入密钥",
-      "tenant_required": "请输入企业 Tenant ID"
+      "secret_required": "请输入密钥"
     }
   },
   "nav": {
