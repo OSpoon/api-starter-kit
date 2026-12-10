@@ -3,7 +3,6 @@ import { test } from '@japa/runner'
 import { buildKnowledgeSearchAuditMetadata } from '#services/knowledge_audit'
 import {
   buildKnowledgeCatalogText,
-  buildSemanticKnowledgeChunks,
   extractKnowledgeSearchTerms,
   splitKnowledgeContent,
 } from '#services/knowledge_service'
@@ -42,31 +41,23 @@ test.group('knowledge service', () => {
     assert.deepEqual(extractKnowledgeSearchTerms('如何启动项目？'), ['如何', '启动', '项目'])
   })
 
-  test('splits normalized document text into overlapping chunks', ({ assert }) => {
+  test('splits document text into overlapping chunks', async ({ assert }) => {
     const content = Array.from({ length: 80 }, (_, index) => `word${index + 1}`).join(' ')
-    const chunks = splitKnowledgeContent(content, 100, 20)
+    const chunks = await splitKnowledgeContent(content, 100, 20)
 
     assert.isAbove(chunks.length, 1)
     assert.equal(chunks[0].startsWith('word1 word2'), true)
     assert.include(chunks[1], chunks[0].split(' ').at(-1)!)
   })
 
-  test('uses a semantic discontinuity as a chunk boundary', ({ assert }) => {
-    const chunks = buildSemanticKnowledgeChunks({
-      units: [
-        { content: '第一段介绍账号登录和密码管理。', forceBoundaryBefore: true },
-        { content: '用户可以在个人资料中修改密码。', forceBoundaryBefore: false },
-        { content: '现在开始说明订单发货和物流追踪。', forceBoundaryBefore: false },
-        { content: '订单页面会显示承运商和物流状态。', forceBoundaryBefore: false },
-      ],
-      distances: [0.01, 0.85, 0.02],
-      maxLength: 90,
-      overlap: 0,
-      breakpointPercentile: 75,
-    })
+  test('splits long Chinese text at paragraph and sentence boundaries', async ({ assert }) => {
+    const firstParagraph = '账号登录和密码管理。'.repeat(12)
+    const secondParagraph = '订单发货和物流追踪。'.repeat(12)
+    const chunks = await splitKnowledgeContent(`${firstParagraph}\n\n${secondParagraph}`, 100, 20)
 
-    assert.lengthOf(chunks, 2)
-    assert.include(chunks[0], '修改密码')
-    assert.include(chunks[1], '订单发货')
+    assert.isAbove(chunks.length, 2)
+    assert.isTrue(chunks.every((chunk) => chunk.length <= 100))
+    assert.include(chunks.join(''), '账号登录和密码管理')
+    assert.include(chunks.join(''), '订单发货和物流追踪')
   })
 })

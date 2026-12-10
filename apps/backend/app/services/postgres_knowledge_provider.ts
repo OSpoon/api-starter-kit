@@ -2,11 +2,9 @@ import db from '@adonisjs/lucid/services/db'
 import OpenAI from 'openai'
 
 import {
-  buildSemanticKnowledgeChunks,
   extractKnowledgeSearchTerms,
-  semanticChunkingOptions,
+  knowledgeChunkingOptions,
   splitKnowledgeContent,
-  splitSemanticUnits,
 } from '#services/knowledge_chunking'
 import type {
   KnowledgeCatalogSearchResult,
@@ -97,37 +95,10 @@ async function embedQuery(query: string) {
   return vectorLiteral(response.data[0]?.embedding ?? [])
 }
 
-function cosineDistance(left: number[], right: number[]) {
-  let dot = 0
-  let leftMagnitude = 0
-  let rightMagnitude = 0
-  for (const [index, value] of left.entries()) {
-    dot += value * right[index]
-    leftMagnitude += value * value
-    rightMagnitude += right[index] * right[index]
-  }
-  if (!leftMagnitude || !rightMagnitude) return 0
-  return 1 - dot / Math.sqrt(leftMagnitude * rightMagnitude)
-}
-
 export default class PostgresKnowledgeProvider implements KnowledgeProvider {
   async prepareDocument(content: string) {
-    const units = splitSemanticUnits(content)
-    if (!units.length) return []
-    if (units.length === 1) {
-      const { maxLength, overlap } = semanticChunkingOptions()
-      return splitKnowledgeContent(units[0].content, maxLength, overlap)
-    }
-
-    const vectors = await embedVectors(units.map((unit) => unit.content))
-    const distances = vectors
-      .slice(1)
-      .map((vector, index) => cosineDistance(vectors[index], vector))
-    return buildSemanticKnowledgeChunks({
-      units,
-      distances,
-      ...semanticChunkingOptions(),
-    })
+    const { maxLength, overlap } = knowledgeChunkingOptions()
+    return splitKnowledgeContent(content, maxLength, overlap)
   }
 
   async indexDocument(input: { documentId: number; chunks: string[]; catalogText: string }) {
