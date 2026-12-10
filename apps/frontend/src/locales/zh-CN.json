@@ -523,7 +523,7 @@
     "skill_picker_empty": "没有匹配的已启用技能",
     "skill_picker_failed": "技能列表加载失败，请关闭后重试",
     "sources": {
-      "count": "已引用 {count} 个来源"
+      "open": "查看引用来源"
     },
     "input_placeholder_while_generating": "输入补充要求…",
     "send_message": "发送消息",

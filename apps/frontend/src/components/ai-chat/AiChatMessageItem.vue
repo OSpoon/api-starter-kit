@@ -5,13 +5,13 @@ import { onBeforeUnmount } from 'vue'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Message, MessageContent } from '@/components/ui/message'
 import {
   Trace,
   TraceCollapsible,
   TraceCollapsibleContent,
-  TraceCollapsibleTrigger,
   TraceDescription,
   TraceIcon,
   TraceLine,
@@ -374,95 +374,111 @@ function canRetryMessage(message: AiChatMessageItemData) {
       </Dialog>
       <AiChatMessageTimeline :message="message" :current-time="currentTime" />
       <TraceCollapsible
-        v-if="message.role === 'assistant' && message.citations?.length"
-        class="mt-1 rounded-md bg-muted/20 text-xs"
+        v-if="showMessageActions && message.id !== 'welcome' && getMessageContent(message)"
+        class="mt-1"
       >
-        <TraceCollapsibleTrigger class="w-full px-2.5 py-1.5">
-          <TraceLine class="w-full">
-            <TraceIcon><BookOpen /></TraceIcon>
-            <TraceTitle>
-              {{ t('ai_chat.sources.count', { count: message.citations.length }) }}
-            </TraceTitle>
-          </TraceLine>
-        </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent>
-          <Trace class="gap-1">
-            <TraceLine
-              v-for="citation in message.citations"
-              :key="`${citation.documentId}:${citation.chunkId}`"
-              class="w-full items-start"
-            >
-              <TraceIcon><BookOpen /></TraceIcon>
-              <div class="min-w-0 flex-1 space-y-0.5">
-                <TraceTitle :title="citation.title">{{ citation.title }}</TraceTitle>
-                <TraceDescription class="min-w-0 flex-1 shrink break-words whitespace-normal">
-                  {{ citation.excerpt }}
-                </TraceDescription>
-              </div>
-            </TraceLine>
-          </Trace>
+        <div
+          class="relative z-10 flex h-8 items-center gap-1 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100"
+          :class="message.role === 'user' ? 'justify-end' : 'justify-start'"
+        >
+          <template v-if="message.role === 'assistant' && message.citations?.length">
+            <CollapsibleTrigger as-child>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                class="text-muted-foreground"
+                :title="t('ai_chat.sources.open')"
+                :aria-label="t('ai_chat.sources.open')"
+              >
+                <BookOpen class="size-3.5" aria-hidden="true" />
+              </Button>
+            </CollapsibleTrigger>
+          </template>
+          <span v-if="speechTooLong" class="text-xs text-muted-foreground" role="status">
+            {{ t('ai_chat.speech.too_long') }}
+          </span>
+          <Button
+            v-else-if="speechContent && !speechAudioUrl"
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            class="text-muted-foreground"
+            :title="t('ai_chat.speech.read')"
+            :aria-label="t('ai_chat.speech.read')"
+            :disabled="speechLoading"
+            @click="requestSpeech"
+          >
+            <LoaderCircle v-if="speechLoading" class="size-3.5 animate-spin" />
+            <Volume2 v-else class="size-3.5" />
+          </Button>
+          <span v-if="speechLoading" class="text-xs text-muted-foreground" role="status">
+            {{ t('ai_chat.speech.generating') }}
+          </span>
+          <span v-else-if="speechFailed" class="text-xs text-destructive" role="status">
+            {{ t('ai_chat.speech.failed') }}
+          </span>
+          <audio
+            v-if="speechAudioUrl"
+            :src="speechAudioUrl"
+            controls
+            class="ai-chat-speech-player"
+            :aria-label="t('ai_chat.speech.player_label')"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            class="text-muted-foreground"
+            :title="t('ai_chat.copy_message')"
+            :aria-label="t('ai_chat.copy_message')"
+            @click="$emit('copy', { ...message, content: getMessageContent(message) })"
+          >
+            <Copy class="size-3.5" />
+          </Button>
+          <Button
+            v-if="canRetryMessage(message)"
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            class="text-muted-foreground"
+            :title="t('ai_chat.retry_message')"
+            :aria-label="t('ai_chat.retry_message')"
+            :disabled="loading"
+            @click="$emit('retry', message)"
+          >
+            <RotateCcw class="size-3.5" />
+          </Button>
+        </div>
+        <TraceCollapsibleContent
+          v-if="message.role === 'assistant' && message.citations?.length"
+          class="my-0 ml-0 border-0 p-0"
+        >
+          <div
+            class="max-h-[180px] overflow-y-auto overscroll-contain rounded-md border border-border/60 bg-muted/20 px-2.5 py-2"
+          >
+            <Trace class="gap-1 text-xs">
+              <TraceLine
+                v-for="citation in message.citations"
+                :key="`${citation.documentId}:${citation.chunkId}`"
+                class="w-full items-start text-xs"
+              >
+                <TraceIcon><BookOpen class="size-3" /></TraceIcon>
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <TraceTitle :title="citation.title" class="text-xs">{{
+                    citation.title
+                  }}</TraceTitle>
+                  <TraceDescription
+                    class="min-w-0 flex-1 shrink text-xs break-words whitespace-normal"
+                  >
+                    {{ citation.excerpt }}
+                  </TraceDescription>
+                </div>
+              </TraceLine>
+            </Trace>
+          </div>
         </TraceCollapsibleContent>
       </TraceCollapsible>
-      <div
-        v-if="showMessageActions && message.id !== 'welcome' && getMessageContent(message)"
-        class="relative z-10 flex h-8 items-center gap-1 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100"
-        :class="message.role === 'user' ? 'justify-end' : 'justify-start'"
-      >
-        <span v-if="speechTooLong" class="text-xs text-muted-foreground" role="status">
-          {{ t('ai_chat.speech.too_long') }}
-        </span>
-        <Button
-          v-else-if="speechContent && !speechAudioUrl"
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          class="text-muted-foreground"
-          :title="t('ai_chat.speech.read')"
-          :aria-label="t('ai_chat.speech.read')"
-          :disabled="speechLoading"
-          @click="requestSpeech"
-        >
-          <LoaderCircle v-if="speechLoading" class="size-3.5 animate-spin" />
-          <Volume2 v-else class="size-3.5" />
-        </Button>
-        <span v-if="speechLoading" class="text-xs text-muted-foreground" role="status">
-          {{ t('ai_chat.speech.generating') }}
-        </span>
-        <span v-else-if="speechFailed" class="text-xs text-destructive" role="status">
-          {{ t('ai_chat.speech.failed') }}
-        </span>
-        <audio
-          v-if="speechAudioUrl"
-          :src="speechAudioUrl"
-          controls
-          class="ai-chat-speech-player"
-          :aria-label="t('ai_chat.speech.player_label')"
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          class="text-muted-foreground"
-          :title="t('ai_chat.copy_message')"
-          :aria-label="t('ai_chat.copy_message')"
-          @click="$emit('copy', { ...message, content: getMessageContent(message) })"
-        >
-          <Copy class="size-3.5" />
-        </Button>
-        <Button
-          v-if="canRetryMessage(message)"
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          class="text-muted-foreground"
-          :title="t('ai_chat.retry_message')"
-          :aria-label="t('ai_chat.retry_message')"
-          :disabled="loading"
-          @click="$emit('retry', message)"
-        >
-          <RotateCcw class="size-3.5" />
-        </Button>
-      </div>
     </MessageContent>
   </Message>
 </template>
