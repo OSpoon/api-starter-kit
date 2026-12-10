@@ -62,7 +62,10 @@ export default class LlmConfigurationsController {
     return response.type(getAudioMimeType(`reference.${reference.extension}`)).send(reference.audio)
   }
 
-  @ApiOperation({ summary: '更新 OpenAI 对话模型及其他 AI 服务配置' })
+  @ApiOperation({
+    summary: '更新指定 AI 模型配置',
+    description: '根据 service 更新对应模型；其他模型配置保持不变。',
+  })
   @ApiBody({ type: () => updateLlmConfigurationValidator, required: true })
   @ApiResponse({
     status: 200,
@@ -82,11 +85,17 @@ export default class LlmConfigurationsController {
       targetType: 'llm_configuration',
       targetId: 1,
       metadata: {
-        chatModel: config.chatModel,
-        chatContextWindow: Number(config.chatContextWindow),
-        chatMaxTokens: Number(config.chatMaxTokens),
-        chatReasoningLevel: config.chatReasoningLevel,
-        embeddingModel: config.embeddingModel,
+        service: payload.service,
+        ...(payload.service === 'chat'
+          ? {
+              chatModel: config.chatModel,
+              chatContextWindow: Number(config.chatContextWindow),
+              chatMaxTokens: Number(config.chatMaxTokens),
+              chatReasoningLevel: config.chatReasoningLevel,
+            }
+          : payload.service === 'asr'
+            ? { asrModel: config.asrModel }
+            : { embeddingModel: config.embeddingModel }),
       },
     })
     return serialize(serializeLlmConfiguration(config))

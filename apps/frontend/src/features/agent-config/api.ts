@@ -29,21 +29,29 @@ export interface LlmConfiguration {
   updatedAt: string | null
 }
 
-export interface UpdateLlmConfigurationInput {
-  chatApiKey?: string
-  chatBaseUrl: string | null
-  chatModel: string
-  chatContextWindow: number
-  chatMaxTokens: number
-  chatReasoningLevel: LlmConfiguration['chat']['reasoningLevel']
-  asrApiKey?: string
-  asrBaseUrl: string
-  asrModel: string
-  embeddingApiKey?: string
-  embeddingBaseUrl: string
-  embeddingModel: string
-  embeddingDimensions: 1024
-}
+export type UpdateLlmConfigurationInput =
+  | {
+      service: 'chat'
+      chatApiKey?: string
+      chatBaseUrl: string | null
+      chatModel: string
+      chatContextWindow: number
+      chatMaxTokens: number
+      chatReasoningLevel: LlmConfiguration['chat']['reasoningLevel']
+    }
+  | {
+      service: 'asr'
+      asrApiKey?: string
+      asrBaseUrl: string | null
+      asrModel: string
+    }
+  | {
+      service: 'embedding'
+      embeddingApiKey?: string
+      embeddingBaseUrl: string | null
+      embeddingModel: string
+      embeddingDimensions: 1024
+    }
 
 export interface UpdateTtsConfigurationInput {
   apiKey?: string
