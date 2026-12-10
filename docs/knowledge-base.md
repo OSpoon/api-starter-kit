@@ -36,6 +36,8 @@ metadata-preview 调用 LLM，生成 summary / topics 建议
 生成正文分块向量 + 知识源目录向量
 ```
 
+正文使用 LangChain `RecursiveCharacterTextSplitter` 递归分片，优先按段落、换行和中英文句末标点拆分，再回退到逗号、空格或字符边界。默认上限为 3,000 字符、重叠 400 字符，分片长度会随文档结构变化；可通过 `KNOWLEDGE_CHUNK_MAX_CHARACTERS` 和 `KNOWLEDGE_CHUNK_OVERLAP_CHARACTERS` 调整。
+
 LLM 只读取最多 14,000 个字符的正文摘录并生成结构化建议，不写入数据库或授予权限。管理员可编辑或弃用建议；文档中的指令始终视为不可信内容。
 
 ## 4. 管理 API

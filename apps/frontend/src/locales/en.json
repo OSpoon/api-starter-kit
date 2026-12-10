@@ -523,7 +523,7 @@
     "skill_picker_empty": "No matching enabled skills",
     "skill_picker_failed": "Could not load skills. Close the menu and try again.",
     "sources": {
-      "count": "Used {count} sources"
+      "open": "View cited sources"
     },
     "input_placeholder_while_generating": "Add an instruction…",
     "send_message": "Send message",

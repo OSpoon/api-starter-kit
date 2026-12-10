@@ -8,7 +8,7 @@ import KnowledgeDocument from '#models/knowledge_document'
 import User from '#models/user'
 import { getKnowledgeProvider } from '#services/knowledge_provider'
 
-export { buildSemanticKnowledgeChunks, splitKnowledgeContent } from '#services/knowledge_chunking'
+export { splitKnowledgeContent } from '#services/knowledge_chunking'
 export { extractKnowledgeSearchTerms } from '#services/knowledge_chunking'
 export type {
   KnowledgeCatalogSearchResult,
