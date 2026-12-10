@@ -4,7 +4,6 @@ import OpenAI, { toFile } from 'openai'
 
 import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
 
-const DEFAULT_ASR_MODEL = 'Qwen3-ASR-0.6B-4bit'
 const TTS_REQUEST_TIMEOUT_MS = 300_000
 
 export class AiSpeechConfigurationError extends Error {
@@ -38,14 +37,15 @@ async function transcribeAudioFile(
   const config = await readRuntimeLlmConfiguration()
   const baseURL = config.asr.baseURL?.trim()
   const apiKey = config.asr.apiKey?.trim()
-  if (!baseURL || !apiKey) {
+  const model = config.asr.model.trim()
+  if (!baseURL || !apiKey || !model) {
     throw new Error('语音转写服务未配置，请联系管理员在 LLM 配置页面配置 ASR 服务')
   }
 
   const client = new OpenAI({ baseURL, apiKey, timeout: 120_000 })
   const result = await client.audio.transcriptions.create({
     file: await toFile(file, fileName, { type: mimeType }),
-    model: config.asr.model?.trim() || DEFAULT_ASR_MODEL,
+    model,
     response_format: 'json',
   })
   const text = 'text' in result && typeof result.text === 'string' ? result.text.trim() : ''
@@ -68,6 +68,7 @@ export async function synthesizeAiChatSpeech(text: string) {
   if (
     !baseURL ||
     !apiKey ||
+    !tts.model.trim() ||
     !tts.referenceAudio ||
     !tts.referenceText ||
     !tts.referenceAudioExtension

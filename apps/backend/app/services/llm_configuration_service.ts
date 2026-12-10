@@ -3,10 +3,6 @@ import encryption from '@adonisjs/core/services/encryption'
 import type { AiAgentThinkingLevel } from '#ai/core/ai_agent_config'
 import LlmConfiguration from '#models/llm_configuration'
 
-const DEFAULT_EMBEDDING_MODEL = 'Qwen3-Embedding-0.6B-4bit-DWQ'
-const DEFAULT_TTS_MODEL = 'Breeze-TTS-2-mlx-4bit'
-const DEFAULT_TTS_BASE_URL = 'http://127.0.0.1:8001/v1'
-
 export const LLM_REQUEST_TIMEOUT_MS = 180_000
 
 type LlmConfigInput = {
@@ -38,14 +34,14 @@ export async function getLlmConfiguration() {
   if (existing) return existing
   return LlmConfiguration.create({
     id: 1,
-    chatModel: 'Qwen3.5-4B-MLX-4bit',
+    chatModel: '',
     chatContextWindow: 128000,
     chatMaxTokens: 16384,
     chatReasoningLevel: 'medium',
-    asrModel: 'Qwen3-ASR-0.6B-4bit',
-    ttsBaseUrl: DEFAULT_TTS_BASE_URL,
-    ttsModel: DEFAULT_TTS_MODEL,
-    embeddingModel: DEFAULT_EMBEDDING_MODEL,
+    asrModel: '',
+    ttsBaseUrl: null,
+    ttsModel: '',
+    embeddingModel: null,
     embeddingDimensions: 1024,
   })
 }
@@ -79,7 +75,7 @@ export async function readRuntimeLlmConfiguration() {
     tts: {
       apiKey: decryptSecret(config.ttsApiKey),
       baseURL: config.ttsBaseUrl,
-      model: config.ttsModel || DEFAULT_TTS_MODEL,
+      model: config.ttsModel,
       referenceAudio: decryptSecret(config.ttsReferenceAudio),
       referenceAudioExtension: config.ttsReferenceAudioExtension,
       referenceText: decryptSecret(config.ttsReferenceText),
@@ -87,7 +83,7 @@ export async function readRuntimeLlmConfiguration() {
     embedding: {
       apiKey: decryptSecret(config.embeddingApiKey) ?? decryptSecret(config.chatApiKey) ?? 'no-key',
       baseURL: config.embeddingBaseUrl ?? config.chatBaseUrl,
-      model: config.embeddingModel ?? DEFAULT_EMBEDDING_MODEL,
+      model: config.embeddingModel ?? '',
     },
   }
 }
@@ -120,7 +116,7 @@ export async function updateTtsConfiguration(input: {
 }) {
   const config = await getLlmConfiguration()
   config.ttsBaseUrl = input.baseUrl?.trim() || null
-  config.ttsModel = input.model.trim() || DEFAULT_TTS_MODEL
+  config.ttsModel = input.model.trim()
   if (input.apiKey?.trim()) config.ttsApiKey = encryptSecret(input.apiKey)
   if (input.referenceAudio) {
     config.ttsReferenceAudio = encryption.encrypt(input.referenceAudio.data.toString('base64'))
@@ -148,7 +144,7 @@ export function serializeLlmConfiguration(config: LlmConfiguration) {
     },
     tts: {
       baseUrl: config.ttsBaseUrl,
-      model: config.ttsModel || DEFAULT_TTS_MODEL,
+      model: config.ttsModel,
       referenceAudioConfigured: Boolean(config.ttsReferenceAudio),
       referenceTextConfigured: Boolean(config.ttsReferenceText),
       referenceText: decryptSecret(config.ttsReferenceText),
@@ -156,7 +152,7 @@ export function serializeLlmConfiguration(config: LlmConfiguration) {
     },
     embedding: {
       baseUrl: config.embeddingBaseUrl,
-      model: config.embeddingModel ?? DEFAULT_EMBEDDING_MODEL,
+      model: config.embeddingModel ?? '',
       dimensions: 1024,
       apiKeyConfigured: Boolean(config.embeddingApiKey || config.chatApiKey),
     },

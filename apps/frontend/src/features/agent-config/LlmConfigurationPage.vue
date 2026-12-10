@@ -107,20 +107,20 @@ const unitConverterTokens = computed(() => {
 const initialValues = {
   chatApiKey: '',
   chatBaseUrl: '',
-  chatModel: 'Qwen3.5-4B-MLX-4bit',
+  chatModel: '',
   chatContextWindow: 128000,
   chatMaxTokens: 16384,
   chatReasoningLevel: 'medium' as const,
   asrApiKey: '',
   asrBaseUrl: '',
-  asrModel: 'Qwen3-ASR-0.6B-4bit',
+  asrModel: '',
   ttsApiKey: '',
-  ttsBaseUrl: 'http://127.0.0.1:8001/v1',
-  ttsModel: 'Breeze-TTS-2-mlx-4bit',
+  ttsBaseUrl: '',
+  ttsModel: '',
   ttsReferenceText: '',
   embeddingApiKey: '',
   embeddingBaseUrl: '',
-  embeddingModel: 'Qwen3-Embedding-0.6B-4bit-DWQ',
+  embeddingModel: '',
 }
 const optionalUrl = () =>
   z
