@@ -60,36 +60,34 @@ export function hasUnsavedLlmConfiguration(
 export function buildLlmConfigurationUpdate(
   draft: Partial<LlmConfigurationDraft>,
   saved: LlmConfiguration,
-  service: LlmServiceName
+  service: Exclude<LlmServiceName, 'tts'>
 ): UpdateLlmConfigurationInput {
-  return {
-    chatApiKey: service === 'chat' ? draft.chatApiKey || undefined : undefined,
-    chatBaseUrl:
-      service === 'chat'
-        ? (draft.chatBaseUrl ?? saved.chat.baseUrl ?? '') || null
-        : saved.chat.baseUrl,
-    chatModel: service === 'chat' ? (draft.chatModel ?? saved.chat.model) : saved.chat.model,
-    chatContextWindow:
-      service === 'chat' ? Number(draft.chatContextWindow) : saved.chat.contextWindow,
-    chatMaxTokens: service === 'chat' ? Number(draft.chatMaxTokens) : saved.chat.maxTokens,
-    chatReasoningLevel:
-      service === 'chat'
-        ? (draft.chatReasoningLevel ?? saved.chat.reasoningLevel)
-        : saved.chat.reasoningLevel,
-    asrApiKey: service === 'asr' ? draft.asrApiKey || undefined : undefined,
-    asrBaseUrl:
-      service === 'asr' ? (draft.asrBaseUrl ?? saved.asr.baseUrl ?? '') : (saved.asr.baseUrl ?? ''),
-    asrModel: service === 'asr' ? (draft.asrModel ?? saved.asr.model) : saved.asr.model,
-    embeddingApiKey: service === 'embedding' ? draft.embeddingApiKey || undefined : undefined,
-    embeddingBaseUrl:
-      service === 'embedding'
-        ? (draft.embeddingBaseUrl ?? saved.embedding.baseUrl ?? '')
-        : (saved.embedding.baseUrl ?? ''),
-    embeddingModel:
-      service === 'embedding'
-        ? (draft.embeddingModel ?? saved.embedding.model)
-        : saved.embedding.model,
-    embeddingDimensions: 1024,
+  switch (service) {
+    case 'chat':
+      return {
+        service,
+        chatApiKey: draft.chatApiKey || undefined,
+        chatBaseUrl: (draft.chatBaseUrl ?? saved.chat.baseUrl ?? '') || null,
+        chatModel: draft.chatModel ?? saved.chat.model,
+        chatContextWindow: Number(draft.chatContextWindow),
+        chatMaxTokens: Number(draft.chatMaxTokens),
+        chatReasoningLevel: draft.chatReasoningLevel ?? saved.chat.reasoningLevel,
+      }
+    case 'asr':
+      return {
+        service,
+        asrApiKey: draft.asrApiKey || undefined,
+        asrBaseUrl: (draft.asrBaseUrl ?? saved.asr.baseUrl ?? '') || null,
+        asrModel: draft.asrModel ?? saved.asr.model,
+      }
+    case 'embedding':
+      return {
+        service,
+        embeddingApiKey: draft.embeddingApiKey || undefined,
+        embeddingBaseUrl: (draft.embeddingBaseUrl ?? saved.embedding.baseUrl ?? '') || null,
+        embeddingModel: draft.embeddingModel ?? saved.embedding.model,
+        embeddingDimensions: 1024,
+      }
   }
 }
 

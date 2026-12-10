@@ -14,42 +14,51 @@ const validChatModelLimits = vine.createRule((value: unknown, _options, field) =
   }
 })
 
+const updateChatConfiguration = vine
+  .object({
+    service: vine.enum(['chat'] as const),
+    chatApiKey: vine.string().trim().maxLength(500).optional().nullable(),
+    chatBaseUrl: vine
+      .string()
+      .trim()
+      .url({ require_tld: false })
+      .maxLength(500)
+      .optional()
+      .nullable(),
+    chatModel: vine.string().trim().minLength(1).maxLength(255),
+    chatContextWindow: vine.number().decimal(0).min(1).max(Number.MAX_SAFE_INTEGER),
+    chatMaxTokens: vine.number().decimal(0).min(1).max(Number.MAX_SAFE_INTEGER),
+    chatReasoningLevel: vine.enum(aiAgentThinkingLevels).optional(),
+  })
+  .use(validChatModelLimits())
+
+const updateAsrConfiguration = vine.object({
+  service: vine.enum(['asr'] as const),
+  asrApiKey: vine.string().trim().maxLength(500).optional().nullable(),
+  asrBaseUrl: vine.string().trim().url({ require_tld: false }).maxLength(500).optional().nullable(),
+  asrModel: vine.string().trim().minLength(1).maxLength(160),
+})
+
+const updateEmbeddingConfiguration = vine.object({
+  service: vine.enum(['embedding'] as const),
+  embeddingApiKey: vine.string().trim().maxLength(500).optional().nullable(),
+  embeddingBaseUrl: vine
+    .string()
+    .trim()
+    .url({ require_tld: false })
+    .maxLength(500)
+    .optional()
+    .nullable(),
+  embeddingModel: vine.string().trim().maxLength(160).optional().nullable(),
+  embeddingDimensions: vine.number().min(1024).max(1024),
+})
+
 export const updateLlmConfigurationValidator = vine.compile(
-  vine
-    .object({
-      chatApiKey: vine.string().trim().maxLength(500).optional().nullable(),
-      chatBaseUrl: vine
-        .string()
-        .trim()
-        .url({ require_tld: false })
-        .maxLength(500)
-        .optional()
-        .nullable(),
-      chatModel: vine.string().trim().minLength(1).maxLength(255),
-      chatContextWindow: vine.number().decimal(0).min(1).max(Number.MAX_SAFE_INTEGER),
-      chatMaxTokens: vine.number().decimal(0).min(1).max(Number.MAX_SAFE_INTEGER),
-      chatReasoningLevel: vine.enum(aiAgentThinkingLevels).optional(),
-      asrApiKey: vine.string().trim().maxLength(500).optional().nullable(),
-      asrBaseUrl: vine
-        .string()
-        .trim()
-        .url({ require_tld: false })
-        .maxLength(500)
-        .optional()
-        .nullable(),
-      asrModel: vine.string().trim().minLength(1).maxLength(160),
-      embeddingApiKey: vine.string().trim().maxLength(500).optional().nullable(),
-      embeddingBaseUrl: vine
-        .string()
-        .trim()
-        .url({ require_tld: false })
-        .maxLength(500)
-        .optional()
-        .nullable(),
-      embeddingModel: vine.string().trim().maxLength(160).optional().nullable(),
-      embeddingDimensions: vine.number().min(1024).max(1024),
-    })
-    .use(validChatModelLimits())
+  vine.union([
+    vine.union.if((value) => value.service === 'chat', updateChatConfiguration),
+    vine.union.if((value) => value.service === 'asr', updateAsrConfiguration),
+    vine.union.else(updateEmbeddingConfiguration),
+  ])
 )
 
 export const updateTtsConfigurationValidator = vine.compile(

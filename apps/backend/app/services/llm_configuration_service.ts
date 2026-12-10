@@ -5,21 +5,29 @@ import LlmConfiguration from '#models/llm_configuration'
 
 export const LLM_REQUEST_TIMEOUT_MS = 180_000
 
-type LlmConfigInput = {
-  chatApiKey?: string | null
-  chatBaseUrl?: string | null
-  chatModel: string
-  chatContextWindow: number
-  chatMaxTokens: number
-  chatReasoningLevel?: AiAgentThinkingLevel
-  asrApiKey?: string | null
-  asrBaseUrl?: string | null
-  asrModel: string
-  embeddingApiKey?: string | null
-  embeddingBaseUrl?: string | null
-  embeddingModel?: string | null
-  embeddingDimensions: number
-}
+type LlmConfigInput =
+  | {
+      service: 'chat'
+      chatApiKey?: string | null
+      chatBaseUrl?: string | null
+      chatModel: string
+      chatContextWindow: number
+      chatMaxTokens: number
+      chatReasoningLevel?: AiAgentThinkingLevel
+    }
+  | {
+      service: 'asr'
+      asrApiKey?: string | null
+      asrBaseUrl?: string | null
+      asrModel: string
+    }
+  | {
+      service: 'embedding'
+      embeddingApiKey?: string | null
+      embeddingBaseUrl?: string | null
+      embeddingModel?: string | null
+      embeddingDimensions: number
+    }
 
 function encryptSecret(value?: string | null) {
   return value?.trim() ? encryption.encrypt(value.trim()) : null
@@ -90,19 +98,29 @@ export async function readRuntimeLlmConfiguration() {
 
 export async function updateLlmConfiguration(input: LlmConfigInput) {
   const config = await getLlmConfiguration()
-  config.chatBaseUrl = input.chatBaseUrl?.trim() || null
-  config.chatModel = input.chatModel.trim()
-  config.chatContextWindow = input.chatContextWindow
-  config.chatMaxTokens = input.chatMaxTokens
-  if (input.chatReasoningLevel !== undefined) config.chatReasoningLevel = input.chatReasoningLevel
-  config.asrBaseUrl = input.asrBaseUrl?.trim() || null
-  config.asrModel = input.asrModel.trim()
-  config.embeddingBaseUrl = input.embeddingBaseUrl?.trim() || null
-  config.embeddingModel = input.embeddingModel?.trim() || null
-  config.embeddingDimensions = 1024
-  if (input.chatApiKey?.trim()) config.chatApiKey = encryptSecret(input.chatApiKey)
-  if (input.asrApiKey?.trim()) config.asrApiKey = encryptSecret(input.asrApiKey)
-  if (input.embeddingApiKey?.trim()) config.embeddingApiKey = encryptSecret(input.embeddingApiKey)
+  if (input.service === 'chat') {
+    if (input.chatBaseUrl !== undefined) config.chatBaseUrl = input.chatBaseUrl?.trim() || null
+    config.chatModel = input.chatModel.trim()
+    config.chatContextWindow = input.chatContextWindow
+    config.chatMaxTokens = input.chatMaxTokens
+    if (input.chatReasoningLevel !== undefined) config.chatReasoningLevel = input.chatReasoningLevel
+    if (input.chatApiKey?.trim()) config.chatApiKey = encryptSecret(input.chatApiKey)
+  } else if (input.service === 'asr') {
+    if (input.asrBaseUrl !== undefined) config.asrBaseUrl = input.asrBaseUrl?.trim() || null
+    config.asrModel = input.asrModel.trim()
+    if (input.asrApiKey?.trim()) config.asrApiKey = encryptSecret(input.asrApiKey)
+  } else {
+    if (input.embeddingBaseUrl !== undefined) {
+      config.embeddingBaseUrl = input.embeddingBaseUrl?.trim() || null
+    }
+    if (input.embeddingModel !== undefined) {
+      config.embeddingModel = input.embeddingModel?.trim() || null
+    }
+    config.embeddingDimensions = 1024
+    if (input.embeddingApiKey?.trim()) {
+      config.embeddingApiKey = encryptSecret(input.embeddingApiKey)
+    }
+  }
   await config.save()
   return config
 }

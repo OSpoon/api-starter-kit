@@ -726,7 +726,7 @@ test('LLM connection test draft comparison detects unsaved fields and secrets', 
   )
 })
 
-test('saving one LLM model keeps the other saved models unchanged', () => {
+test('saving one LLM model submits only that service', () => {
   const saved = {
     chat: {
       baseUrl: 'https://chat.example',
@@ -760,20 +760,40 @@ test('saving one LLM model keeps the other saved models unchanged', () => {
     embeddingModel: 'embedding-model',
   }
 
-  assert.deepEqual(buildLlmConfigurationUpdate(draft, saved, 'asr'), {
+  assert.deepEqual(buildLlmConfigurationUpdate(draft, saved, 'chat'), {
+    service: 'chat',
     chatApiKey: undefined,
     chatBaseUrl: 'https://chat.example',
     chatModel: 'chat-model',
     chatContextWindow: 128000,
     chatMaxTokens: 16384,
     chatReasoningLevel: 'medium',
+  })
+  assert.deepEqual(buildLlmConfigurationUpdate(draft, saved, 'asr'), {
+    service: 'asr',
     asrApiKey: 'new-asr-key',
     asrBaseUrl: 'https://asr.example',
     asrModel: 'new-asr-model',
-    embeddingApiKey: undefined,
-    embeddingBaseUrl: 'https://embed.example',
-    embeddingModel: 'embedding-model',
-    embeddingDimensions: 1024,
+  })
+  assert.deepEqual(
+    buildLlmConfigurationUpdate(
+      { ...draft, embeddingBaseUrl: '', embeddingModel: 'new-embedding-model' },
+      saved,
+      'embedding'
+    ),
+    {
+      service: 'embedding',
+      embeddingApiKey: undefined,
+      embeddingBaseUrl: null,
+      embeddingModel: 'new-embedding-model',
+      embeddingDimensions: 1024,
+    }
+  )
+  assert.deepEqual(buildLlmConfigurationUpdate({ ...draft, asrBaseUrl: '' }, saved, 'asr'), {
+    service: 'asr',
+    asrApiKey: 'new-asr-key',
+    asrBaseUrl: null,
+    asrModel: 'new-asr-model',
   })
 })
 

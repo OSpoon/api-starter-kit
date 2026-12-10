@@ -248,30 +248,37 @@ watch(activeModule, (module) => {
 
 function applySavedConfiguration(
   config: LlmConfiguration,
+  service?: LlmServiceName,
   ttsReferenceText = config.tts.referenceText ?? ''
 ) {
-  form.resetForm({
-    values: {
-      chatApiKey: '',
-      chatBaseUrl: config.chat.baseUrl ?? '',
-      chatModel: config.chat.model,
-      chatContextWindow: config.chat.contextWindow,
-      chatMaxTokens: config.chat.maxTokens,
-      chatReasoningLevel: config.chat.reasoningLevel,
-      asrApiKey: '',
-      asrBaseUrl: config.asr.baseUrl ?? '',
-      asrModel: config.asr.model,
-      ttsApiKey: '',
-      ttsBaseUrl: config.tts.baseUrl ?? '',
-      ttsModel: config.tts.model,
-      ttsReferenceText,
-      embeddingApiKey: '',
-      embeddingBaseUrl: config.embedding.baseUrl ?? '',
-      embeddingModel: config.embedding.model,
-    },
-  })
+  const values = { ...(service ? form.values : initialValues) } as LlmConfigurationDraft
+  if (!service || service === 'chat') {
+    values.chatApiKey = ''
+    values.chatBaseUrl = config.chat.baseUrl ?? ''
+    values.chatModel = config.chat.model
+    values.chatContextWindow = config.chat.contextWindow
+    values.chatMaxTokens = config.chat.maxTokens
+    values.chatReasoningLevel = config.chat.reasoningLevel
+  }
+  if (!service || service === 'asr') {
+    values.asrApiKey = ''
+    values.asrBaseUrl = config.asr.baseUrl ?? ''
+    values.asrModel = config.asr.model
+  }
+  if (!service || service === 'tts') {
+    values.ttsApiKey = ''
+    values.ttsBaseUrl = config.tts.baseUrl ?? ''
+    values.ttsModel = config.tts.model
+    values.ttsReferenceText = ttsReferenceText
+  }
+  if (!service || service === 'embedding') {
+    values.embeddingApiKey = ''
+    values.embeddingBaseUrl = config.embedding.baseUrl ?? ''
+    values.embeddingModel = config.embedding.model
+  }
+  form.resetForm({ values })
   savedConfiguration.value = config
-  savedTtsReferenceText.value = ttsReferenceText
+  if (!service || service === 'tts') savedTtsReferenceText.value = ttsReferenceText
 }
 
 async function load() {
@@ -313,7 +320,7 @@ async function submit() {
             auth.token,
             buildLlmConfigurationUpdate(form.values, savedConfiguration.value, service)
           )
-    applySavedConfiguration(config, ttsReferenceText)
+    applySavedConfiguration(config, service, ttsReferenceText)
     if (service === 'tts') {
       savedTtsReferenceText.value = ttsReferenceText
       ttsReferenceAudioDirty.value = false

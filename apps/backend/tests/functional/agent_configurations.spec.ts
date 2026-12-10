@@ -670,9 +670,12 @@ test.group('Agent configuration', (group) => {
     assert.notInclude(response, 'supportedApis')
     assert.notInclude(response, 'providers')
     assert.include(request, 'chatApiKey')
+    assert.include(request, 'service')
     assert.include(request, 'chatModel')
     assert.include(request, 'chatContextWindow')
     assert.include(request, 'chatMaxTokens')
+    assert.include(request, 'asrModel')
+    assert.include(request, 'embeddingModel')
     assert.notInclude(request, 'ttsBaseUrl')
     assert.notInclude(request, 'referenceAudio')
     assert.isDefined(ttsOperation)
@@ -1048,22 +1051,86 @@ test.group('Agent configuration', (group) => {
     )
 
     const updated = await client.put('/api/v1/system/agent-config/llm').bearerToken(token).json({
+      service: 'chat',
       chatBaseUrl: null,
       chatModel: 'test-chat',
       chatContextWindow: 128000,
       chatMaxTokens: 16384,
       chatReasoningLevel: 'medium',
-      asrBaseUrl: null,
-      asrModel: 'test-asr',
-      embeddingBaseUrl: null,
-      embeddingModel: null,
-      embeddingDimensions: 1024,
     })
     updated.assertStatus(200)
     assert.notProperty(
       (updated.body() as unknown as { data: Record<string, unknown> }).data,
       'requestTimeoutMs'
     )
+  })
+
+  test('updates chat, ASR, and embedding independently without requiring other model fields', async ({
+    client,
+    assert,
+  }) => {
+    const token = await createActor(['agent-config:read', 'agent-config:update'])
+    const endpoint = '/api/v1/system/agent-config/llm'
+    const loaded = await client.get(endpoint).bearerToken(token)
+    loaded.assertStatus(200)
+    const original = await LlmConfiguration.findOrFail(1)
+    const originalAsr = {
+      baseUrl: original.asrBaseUrl,
+      model: original.asrModel,
+      apiKey: original.asrApiKey,
+    }
+    const originalEmbedding = {
+      baseUrl: original.embeddingBaseUrl,
+      model: original.embeddingModel,
+      apiKey: original.embeddingApiKey,
+    }
+    const chat = await client.put(endpoint).bearerToken(token).json({
+      service: 'chat',
+      chatBaseUrl: null,
+      chatModel: 'test-chat',
+      chatContextWindow: 128000,
+      chatMaxTokens: 16384,
+      chatReasoningLevel: 'medium',
+    })
+    chat.assertStatus(200)
+    chat.assertBodyContains({ data: { chat: { model: 'test-chat' } } })
+    let current = await LlmConfiguration.findOrFail(1)
+    assert.equal(current.asrBaseUrl, originalAsr.baseUrl)
+    assert.equal(current.asrModel, originalAsr.model)
+    assert.equal(current.asrApiKey, originalAsr.apiKey)
+    assert.equal(current.embeddingBaseUrl, originalEmbedding.baseUrl)
+    assert.equal(current.embeddingModel, originalEmbedding.model)
+    assert.equal(current.embeddingApiKey, originalEmbedding.apiKey)
+
+    const asr = await client
+      .put(endpoint)
+      .bearerToken(token)
+      .json({ service: 'asr', asrBaseUrl: null, asrModel: 'test-asr' })
+    asr.assertStatus(200)
+    asr.assertBodyContains({ data: { chat: { model: 'test-chat' }, asr: { model: 'test-asr' } } })
+    current = await LlmConfiguration.findOrFail(1)
+    assert.equal(current.chatModel, 'test-chat')
+    assert.equal(current.embeddingBaseUrl, originalEmbedding.baseUrl)
+    assert.equal(current.embeddingModel, originalEmbedding.model)
+    assert.equal(current.embeddingApiKey, originalEmbedding.apiKey)
+
+    const embedding = await client.put(endpoint).bearerToken(token).json({
+      service: 'embedding',
+      embeddingBaseUrl: null,
+      embeddingModel: 'test-embedding',
+      embeddingDimensions: 1024,
+    })
+    embedding.assertStatus(200)
+    embedding.assertBodyContains({
+      data: {
+        chat: { model: 'test-chat' },
+        asr: { model: 'test-asr' },
+        embedding: { model: 'test-embedding' },
+      },
+    })
+    current = await LlmConfiguration.findOrFail(1)
+    assert.equal(current.chatModel, 'test-chat')
+    assert.equal(current.asrModel, 'test-asr')
   })
 
   test('stores chat and uploaded TTS configuration with encrypted credentials, audio, and transcript', async ({
@@ -1080,22 +1147,15 @@ test.group('Agent configuration', (group) => {
     existing.chatMaxTokens = 65_536
     existing.chatReasoningLevel = 'off'
     await existing.save()
-    const saved = await client
-      .put(endpoint)
-      .bearerToken(token)
-      .json({
-        chatApiKey: secret,
-        chatBaseUrl: 'http://127.0.0.1:8080/v1',
-        chatModel: 'local-chat',
-        chatContextWindow: 3_000_000,
-        chatMaxTokens: 1_100_000,
-        chatReasoningLevel: 'medium',
-        asrBaseUrl: null,
-        asrModel: 'test-asr',
-        embeddingBaseUrl: null,
-        embeddingModel: null,
-        embeddingDimensions: 1024,
-      } as never)
+    const saved = await client.put(endpoint).bearerToken(token).json({
+      service: 'chat',
+      chatApiKey: secret,
+      chatBaseUrl: 'http://127.0.0.1:8080/v1',
+      chatModel: 'local-chat',
+      chatContextWindow: 3_000_000,
+      chatMaxTokens: 1_100_000,
+      chatReasoningLevel: 'medium',
+    })
     saved.assertStatus(200)
     saved.assertBodyContains({
       data: {
@@ -1196,21 +1256,14 @@ test.group('Agent configuration', (group) => {
 
   test('rejects invalid OpenAI chat model limits', async ({ client }) => {
     const token = await createActor(['agent-config:update'])
-    const invalid = await client
-      .put('/api/v1/system/agent-config/llm')
-      .bearerToken(token)
-      .json({
-        chatBaseUrl: null,
-        chatModel: 'model',
-        chatContextWindow: 128000,
-        chatMaxTokens: 128000,
-        chatReasoningLevel: 'medium',
-        asrBaseUrl: null,
-        asrModel: 'test-asr',
-        embeddingBaseUrl: null,
-        embeddingModel: null,
-        embeddingDimensions: 1024,
-      } as never)
+    const invalid = await client.put('/api/v1/system/agent-config/llm').bearerToken(token).json({
+      service: 'chat',
+      chatBaseUrl: null,
+      chatModel: 'model',
+      chatContextWindow: 128000,
+      chatMaxTokens: 128000,
+      chatReasoningLevel: 'medium',
+    })
     invalid.assertStatus(422)
   })
 
