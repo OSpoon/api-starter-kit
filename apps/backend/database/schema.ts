@@ -247,12 +247,14 @@ export class AiAutomationSchema extends BaseModel {
 export class AiChatConversationSchema extends BaseModel {
   static $columns = [
     'apiKeyId',
+    'approvalMode',
     'automationRunId',
     'contextSummary',
     'contextSummaryMessageId',
     'createdAt',
     'embedSessionId',
     'id',
+    'sessionAutoApprovalGrantedAt',
     'title',
     'updatedAt',
     'userId',
@@ -260,6 +262,8 @@ export class AiChatConversationSchema extends BaseModel {
   $columns = AiChatConversationSchema.$columns
   @column()
   declare apiKeyId: number | null
+  @column()
+  declare approvalMode: string
   @column()
   declare automationRunId: number | null
   @column()
@@ -272,6 +276,8 @@ export class AiChatConversationSchema extends BaseModel {
   declare embedSessionId: string | null
   @column({ isPrimary: true })
   declare id: number
+  @column.dateTime()
+  declare sessionAutoApprovalGrantedAt: DateTime | null
   @column()
   declare title: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
@@ -958,6 +964,12 @@ export class LlmConfigurationSchema extends BaseModel {
     'embeddingDimensions',
     'embeddingModel',
     'id',
+    'ttsApiKey',
+    'ttsBaseUrl',
+    'ttsModel',
+    'ttsReferenceAudio',
+    'ttsReferenceAudioExtension',
+    'ttsReferenceText',
     'updatedAt',
   ] as const
   $columns = LlmConfigurationSchema.$columns
@@ -972,9 +984,9 @@ export class LlmConfigurationSchema extends BaseModel {
   @column()
   declare chatBaseUrl: string | null
   @column()
-  declare chatContextWindow: number
+  declare chatContextWindow: bigint | number
   @column()
-  declare chatMaxTokens: number
+  declare chatMaxTokens: bigint | number
   @column()
   declare chatModel: string
   @column()
@@ -991,6 +1003,18 @@ export class LlmConfigurationSchema extends BaseModel {
   declare embeddingModel: string | null
   @column({ isPrimary: true })
   declare id: number
+  @column()
+  declare ttsApiKey: string | null
+  @column()
+  declare ttsBaseUrl: string | null
+  @column()
+  declare ttsModel: string
+  @column()
+  declare ttsReferenceAudio: string | null
+  @column()
+  declare ttsReferenceAudioExtension: string | null
+  @column()
+  declare ttsReferenceText: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
 }

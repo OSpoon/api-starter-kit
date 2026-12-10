@@ -50,6 +50,7 @@ function createClient(apiKey: string | null, baseURL: string | null) {
 }
 
 async function testChatConnection(config: Awaited<ReturnType<typeof readRuntimeLlmConfiguration>>) {
+  if (!config.chat.model.trim()) throw new Error('Chat model is not configured')
   const baseUrl = config.chat.baseURL ?? 'https://api.openai.com/v1'
   const modelConfig: AgentModelConfig = {
     providerId: config.chat.providerId,
@@ -79,7 +80,7 @@ async function testChatConnection(config: Awaited<ReturnType<typeof readRuntimeL
 }
 
 async function testAsrConnection(config: Awaited<ReturnType<typeof readRuntimeLlmConfiguration>>) {
-  if (!config.asr.baseURL || !config.asr.apiKey) {
+  if (!config.asr.baseURL || !config.asr.apiKey || !config.asr.model.trim()) {
     throw new Error('ASR configuration is incomplete')
   }
 
