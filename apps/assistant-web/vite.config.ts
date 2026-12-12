@@ -15,7 +15,7 @@ const apiProxyTarget = process.env.VITE_DEV_API_PROXY_TARGET ?? 'http://localhos
 export default defineConfig({
   plugins: [
     vue(),
-    ...(process.env.TAURI_ENV_PLATFORM
+    ...(process.env.TAURI_ENV_PLATFORM || process.env.ASSISTANT_MOBILE === 'true'
       ? []
       : [
           webUpdateNotice({

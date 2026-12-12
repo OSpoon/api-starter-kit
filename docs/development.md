@@ -20,6 +20,11 @@ pnpm test
 pnpm --dir apps/assistant-web dev
 pnpm --dir apps/assistant-desktop dev # 先启动 assistant-web
 pnpm --dir apps/assistant-extension dev
+pnpm --dir apps/assistant-mobile dev
+pnpm --dir apps/assistant-mobile build
+pnpm --dir apps/assistant-mobile cap:sync
+pnpm --dir apps/assistant-mobile cap open ios
+pnpm --dir apps/assistant-mobile cap open android
 pnpm bot:wecom
 pnpm bot:feishu
 pnpm bot:dingtalk
@@ -35,7 +40,7 @@ pnpm --dir apps/backend automation:worker
 `automation:worker` 通过 Nodemon 监听 backend 的 `app` 和 `commands`，代码变化后会重启 worker。
 通过 `pnpm docker` 启动应用、助手 Web 或 IM Bot 服务组时，会同时启动定时助手 worker。
 
-assistant-web 默认端口为 `17070`，管理端为 `18080`。桌面端开发连接 assistant-web；生产构建会将其打包。
+assistant-web 默认端口为 `17070`，移动端开发服务器为 `17080`，管理端为 `18080`。桌面端和移动端复用 assistant-web 的路由、共享聊天 UI 与 API 客户端；移动端生产构建生成自己的 Capacitor `dist/`，不要求先构建 Web 包。
 
 本机运行 backend/Bot 技能脚本需安装 `ripgrep` 和 `python3`（macOS），或 Linux 依赖 `bash`、`bubblewrap`、`python3`、`ripgrep`、`socat`。Ubuntu 26 默认 AppArmor 配置可能阻止 sandbox；缺少隔离能力时脚本会失败关闭。Docker 镜像已包含依赖，见[部署指南](deployment.md)。
 
@@ -62,7 +67,7 @@ pnpm --dir apps/backend exec node ace ai:evaluate
 
 `pnpm test:agent-workflows` 当前运行完整 backend 测试套件，并非 Agent 专项过滤器。
 
-桌面端和扩展的专项说明见[桌面端 README](../apps/assistant-desktop/README.md)和[扩展 README](../apps/assistant-extension/README.md)。
+桌面端、扩展和移动端的专项说明见[桌面端 README](../apps/assistant-desktop/README.md)、[扩展 README](../apps/assistant-extension/README.md)和[移动端 README](../apps/assistant-mobile/README.md)。
 
 ## 发布与提交
 

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import {
   ArrowUpIcon,
+  Camera,
   CircleCheck,
   FileText,
+  ImagePlus,
   LoaderCircle,
   Mic,
   Paperclip,
@@ -11,6 +13,7 @@ import {
   X,
 } from '@lucide/vue'
 import { computed, toRef } from 'vue'
+import { toast } from 'vue-sonner'
 
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import {
@@ -37,6 +40,11 @@ import {
 import type { AiChatConfirmation, AiChatCredentialDisclosure } from '@/features/ai/api'
 import { useAiChatComposer } from '@/features/ai/composables/useAiChatComposer'
 import { useAiChatVoiceRecorder } from '@/features/ai/composables/useAiChatVoiceRecorder'
+import {
+  chooseAiChatPhoto,
+  isAiChatMobileRuntime,
+  takeAiChatPhoto,
+} from '@/features/ai/native-media'
 
 import AiChatApprovalCard from './AiChatApprovalCard.vue'
 import AiChatCredentialCard from './AiChatCredentialCard.vue'
@@ -116,6 +124,7 @@ const {
   openAttachmentPicker,
   selectAttachment,
   approvePdf,
+  attachImage,
 } = useAiChatComposer({
   disabled: toRef(props, 'disabled'),
   loading: toRef(props, 'loading'),
@@ -125,6 +134,7 @@ const {
   send: (message) => emit('send', message),
   sendAttachment: (message, file) => emit('sendAttachment', message, file),
 })
+const isMobileRuntime = isAiChatMobileRuntime()
 const { isRecording, isPreparingRecording, waveformHeights, toggleRecording, cancelRecording } =
   useAiChatVoiceRecorder({
     disabled: toRef(props, 'disabled'),
@@ -154,6 +164,15 @@ const showSuggestions = computed(
 )
 function stopGeneration() {
   emit('stop')
+}
+
+async function attachNativePhoto(pick: typeof takeAiChatPhoto) {
+  try {
+    const file = await pick()
+    if (file) attachImage(file)
+  } catch {
+    toast.error(t('ai_chat.image.pick_failed'))
+  }
 }
 </script>
 
@@ -395,8 +414,35 @@ function stopGeneration() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <DropdownMenu v-if="!loading && isMobileRuntime">
+            <DropdownMenuTrigger as-child>
+              <InputGroupButton
+                size="icon-sm"
+                :disabled="disabled"
+                :title="t('ai_chat.pdf.attach')"
+                :aria-label="t('ai_chat.pdf.attach')"
+              >
+                <Paperclip class="size-3.5" aria-hidden="true" />
+              </InputGroupButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" class="w-48 max-w-[calc(100vw-2rem)]">
+              <DropdownMenuItem @click="attachNativePhoto(takeAiChatPhoto)">
+                <Camera class="size-4" aria-hidden="true" />
+                {{ t('ai_chat.image.take_photo') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem @click="attachNativePhoto(chooseAiChatPhoto)">
+                <ImagePlus class="size-4" aria-hidden="true" />
+                {{ t('ai_chat.image.choose_photo') }}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem @click="openAttachmentPicker">
+                <FileText class="size-4" aria-hidden="true" />
+                {{ t('ai_chat.pdf.attach') }}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <InputGroupButton
-            v-if="!loading"
+            v-else-if="!loading"
             size="icon-sm"
             :disabled="disabled"
             :title="t('ai_chat.pdf.attach')"

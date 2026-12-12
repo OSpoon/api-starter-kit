@@ -32,6 +32,7 @@
 
 - [独立助手 Web](../apps/assistant-web/README.md)
 - [桌面端](../apps/assistant-desktop/README.md)
+- [移动端助手](../apps/assistant-mobile/README.md)
 - [Chrome 扩展](../apps/assistant-extension/README.md)；商店材料见同目录的 `STORE.md`
 - [移动端身份验证器](../apps/authenticator-mobile/README.md)
 

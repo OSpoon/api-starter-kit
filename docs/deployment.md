@@ -37,7 +37,7 @@ Vite 和 Docker 构建都使用 `apps/frontend/.env`；CI 从示例文件生成�
 
 Compose 项目名跟随项目目录名。首次启动前将新项目的仓库目录改为产品 slug。本仓库的 Compose 文件放在 `docker/` 下，因此从仓库根目录运行 Compose 时都要加 `--project-directory .`，资源会自动使用仓库目录名作为前缀。无需设置顶层 `name` 或额外项目名变量；如果旧 backend `.env` 中仍有 `COMPOSE_PROJECT_NAME`，请删除，它会覆盖目录名。当前 volume 由 Compose 管理，声明 `postgres-data:` 即可自动获得项目前缀；仅在使用 `external: true` 时才需要指定完整名称，例如 `name: "${COMPOSE_PROJECT_NAME}_postgres-data"`，并预先创建该 volume。首次启动后改动项目目录名会改变资源前缀；已有数据需继续使用原 volume 或先迁移。
 
-助手 Web 默认端口为 `17070`，使用同源 `/api/` 代理；跨域部署需设置 `VITE_API_URL`、将 Web origin 加入 backend 的 `CORS_ORIGIN`，并使用 HTTPS。嵌入网站时，其 CSP 需允许助手 Web 的 `script-src` 和 `frame-src`，backend CORS 也需允许该 origin。桌面端连接远程 API 需 HTTPS，并将目标平台的 Tauri origin 加入 `CORS_ORIGIN`。客户端详情见[助手 Web](../apps/assistant-web/README.md)、[桌面端](../apps/assistant-desktop/README.md)和[扩展](../apps/assistant-extension/README.md)。
+助手 Web 默认端口为 `17070`，移动端开发服务器为 `17080`，两者均可在连接页选择 API 服务。跨域部署需使用 HTTPS，并将客户端 origin 加入 backend 的 `CORS_ORIGIN`。移动端原生请求的 origin 为 iOS `capacitor://localhost` 和 Android `http://localhost`；桌面端需加入目标平台的 Tauri origin。嵌入网站时，其 CSP 需允许助手 Web 的 `script-src` 和 `frame-src`，backend CORS 也需允许该 origin。客户端详情见[助手 Web](../apps/assistant-web/README.md)、[桌面端](../apps/assistant-desktop/README.md)、[移动端](../apps/assistant-mobile/README.md)和[扩展](../apps/assistant-extension/README.md)。
 
 MCP 支持 stdio 子进程和 Streamable HTTP，配置项对应 `pi-mcp` transport 选项。stdio 命令以 backend OS 用户身份运行，不经过技能 sandbox；可配置 `inheritEnv`、`stderr`、`maxMessageBytes`、`maxStderrBytes` 和 `closeTimeoutMs`。`inheritEnv` 默认关闭，开启后会把 backend 的完整环境变量传给 MCP 进程。HTTP 可配置 `openGetStream`、`maxMessageBytes` 和 `reconnect`。HTTP 请求由 backend 发起，因此只配置可信的 HTTP(S) 地址；容器间使用 Docker 网络服务名，例如 `http://elasticsearch:9200/mcp`，不要用 backend 容器内的 `localhost`。密钥应放在 HTTP 请求头中，不要放在 URL；客户端不会跟随 HTTP 重定向。stdio 环境变量和 HTTP 请求头凭据均加密保存在数据库中，读取配置时不回显。库的 OAuth helper 需要交互授权和令牌生命周期管理，本项目暂未接入；旧式 HTTP+SSE transport 不在该库支持范围内。
 
@@ -110,7 +110,7 @@ IM Bot 是独立 worker，未配置渠道时会等待配置；异常退出后需
 ## 上线检查与排障
 
 - 密码、`APP_KEY` 和外部 secret 已替换示例值；数据库已备份。
-- `CORS_ORIGIN` 与已部署客户端 origin 一致；桌面端按平台配置 Tauri origin。
+- `CORS_ORIGIN` 与已部署客户端 origin 一致；桌面端按平台配置 Tauri origin，移动端加入 iOS 与 Android Capacitor origin。
 - PostgreSQL 仅绑定 loopback，backend 未暴露不必要的管理端口。
 - Compose 配置、容器健康检查和 `/api/v1/health/ready` 均正常。
 - 启用的 OAuth、Turnstile、AI、ASR 和 Bot 已从容器网络验证连通。
