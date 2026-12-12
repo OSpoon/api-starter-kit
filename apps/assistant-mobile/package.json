@@ -1,0 +1,35 @@
+{
+  "name": "@api-starter-kit/assistant-mobile",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 17080",
+    "typecheck": "vue-tsc --build",
+    "build": "pnpm typecheck && vite build",
+    "cap": "cap",
+    "cap:sync": "pnpm build && cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.5.3",
+    "@capacitor/camera": "^8.1.0",
+    "@capacitor/core": "^8.5.3",
+    "@capacitor/ios": "^8.5.3",
+    "@vueuse/core": "^14.3.0",
+    "vue": "^3.5.45",
+    "vue-i18n": "^11.4.6",
+    "vue-router": "^5.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.5.3",
+    "@types/node": "^24.13.2",
+    "@tsconfig/node24": "^24.0.4",
+    "@vue/tsconfig": "^0.9.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16",
+    "vue-tsc": "^3.3.5"
+  },
+  "engines": {
+    "node": ">=24.12.0"
+  }
+}

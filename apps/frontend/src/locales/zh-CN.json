@@ -600,6 +600,9 @@
     },
     "image": {
       "attach": "附加图片",
+      "take_photo": "拍摄照片",
+      "choose_photo": "从相册选择",
+      "pick_failed": "无法选择照片，请重试",
       "remove": "移除图片",
       "preview": "消息图片",
       "open_preview": "放大查看图片",
