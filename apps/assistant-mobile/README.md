@@ -22,3 +22,5 @@ pnpm --dir apps/assistant-mobile cap open android
 The installed app requests microphone permission when voice recording starts and camera/photo access when the user chooses those attachment actions. Build and install the iOS app with Xcode and the Android app with Android Studio. Set `VITE_API_URL` at build time only when all installations should default to the same API server; otherwise the connection screen lets users choose their server.
 
 The launcher icon and native splash screens use the shared assistant logo at `apps/frontend/src/assets/assistant-logo.svg`. The `assistant-mobile` workflow in the root `codemagic.yaml` builds an Android debug APK and a development-signed iOS IPA.
+
+For Personal Team profile refresh, certificate export, and Codemagic setup, see the [iOS device signing guide](../../docs/mobile-ios-signing.md).
