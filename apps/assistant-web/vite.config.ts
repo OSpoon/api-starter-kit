@@ -9,10 +9,11 @@ import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
-const frontendSource = fileURLToPath(new URL('../frontend/src', import.meta.url))
-const apiProxyTarget = process.env.VITE_DEV_API_PROXY_TARGET ?? 'http://localhost:13333'
+import { createViteDevServer } from '../backend/app/support/local_https/vite'
 
-export default defineConfig({
+const frontendSource = fileURLToPath(new URL('../frontend/src', import.meta.url))
+
+export default defineConfig(({ command }) => ({
   plugins: [
     vue(),
     ...(process.env.TAURI_ENV_PLATFORM
@@ -45,12 +46,7 @@ export default defineConfig({
   server: {
     port: 17070,
     host: true,
-    proxy: {
-      '/api/v1': {
-        target: apiProxyTarget,
-        changeOrigin: true,
-      },
-    },
+    ...(command === 'serve' ? createViteDevServer() : {}),
   },
   build: {
     rollupOptions: {
@@ -77,4 +73,4 @@ export default defineConfig({
     },
   },
   root: fileURLToPath(new URL('.', import.meta.url)),
-})
+}))

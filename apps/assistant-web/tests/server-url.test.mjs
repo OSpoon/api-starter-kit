@@ -9,6 +9,7 @@ test('normalizes a secure server origin', () => {
     normalizeServerOrigin('https://api.example.com:8443'),
     'https://api.example.com:8443'
   )
+  assert.equal(normalizeServerOrigin('https://localhost:13333'), 'https://localhost:13333')
 })
 
 test('allows HTTP only for loopback development servers', () => {

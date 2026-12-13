@@ -11,9 +11,9 @@ pnpm --dir apps/assistant-web dev
 pnpm --dir apps/assistant-desktop dev
 ```
 
-Tauri connects to the Web client at `http://localhost:17070`. The desktop package commands are `dev`, `build`, and `build:app`; its typecheck, lint, test, and format scripts run the corresponding Cargo checks. See the [development guide](../../docs/development.md).
+Tauri connects to the Web client at `https://localhost:17070`. The desktop package commands are `dev`, `build`, and `build:app`; its typecheck, lint, test, and format scripts run the corresponding Cargo checks. See the [development guide](../../docs/development.md).
 
-Production builds package the assistant-web `dist/` output. An API server can be selected on first launch; the app checks `/api/v1/health/ready` before saving the origin. Remote servers must use HTTPS. Changing the origin clears the stored login token.
+Production builds package the assistant-web `dist/` output. An API server can be selected on first launch; the app checks `/api/v1/health/ready` before saving the origin. Local development uses `https://localhost:13333`. During desktop development the Web origin is `https://localhost:17070`, so backend `CORS_ORIGIN` must include that origin. Remote servers must use HTTPS. Changing the origin clears the stored login token.
 
 The packaged app supports email/password and 2FA. GitHub OAuth is hidden until a native callback flow is available. Automatic updates are not configured; releases require platform signing and distribution setup.
 
