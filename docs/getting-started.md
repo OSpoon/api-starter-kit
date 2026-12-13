@@ -7,6 +7,7 @@
 - Node.js `24.15.0`（仓库版本见 `.nvmrc`）
 - pnpm `11.9.0`
 - OpenSSL CLI（生成应用密钥和随机密码）
+- 安装 [mkcert](https://github.com/FiloSottile/mkcert)。本地 `ace serve` 会按当前主机名和局域网地址自动生成证书到 `apps/backend/tmp/https`
 - Docker Compose v2.17+，或可访问的 PostgreSQL 15+ 实例
 
 ## 安装与配置
@@ -35,13 +36,13 @@ pnpm --dir apps/backend exec node ace migration:run
 pnpm dev
 ```
 
-| 服务                 | 默认地址                          |
-| -------------------- | --------------------------------- |
-| 管理端 Web           | `http://localhost:18080`          |
-| Backend API          | `http://localhost:13333`          |
-| OpenAPI UI（启用后） | `http://localhost:13333/api-docs` |
+| 服务                 | 默认地址                           |
+| -------------------- | ---------------------------------- |
+| 管理端 Web           | `http://localhost:18080`           |
+| Backend API          | `https://localhost:13333`          |
+| OpenAPI UI（启用后） | `https://localhost:13333/api-docs` |
 
-`pnpm dev` 只启动 backend 和管理端。OpenAPI UI 需要在 backend 环境中设置
+`pnpm dev` 只启动 backend 和管理端。本地 `ace serve` 默认以 HTTPS 启动 backend，并在 `HOST=0.0.0.0` 时打印局域网 Network 地址。启动时会按当前环境用 mkcert 生成证书到 `apps/backend/tmp/https`，无需配置证书路径。将 `apps/backend/.env` 中的 `HTTPS_ENABLED` 设为 `false` 可回退 HTTP。未安装 mkcert 时会回退到本地 OpenSSL CA，浏览器可能提示证书不受信任。管理端和 assistant-web 的开发代理目前仍指向 `http://localhost:13333`。OpenAPI UI 需要在 backend 环境中设置
 `OPENAPI_DOCS_ENABLED=true`。本地开发通常无需启用 Turnstile、OAuth、LLM 或 Bot 配置；生产设置见[部署指南](deployment.md)。
 
 登录后，可阅读[产品扩展指南](customization.md)开始构建业务功能；完整文档入口见[文档总览](README.md)。

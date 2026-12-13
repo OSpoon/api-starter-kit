@@ -125,5 +125,7 @@ export default defineConfig({
       generateRegistry(),
       indexPolicies(),
     ],
+    devServerStarting: [() => import('./hooks/dev_https_starting.js')],
+    devServerStarted: [() => import('./hooks/dev_https_started.js')],
   },
 })

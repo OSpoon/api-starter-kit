@@ -13,6 +13,7 @@ services:
       HOST: 0.0.0.0
       MIGRATE: 'true'
       NODE_ENV: production
+      HTTPS_ENABLED: 'false'
       DB_HOST: postgres
       PI_AGENT_HOME: /data/pi
     volumes:

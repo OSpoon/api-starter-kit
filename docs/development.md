@@ -14,7 +14,7 @@ pnpm format:check
 pnpm test
 ```
 
-`pnpm dev` 启动 backend 和管理端 frontend；数据库可用 `pnpm docker` 菜单启动。其他应用按需运行：
+`pnpm dev` 启动 backend 和管理端 frontend；数据库可用 `pnpm docker` 菜单启动。本地 backend 默认监听 `https://localhost:13333`，启动时按当前环境自动生成证书到 `apps/backend/tmp/https`，可用 `HTTPS_ENABLED=false` 回退 HTTP。Docker Compose 和应用生产进程仍使用 HTTP，由反向代理终结 TLS。其他应用按需运行：
 
 ```bash
 pnpm --dir apps/assistant-web dev

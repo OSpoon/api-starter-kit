@@ -18,6 +18,7 @@ export default await Env.create(new URL('../', import.meta.url), {
   HOST: Env.schema.string({ format: 'host' }),
   LOG_LEVEL: Env.schema.string(),
   HTTP_BODY_ROUTES: Env.schema.string.optional(),
+  HTTPS_ENABLED: Env.schema.boolean.optional(),
 
   // App
   APP_NAME: Env.schema.string.optional(),
