@@ -14,7 +14,7 @@ pnpm format:check
 pnpm test
 ```
 
-`pnpm dev` 启动 backend 和管理端 frontend；数据库可用 `pnpm docker` 菜单启动。本地 backend 默认监听 `https://localhost:13333`，启动时按当前环境自动生成证书到 `apps/backend/tmp/https`，可用 `HTTPS_ENABLED=false` 回退 HTTP。Docker Compose 和应用生产进程仍使用 HTTP，由反向代理终结 TLS。其他应用按需运行：
+`pnpm dev` 启动 backend 和管理端 frontend；数据库可用 `pnpm docker` 菜单启动。本地 backend 默认监听 `https://localhost:13333`，启动时按当前环境自动生成证书到 `apps/backend/tmp/https`，可用 `HTTPS_ENABLED=false` 回退 HTTP。管理端开发服务复用这些证书，默认监听 `https://localhost:18080`，并通过同源代理访问 backend HTTPS。`HTTPS_ENABLED=false` 时管理端页面仍使用 HTTPS，代理目标回到 `http://localhost:13333`。Docker Compose 和应用生产进程仍使用 HTTP，由反向代理终结 TLS。其他应用按需运行：
 
 ```bash
 pnpm --dir apps/assistant-web dev
@@ -35,7 +35,7 @@ pnpm --dir apps/backend automation:worker
 `automation:worker` 通过 Nodemon 监听 backend 的 `app` 和 `commands`，代码变化后会重启 worker。
 通过 `pnpm docker` 启动应用、助手 Web 或 IM Bot 服务组时，会同时启动定时助手 worker。
 
-assistant-web 默认端口为 `17070`，管理端为 `18080`。桌面端开发连接 assistant-web；生产构建会将其打包。
+assistant-web 默认端口为 `17070`，管理端为 `18080`，本地管理端开发地址是 `https://localhost:18080`。桌面端开发连接 assistant-web；生产构建会将其打包。
 
 本机运行 backend/Bot 技能脚本需安装 `ripgrep` 和 `python3`（macOS），或 Linux 依赖 `bash`、`bubblewrap`、`python3`、`ripgrep`、`socat`。Ubuntu 26 默认 AppArmor 配置可能阻止 sandbox；缺少隔离能力时脚本会失败关闭。Docker 镜像已包含依赖，见[部署指南](deployment.md)。
 
