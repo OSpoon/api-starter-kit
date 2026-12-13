@@ -334,5 +334,6 @@ export function useAiChatComposer(options: {
     openAttachmentPicker,
     selectAttachment,
     approvePdf,
+    attachImage,
   }
 }

@@ -22,3 +22,5 @@ The native QR scanner requires the installed iOS or Android app.
 ## Cloud builds
 
 The repository root `codemagic.yaml` defines a manually triggered Codemagic workflow named **Authenticator Mobile (Android + iOS Device)**. It builds an Android debug APK and a development-signed iOS IPA. iOS signing requires a matching Apple Development certificate and provisioning profile in Codemagic; the profile must include the iPhone's registered device identifier and remain valid for installation.
+
+For Personal Team profile refresh, certificate export, and Codemagic setup, see the [iOS device signing guide](../../docs/mobile-ios-signing.md).

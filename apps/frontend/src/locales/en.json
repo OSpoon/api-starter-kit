@@ -600,6 +600,9 @@
     },
     "image": {
       "attach": "Attach an image",
+      "take_photo": "Take a photo",
+      "choose_photo": "Choose from photos",
+      "pick_failed": "Could not select a photo. Please try again.",
       "remove": "Remove image",
       "preview": "Message image",
       "open_preview": "Open image preview",

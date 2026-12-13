@@ -1,3 +1,4 @@
+import { isAiChatMobileRuntime } from '@/features/ai/native-media'
 import { setRuntimeApiBaseUrl } from '@/lib/api'
 
 import { normalizeServerOrigin } from './server-url'
@@ -36,7 +37,7 @@ export function isExtensionRuntime() {
 }
 
 export function isAssistantConnectionRuntime() {
-  return isDesktopRuntime() || isExtensionRuntime()
+  return isDesktopRuntime() || isExtensionRuntime() || isAiChatMobileRuntime()
 }
 
 export function registerAssistantExtensionPermissionBridge(

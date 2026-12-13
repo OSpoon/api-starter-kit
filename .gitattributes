@@ -1,2 +1,3 @@
 apps/authenticator-mobile/android/gradlew.bat text eol=crlf
+apps/assistant-mobile/android/gradlew.bat text eol=crlf
 site/diagrams/*.html whitespace=-blank-at-eol

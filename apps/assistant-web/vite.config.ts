@@ -16,7 +16,7 @@ const frontendSource = fileURLToPath(new URL('../frontend/src', import.meta.url)
 export default defineConfig(({ command }) => ({
   plugins: [
     vue(),
-    ...(process.env.TAURI_ENV_PLATFORM
+    ...(process.env.TAURI_ENV_PLATFORM || process.env.ASSISTANT_MOBILE === 'true'
       ? []
       : [
           webUpdateNotice({

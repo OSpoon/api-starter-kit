@@ -13,12 +13,13 @@
 
 ## 部署与治理
 
-| 文档                                    | 用途                                       |
-| --------------------------------------- | ------------------------------------------ |
-| [部署指南](deployment.md)               | Docker Compose、环境配置、更新、备份和排障 |
-| [安全与治理](security.md)               | 认证、授权、凭据、审计和 AI 安全边界       |
-| [API 指南](api.md)                      | OpenAPI 入口、鉴权约定和接口变更流程       |
-| [开源技术栈](open-source-tech-stack.md) | 主要框架、工具和上游仓库                   |
+| 文档                                      | 用途                                        |
+| ----------------------------------------- | ------------------------------------------- |
+| [部署指南](deployment.md)                 | Docker Compose、环境配置、更新、备份和排障  |
+| [iOS 实机测试签名](mobile-ios-signing.md) | Personal Team profile 与 Codemagic 签名文件 |
+| [安全与治理](security.md)                 | 认证、授权、凭据、审计和 AI 安全边界        |
+| [API 指南](api.md)                        | OpenAPI 入口、鉴权约定和接口变更流程        |
+| [开源技术栈](open-source-tech-stack.md)   | 主要框架、工具和上游仓库                    |
 
 ## 功能与实现参考
 
@@ -32,6 +33,7 @@
 
 - [独立助手 Web](../apps/assistant-web/README.md)
 - [桌面端](../apps/assistant-desktop/README.md)
+- [移动端助手](../apps/assistant-mobile/README.md)
 - [Chrome 扩展](../apps/assistant-extension/README.md)；商店材料见同目录的 `STORE.md`
 - [移动端身份验证器](../apps/authenticator-mobile/README.md)
 

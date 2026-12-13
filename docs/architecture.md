@@ -1,19 +1,20 @@
 # 系统架构
 
-API Starter Kit 是 pnpm/Turborepo monorepo。Backend 提供统一的安全和数据边界；各 Web、桌面和扩展客户端通过 API 使用系统能力。业务功能由项目使用者按产品需求扩展。
+API Starter Kit 是 pnpm/Turborepo monorepo。Backend 提供统一的安全和数据边界；各 Web、桌面、扩展和移动客户端通过 API 使用系统能力。业务功能由项目使用者按产品需求扩展。
 
 ## 应用边界
 
-| 应用                        | 职责                                                  |
-| --------------------------- | ----------------------------------------------------- |
-| `apps/backend`              | API、认证授权、持久化、审计、AI runtime 和渠道 worker |
-| `apps/frontend`             | 管理端、共享 AI 助手、共享 UI 和 feature              |
-| `apps/assistant-web`        | 独立助手 Web 入口，复用 frontend 实现                 |
-| `apps/assistant-desktop`    | Tauri 原生窗口，打包 assistant-web                    |
-| `apps/assistant-extension`  | Chrome MV3 side panel，复用 assistant-web             |
-| `apps/authenticator-mobile` | 独立 Capacitor TOTP 应用                              |
+| 应用                        | 职责                                                     |
+| --------------------------- | -------------------------------------------------------- |
+| `apps/backend`              | API、认证授权、持久化、审计、AI runtime 和渠道 worker    |
+| `apps/frontend`             | 管理端、共享 AI 助手、共享 UI 和 feature                 |
+| `apps/assistant-web`        | 独立助手 Web 入口，复用 frontend 实现                    |
+| `apps/assistant-desktop`    | Tauri 原生窗口，打包 assistant-web                       |
+| `apps/assistant-extension`  | Chrome MV3 side panel，复用 assistant-web                |
+| `apps/assistant-mobile`     | Capacitor iOS/Android 壳，复用 assistant-web 与 frontend |
+| `apps/authenticator-mobile` | 独立 Capacitor TOTP 应用                                 |
 
-企业微信、飞书和钉钉 worker 通过渠道 adapter 调用 backend 的共享 AI runtime。桌面端只负责原生集成；扩展只负责 side panel 和按需申请 API host 权限。
+企业微信、飞书和钉钉 worker 通过渠道 adapter 调用 backend 的共享 AI runtime。桌面端只负责原生集成；扩展只负责 side panel 和按需申请 API host 权限；移动端通过 Capacitor 提供相机、相册和麦克风入口。
 
 ## 请求路径
 
