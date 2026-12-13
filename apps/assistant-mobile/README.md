@@ -6,7 +6,7 @@ Voice input records a short clip, sends it to the existing ASR endpoint, and sub
 
 The attachment menu can take a photo, choose one from the photo library, or use the existing file picker for images and PDFs. The camera captures JPEG; selected photos are resized by the native picker when supported and pass through the shared image size and format checks before they are sent.
 
-On first launch, choose the API server in the connection screen. Remote servers must use HTTPS and allow both native origins in `CORS_ORIGIN`: `capacitor://localhost` for iOS and `http://localhost` for Android. The local development server uses port `17080` and proxies `/api/v1` to `http://localhost:13333` by default.
+On first launch, choose the API server in the connection screen. Remote servers must use HTTPS and allow both native origins in `CORS_ORIGIN`: `capacitor://localhost` for iOS and `https://localhost` for Android. The local development server reuses the backend certificates, listens on `https://localhost:17080`, and proxies `/api/v1` to `https://localhost:13333` by default. When backend `HTTPS_ENABLED=false`, the mobile page stays on HTTPS and the proxy target returns to `http://localhost:13333`. A phone opening that page, or the installed app connecting to the local API, must trust the development CA and use the host LAN address instead of the phone's own localhost.
 
 ## Development and native builds
 

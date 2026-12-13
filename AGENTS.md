@@ -9,6 +9,7 @@ requirements.
 - `apps/assistant-web`: standalone Vue assistant client.
 - `apps/assistant-desktop`: Tauri shell for the assistant client.
 - `apps/assistant-extension`: Chrome MV3 side panel reusing assistant-web and frontend.
+- `apps/assistant-mobile`: Capacitor iOS/Android assistant shell reusing assistant-web and frontend.
 - `apps/authenticator-mobile`: Capacitor TOTP app.
 
 ## 1. Rule Priority And Enforcement
