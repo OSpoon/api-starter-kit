@@ -43,6 +43,8 @@
 | Monaco Editor      | SQL、JSON 等编辑器内核；Vue wrapper 由 `@guolao/vue-monaco-editor` 提供 | `apps/frontend`                                                                                    | [microsoft/monaco-editor](https://github.com/microsoft/monaco-editor)、[imguolao/monaco-vue](https://github.com/imguolao/monaco-vue) |
 | CodeMirror 6       | 轻量代码与 SQL 编辑器                                                   | `apps/frontend`                                                                                    | [codemirror/basic-setup](https://github.com/codemirror/basic-setup)                                                                  |
 
+`assistant-mobile` 和 `authenticator-mobile` 使用 Vue 3 与 Vite 构建前端，再由 Capacitor 打包为原生应用。助手移动端复用 `assistant-web` 和 `frontend` 的共享实现。
+
 ## 移动端、桌面端与浏览器扩展
 
 | 项目             | 本项目用途                                             | 使用位置                                                                                                                                   | GitHub                                                                          |

@@ -121,7 +121,7 @@ pnpm --dir apps/backend exec node ace migration:status
 
 实现入口：
 
-- 后端管理接口：`apps/backend/app/controllers/knowledge_documents_controller.ts`
+- 后端管理接口：`apps/backend/app/controllers/knowledge_documents/knowledge_documents_controller.ts`
 - 文档与检索服务：`apps/backend/app/services/knowledge_service.ts`
 - LLM 元数据提取：`apps/backend/app/services/knowledge_metadata_service.ts`
 - 两阶段 AI 工具：`apps/backend/app/ai/tools/search_knowledge_catalog.ts`、`search_knowledge.ts`

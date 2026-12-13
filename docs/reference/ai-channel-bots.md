@@ -1,6 +1,6 @@
 # 企业微信、飞书与钉钉 AI 机器人对接指南
 
-本文介绍企业微信、飞书和钉钉 Bot 的配置、绑定、消息处理与排障。Bot 与 Web、桌面和扩展客户端共用 backend AI runtime；能力对比和客户端边界见[AI 助手能力](../ai-assistant-capabilities.md)。
+本文介绍企业微信、飞书和钉钉 Bot 的配置、绑定、消息处理与排障。Bot 与 Web、桌面、移动端和扩展客户端共用 backend AI runtime；能力对比和客户端边界见[AI 助手能力](../ai-assistant-capabilities.md)。
 
 ## 1. 设计目标
 

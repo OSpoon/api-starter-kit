@@ -44,4 +44,4 @@ AI 工具、技能和 MCP 复用 backend runtime 与 registry；查询使用固�
 
 ## 数据与部署
 
-PostgreSQL 保存应用、知识库、会话和图片数据；schema 变更通过新增 migration 完成。Docker Compose 可按需组合 PostgreSQL、backend、管理端、独立助手 Web 和渠道 Bot。桌面安装包与 Chrome 扩展单独构建。端口、环境变量、备份和升级方式见[部署指南](deployment.md)。
+PostgreSQL 保存应用、知识库、会话和图片数据；schema 变更通过新增 migration 完成。Docker Compose 可按需组合 PostgreSQL、backend、管理端、独立助手 Web 和渠道 Bot。桌面端、移动端应用与 Chrome 扩展单独构建。端口、环境变量、备份和升级方式见[部署指南](deployment.md)。

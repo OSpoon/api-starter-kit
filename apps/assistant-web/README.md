@@ -32,4 +32,4 @@ VITE_API_URL=https://api.example.com pnpm --dir apps/assistant-web build
 
 For cross-origin deployments, allow the Web origin in backend `CORS_ORIGIN` and use HTTPS. The `dist/` output can be served as a static site or through the production Compose service; see the [deployment guide](../../docs/deployment.md).
 
-The desktop app packages this same Web build. During desktop development, run assistant-web separately before starting Tauri. App commands and checks are in the [development guide](../../docs/development.md).
+The desktop app packages this Web build. The mobile app reuses its routes, UI, and API client in a separate Capacitor bundle. During desktop development, run assistant-web separately before starting Tauri. App commands and checks are in the [development guide](../../docs/development.md).
