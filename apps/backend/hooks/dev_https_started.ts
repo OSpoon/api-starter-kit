@@ -6,10 +6,9 @@ import { hooks } from '@adonisjs/core/app'
 import {
   ensureDevHttps,
   listDevServerNetworkUrls,
-  resolveDevHttpsEnv,
   resolveDevServerLocalUrl,
-  resolveDevServerProtocol,
-} from '../app/support/local_https.js'
+} from '../app/support/local_https/dev_server.js'
+import { resolveDevHttpsEnv, resolveDevServerProtocol } from '../app/support/local_https/env.js'
 
 let openShortcutTakenOver = false
 

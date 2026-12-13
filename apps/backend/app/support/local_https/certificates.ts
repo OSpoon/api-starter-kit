@@ -1,13 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { X509Certificate } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { createServer as createHttpsServer } from 'node:https'
 import { networkInterfaces } from 'node:os'
 import { dirname, resolve } from 'node:path'
-import tls from 'node:tls'
 import { fileURLToPath } from 'node:url'
 
-const BACKEND_ROOT = fileURLToPath(new URL('../../', import.meta.url))
+import { resolveDevHttpsEnv } from './env.js'
+
+const BACKEND_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const DEFAULT_CERT_DIR = resolve(BACKEND_ROOT, 'tmp/https')
 const DEFAULT_KEY_PATH = resolve(DEFAULT_CERT_DIR, 'key.pem')
 const DEFAULT_CERT_PATH = resolve(DEFAULT_CERT_DIR, 'cert.pem')
@@ -27,28 +27,6 @@ export type DevHttpsMaterial = {
   mkcertCaInstalled: boolean
 }
 
-export type DevHttpsDisabled = {
-  enabled: false
-}
-
-export type DevHttpsState = DevHttpsMaterial | DevHttpsDisabled
-
-function readBooleanFlag(value: string | undefined) {
-  if (value === undefined || value.trim() === '') {
-    return undefined
-  }
-
-  const normalized = value.trim().toLowerCase()
-  if (['1', 'true', 'yes', 'on'].includes(normalized)) {
-    return true
-  }
-  if (['0', 'false', 'no', 'off'].includes(normalized)) {
-    return false
-  }
-
-  throw new Error(`Invalid HTTPS_ENABLED value: ${value}`)
-}
-
 function commandExists(command: string, args: string[]) {
   try {
     execFileSync(command, args, { stdio: 'ignore' })
@@ -60,68 +38,6 @@ function commandExists(command: string, args: string[]) {
 
 function run(command: string, args: string[]) {
   execFileSync(command, args, { stdio: 'pipe' })
-}
-
-function readBackendEnvFile() {
-  const envPath = resolve(BACKEND_ROOT, '.env')
-  if (!existsSync(envPath)) {
-    return {} as Record<string, string>
-  }
-
-  const values: Record<string, string> = {}
-  for (const rawLine of readFileSync(envPath, 'utf8').split(/\r?\n/)) {
-    const line = rawLine.trim()
-    if (!line || line.startsWith('#')) {
-      continue
-    }
-
-    const separator = line.indexOf('=')
-    if (separator <= 0) {
-      continue
-    }
-
-    const key = line.slice(0, separator).trim()
-    let value = line.slice(separator + 1).trim()
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1)
-    }
-    values[key] = value
-  }
-
-  return values
-}
-
-export function resolveDevHttpsEnv(env: NodeJS.ProcessEnv = process.env) {
-  const fileEnv = readBackendEnvFile()
-  return {
-    NODE_ENV: env.NODE_ENV ?? fileEnv.NODE_ENV,
-    HOST: env.HOST ?? fileEnv.HOST,
-    HTTPS_ENABLED: env.HTTPS_ENABLED ?? fileEnv.HTTPS_ENABLED,
-  }
-}
-
-export function isDevHttpsEnabled(env: NodeJS.ProcessEnv = process.env) {
-  const resolved = resolveDevHttpsEnv(env)
-  if (resolved.NODE_ENV === 'production' || resolved.NODE_ENV === 'test') {
-    return false
-  }
-
-  const flag = readBooleanFlag(resolved.HTTPS_ENABLED)
-  return flag ?? resolved.NODE_ENV === 'development'
-}
-
-export function resolveDevServerProtocol(env: NodeJS.ProcessEnv = process.env): 'http' | 'https' {
-  return isDevHttpsEnabled(env) ? 'https' : 'http'
-}
-
-export function resolveDevServerLocalUrl(port: number, env: NodeJS.ProcessEnv = process.env) {
-  const host = resolveDevHttpsEnv(env).HOST
-  const displayHost =
-    !host || host === '0.0.0.0' || host === '::' || host === '[::]' ? 'localhost' : host
-  return `${resolveDevServerProtocol(env)}://${displayHost}:${port}`
 }
 
 function mkcertCaPath() {
@@ -155,18 +71,6 @@ export function listLanIpv4Addresses() {
 
 export function listensOnAllInterfaces(host: string | undefined) {
   return !host || host === '0.0.0.0' || host === '::' || host === '[::]'
-}
-
-export function listDevServerNetworkUrls(
-  port: number,
-  protocol: 'http' | 'https',
-  host: string | undefined = resolveDevHttpsEnv().HOST
-) {
-  if (!listensOnAllInterfaces(host)) {
-    return []
-  }
-
-  return listLanIpv4Addresses().map((address) => `${protocol}://${address}:${port}`)
 }
 
 function certificateHosts(env: NodeJS.ProcessEnv = process.env) {
@@ -319,11 +223,9 @@ function ensureOpensslCertificates(
   }
 }
 
-export function ensureDevHttps(env: NodeJS.ProcessEnv = process.env): DevHttpsState {
-  if (!isDevHttpsEnabled(env)) {
-    return { enabled: false }
-  }
-
+export function createLocalHttpsCertificates(
+  env: NodeJS.ProcessEnv = process.env
+): DevHttpsMaterial {
   const keyPath = DEFAULT_KEY_PATH
   const certPath = DEFAULT_CERT_PATH
 
@@ -336,9 +238,7 @@ export function ensureDevHttps(env: NodeJS.ProcessEnv = process.env): DevHttpsSt
       : null
 
   if (!generated) {
-    throw new Error(
-      'HTTPS is enabled, but neither mkcert nor openssl is available to create certificates'
-    )
+    throw new Error('Neither mkcert nor openssl is available to create local HTTPS certificates')
   }
 
   if (!existsSync(keyPath) || !existsSync(certPath)) {
@@ -353,29 +253,4 @@ export function ensureDevHttps(env: NodeJS.ProcessEnv = process.env): DevHttpsSt
     caPath: generated.caPath,
     mkcertCaInstalled: generated.mkcertCaInstalled,
   }
-}
-
-export function trustDevHttpsCa(state: DevHttpsState = ensureDevHttps()) {
-  if (!state.enabled || !state.caPath || !existsSync(state.caPath)) {
-    return
-  }
-
-  const extraCa = readFileSync(state.caPath, 'utf8')
-  const current = tls.getCACertificates('default')
-  if (!current.includes(extraCa)) {
-    tls.setDefaultCACertificates([...current, extraCa])
-  }
-}
-
-export function createDevHttpsServerFactory(state: DevHttpsState = ensureDevHttps()) {
-  if (!state.enabled) {
-    return undefined
-  }
-
-  trustDevHttpsCa(state)
-  const key = readFileSync(state.keyPath)
-  const cert = readFileSync(state.certPath)
-
-  return (handler: Parameters<typeof createHttpsServer>[1]) =>
-    createHttpsServer({ key, cert }, handler)
 }

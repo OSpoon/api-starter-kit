@@ -5,21 +5,31 @@ import { fileURLToPath } from 'node:url'
 
 import { test } from '@japa/runner'
 
+import { listLanIpv4Addresses } from '#support/local_https/certificates'
 import {
   createDevHttpsServerFactory,
   ensureDevHttps,
-  isDevHttpsEnabled,
   listDevServerNetworkUrls,
-  listLanIpv4Addresses,
   resolveDevServerLocalUrl,
+} from '#support/local_https/dev_server'
+import {
+  isDevHttpsEnabled,
+  resolveDevHttpsEnv,
   resolveDevServerProtocol,
-} from '#support/local_https'
+} from '#support/local_https/env'
+import { createViteDevServer } from '#support/local_https/vite'
 
 const BACKEND_ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const DEFAULT_KEY_PATH = resolve(BACKEND_ROOT, 'tmp/https/key.pem')
 const DEFAULT_CERT_PATH = resolve(BACKEND_ROOT, 'tmp/https/cert.pem')
 
 test.group('local https', () => {
+  test('loads backend HTTPS flags through Adonis env', ({ assert }) => {
+    assert.equal(resolveDevHttpsEnv().NODE_ENV, process.env.NODE_ENV)
+    assert.equal(resolveDevHttpsEnv().HOST, process.env.HOST)
+    assert.equal(resolveDevHttpsEnv().HTTPS_ENABLED, process.env.HTTPS_ENABLED)
+  })
+
   test('enables HTTPS by default in development', ({ assert }) => {
     assert.isTrue(isDevHttpsEnabled({ NODE_ENV: 'development', HTTPS_ENABLED: 'true' }))
   })
@@ -93,4 +103,35 @@ test.group('local https', () => {
       lanAddresses.map((address) => `https://${address}:13333`)
     )
   })
+
+  test('reuses generated certificates for the Vite HTTPS server', ({ assert }) => {
+    const server = createViteDevServer({
+      NODE_ENV: 'test',
+      HTTPS_ENABLED: 'false',
+    })
+    assert.isTrue(server.https.key.length > 0)
+    assert.isTrue(server.https.cert.length > 0)
+    assert.equal(server.https.key.toString(), readFileSync(DEFAULT_KEY_PATH, 'utf8'))
+    assert.equal(server.https.cert.toString(), readFileSync(DEFAULT_CERT_PATH, 'utf8'))
+    assert.equal(server.proxy['/api/v1'].target, 'http://localhost:13333')
+  }).timeout(20000)
+
+  test('trusts the local CA when proxying Vite to the HTTPS backend', ({ assert }) => {
+    const server = createViteDevServer({
+      NODE_ENV: 'development',
+      HTTPS_ENABLED: 'true',
+    })
+    assert.equal(server.proxy['/api/v1'].target, 'https://localhost:13333')
+    assert.isTrue(server.proxy['/api/v1'].secure)
+    assert.isDefined(server.proxy['/api/v1'].agent)
+  }).timeout(20000)
+
+  test('honors VITE_DEV_API_PROXY_TARGET for the Vite proxy', ({ assert }) => {
+    const server = createViteDevServer({
+      NODE_ENV: 'development',
+      HTTPS_ENABLED: 'true',
+      VITE_DEV_API_PROXY_TARGET: 'https://api.example.local',
+    })
+    assert.equal(server.proxy['/api/v1'].target, 'https://api.example.local')
+  }).timeout(20000)
 })

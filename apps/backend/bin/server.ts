@@ -12,7 +12,7 @@
 await import('reflect-metadata')
 const { Ignitor, prettyPrintError } = await import('@adonisjs/core')
 await import('#start/env')
-const { createDevHttpsServerFactory } = await import('#support/local_https')
+const { createDevHttpsServerFactory } = await import('#support/local_https/dev_server')
 
 /**
  * URL to the application root. AdonisJS need it to resolve
