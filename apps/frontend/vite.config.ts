@@ -10,7 +10,8 @@ import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
-const apiProxyTarget = process.env.VITE_DEV_API_PROXY_TARGET ?? 'http://localhost:13333'
+import { createViteDevServer } from '../backend/app/support/local_https/vite'
+
 // Their development exports import Node assert, so prebundle their default browser-safe entries.
 const markdownPackage = /^(?:micromark(?:-|\/|$)|mdast-util-from-markdown(?:\/|$))/
 const markdownBrowserExports = {
@@ -73,12 +74,7 @@ export default defineConfig(({ command, mode }) => {
     server: {
       port: 18080,
       host: true,
-      proxy: {
-        '/api/v1': {
-          target: apiProxyTarget,
-          changeOrigin: true,
-        },
-      },
+      ...(command === 'serve' ? createViteDevServer() : {}),
     },
     build: {
       rollupOptions: {
