@@ -20,7 +20,7 @@ The root `pnpm dev` starts only the backend and management frontend. To run this
 pnpm --dir apps/assistant-web dev
 ```
 
-The client listens on `http://localhost:17070` and proxies `/api/v1` to `http://localhost:13333` by default. Set `VITE_DEV_API_PROXY_TARGET` to use another development API.
+The client listens on `https://localhost:17070` and reuses the backend local certificates. It proxies `/api/v1` to `https://localhost:13333` by default. When backend `HTTPS_ENABLED=false`, the assistant page stays on HTTPS and the proxy target returns to `http://localhost:13333`. Set `VITE_DEV_API_PROXY_TARGET` to use another development API.
 
 ## Production
 
