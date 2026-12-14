@@ -1,6 +1,6 @@
 # iOS 实机测试签名
 
-本指南说明如何用 Apple Personal Team 在注册的 iPhone 上做短期开发测试，并让 Codemagic 构建 development IPA。Xcode 所在的 Mac 用于生成和导出签名文件；Codemagic 负责最终 CI 构建，本机 Xcode 生成的 App 包不作为交付产物。
+使用 Personal Team 在已登记的 iPhone 上短期测试。用 Xcode 生成签名文件，交给 [Codemagic](../codemagic.yaml) 构建开发版 IPA。
 
 ## 两个移动端的签名标识
 
@@ -21,7 +21,7 @@
 
 如果 Xcode 提示设备需要解锁以启用开发服务，解锁 iPhone 后点 **Retry**。首次运行开发签名 App 时若系统要求开启 Developer Mode，在 iPhone 的 **设置 → 隐私与安全性 → 开发者模式**开启并重启；重启后再次确认并输入锁屏密码。
 
-Personal Team 最多注册 10 个 App ID 和 3 台测试设备，每台设备最多安装 3 个 App；App ID、设备登记和设备安装 profile 均在 7 天后到期。profile 到期后需重新 provision、构建并安装。Personal Team 只用于个人设备短期开发测试，不支持 TestFlight 或 App Store 发布。详见 [Apple Developer 账户说明](https://developer.apple.com/help/account/basics/about-your-developer-account/)。
+Personal Team 仅适用于个人设备开发测试。设备和 App ID 限额见 [Apple 账户说明](https://developer.apple.com/help/account/basics/about-your-developer-account/)。
 
 ## 找到并核对 profile
 
@@ -64,7 +64,8 @@ Codemagic 必须持有 profile 中对应的证书及其私钥。先在 Mac 终�
 security find-identity -v -p codesigning "$HOME/Library/Keychains/login.keychain-db"
 ```
 
-如果有同名证书，按指纹选择有效、未吊销且与 profile 匹配的身份。用 **钥匙串访问 → 登录 → 我的证书**选中对应证书，确认其下有私钥，再通过 **文件 → 导出项目**导出为 `.p12` 并设置导出密码。不要用 `security export -t identities` 批量导出多个身份。更多步骤见 [Apple 钥匙串导入与导出说明](https://support.apple.com/guide/keychain-access/import-and-export-keychain-items-on-mac/kyca35961/mac)。
+1. 在「钥匙串访问 → 登录 → 我的证书」按指纹核对证书，确认有效、匹配 profile 且含私钥。
+2. 使用「文件 → 导出项目」导出单个 `.p12`，设置导出密码。避免批量导出其他身份。参见 [Apple 钥匙串说明](https://support.apple.com/guide/keychain-access/import-and-export-keychain-items-on-mac/kyca35961/mac)。
 
 在 Codemagic 的 **Settings → codemagic.yaml settings → Code signing identities** 中：
 
@@ -78,6 +79,8 @@ security find-identity -v -p codesigning "$HOME/Library/Keychains/login.keychain
 
 每个 iOS workflow 的 `ios_signing` 都应使用 `distribution_type: development`，并配置与 App 一致的 `bundle_identifier`。在 `xcode-project build-ipa` 之前运行 `xcode-project use-profiles`；Codemagic 会按签名类型和 Bundle ID 匹配上传的文件。详情见 [Codemagic iOS 签名指南](https://docs.codemagic.io/yaml-code-signing/signing-ios/)。
 
-签名文件更新后，运行对应的 Codemagic workflow 构建 IPA。要安装到真机，可连接已登记的 iPhone，使用 Apple Configurator 2 选择设备，点击 **Add (+) → Apps → Choose from my Mac** 并选择 Codemagic 下载的 IPA；这一步只安装 Codemagic 生成的 IPA，不会在本机重新构建。参见 [Apple Configurator 2 安装说明](https://help.apple.com/xcode/mac/current/en.lproj/devade83d1d7.html)。
+1. 运行对应的 Codemagic workflow 并下载 IPA。
+2. 连接已登记的 iPhone，在 Apple Configurator 中选择设备。
+3. 通过 **Add (+) → Apps → Choose from my Mac** 选择 IPA。参见 [安装说明](https://help.apple.com/xcode/mac/current/en.lproj/devade83d1d7.html)。
 
-profile 页面显示匹配并不代表 IPA 已成功构建或安装。Personal Team profile 7 天后过期，需重新在 Xcode 连接设备并运行两个 App，上传各自的新 profile，再由 Codemagic 重建并重新安装。
+profile 到期后，用 Xcode 重新运行对应 App，上传新 profile，再构建并安装。

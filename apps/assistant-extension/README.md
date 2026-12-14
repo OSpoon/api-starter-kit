@@ -15,6 +15,9 @@ The development command opens a Chrome profile with the extension loaded. Build 
 
 ## Permissions and boundaries
 
-On first use, enter the API server origin and connect. Local development uses `https://localhost:13333`. The extension requests optional host access only for that origin; remote servers must use HTTPS, and HTTP is limited to loopback development. Chrome must trust the local development certificate before it can reach the HTTPS backend. Backend `CORS_ORIGIN` must also include the extension origin. It does not request active-tab access, inject page scripts, or read page content.
+- Enter the API origin on first use. Chrome requests optional host access for that origin only.
+- Use HTTPS for remote servers. HTTP is limited to loopback development.
+- For `https://localhost:13333`, trust the local certificate in Chrome and add the extension origin to backend `CORS_ORIGIN`.
+- The extension does not request active-tab access, inject scripts or read page content.
 
 The extension uses password and two-factor sign-in. GitHub OAuth is hidden until the client has a native callback flow. Shared styles are governed by [`apps/frontend/AGENTS.md`](../frontend/AGENTS.md), and extension runtime rules by [`AGENTS.md`](AGENTS.md). General commands are in the [development guide](../../docs/development.md).

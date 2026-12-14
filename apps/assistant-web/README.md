@@ -14,13 +14,13 @@ The key is visible to site visitors and grants the full AI assistant integration
 
 ## Development
 
-The root `pnpm dev` starts only the backend and management frontend. To run this client, start the backend and then:
+Start the backend, then run the standalone client in a separate terminal:
 
 ```bash
 pnpm --dir apps/assistant-web dev
 ```
 
-The client listens on `https://localhost:17070` and reuses the backend local certificates. It proxies `/api/v1` to `https://localhost:13333` by default. When backend `HTTPS_ENABLED=false`, the assistant page stays on HTTPS and the proxy target returns to `http://localhost:13333`. Set `VITE_DEV_API_PROXY_TARGET` to use another development API.
+The client uses `https://localhost:17070`. See [local HTTPS and proxy settings](../../docs/getting-started.md#本地连接). Override the proxy with `VITE_DEV_API_PROXY_TARGET`.
 
 ## Production
 

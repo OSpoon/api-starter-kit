@@ -33,7 +33,10 @@
 
 ## 选择页面与复用组件
 
-根据路由 `meta.pageKind` 选择根页面组件，并复用管理列表、表单、确认和状态展示的共享 primitive。页面类型和组件要求见 [`apps/frontend/AGENTS.md`](../apps/frontend/AGENTS.md)；跨应用权限要求见根目录 `AGENTS.md`。管理列表和 RBAC 的参考实现分别是 [`ApiKeysView.vue`](../apps/frontend/src/views/ApiKeysView.vue) 与 [`AccessControlView.vue`](../apps/frontend/src/views/AccessControlView.vue)。
+按 `meta.pageKind` 选择根页面组件，复用列表、表单、确认和状态组件。详见[前端规范](../apps/frontend/AGENTS.md)。
+
+- 管理列表参考 [ApiKeysView.vue](../apps/frontend/src/views/ApiKeysView.vue)。
+- 角色与权限参考 [AccessControlView.vue](../apps/frontend/src/views/AccessControlView.vue)。
 
 页面文案使用 locale，交互需覆盖加载、空数据、错误、禁用和无权限状态。详细表单、无障碍、移动布局和组件目录规则以 `apps/frontend/AGENTS.md` 为准，避免在功能文档中维护第二份实现规范。
 
