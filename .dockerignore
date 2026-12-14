@@ -14,6 +14,7 @@ apps/backend/config/pi
 apps/backend/.env
 apps/frontend/.env
 apps/assistant-web/.env
+docker/.env
 apps/frontend/.env.local
 **/.env.local
 **/coverage

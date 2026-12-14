@@ -1,4 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+
 import { cancel, intro, isCancel, multiselect, outro } from '@clack/prompts'
 
 const dockerReadyTimeoutMs = 60_000
@@ -21,7 +23,7 @@ const serviceGroups = {
   },
   https: {
     label: 'HTTPS 入口（Caddy）',
-    hint: '需要在 apps/frontend/.env 配置 CADDY_DOMAIN，并允许公网访问 80/443',
+    hint: '需要在 docker/.env 配置 CADDY_DOMAIN，并允许公网访问 80/443',
     files: [
       'docker/docker-compose.yml',
       'docker/docker-compose.app.yml',
@@ -121,6 +123,7 @@ function createComposeArgs(selectedGroups) {
   }
 
   const args = ['compose', '--project-directory', process.cwd()]
+  if (existsSync('docker/.env')) envFiles.add('docker/.env')
   for (const envFile of envFiles) args.push('--env-file', envFile)
   for (const file of files) args.push('-f', file)
   args.push('up', '-d', '--build', '--wait', '--wait-timeout', '60', ...services)

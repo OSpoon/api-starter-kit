@@ -14,7 +14,7 @@ pnpm format:check
 pnpm test
 ```
 
-`pnpm dev` 启动 backend 和管理端 frontend；数据库可用 `pnpm docker` 菜单启动。本地 backend 默认监听 `https://localhost:13333`，启动时按当前环境自动生成证书到 `apps/backend/tmp/https`，可用 `HTTPS_ENABLED=false` 回退 HTTP。管理端开发服务复用这些证书，默认监听 `https://localhost:18080`，并通过同源代理访问 backend HTTPS。`HTTPS_ENABLED=false` 时管理端页面仍使用 HTTPS，代理目标回到 `http://localhost:13333`。assistant-web 开发服务同样复用这些证书，默认监听 `https://localhost:17070`，并代理到 backend HTTPS；backend 回退 HTTP 时，assistant-web 页面仍使用 HTTPS，代理目标回到 `http://localhost:13333`。Docker Compose 和应用生产进程仍使用 HTTP，由反向代理终结 TLS。其他应用按需运行：
+`pnpm dev` 启动 backend 和管理端 frontend；数据库可用 `pnpm docker` 菜单启动。本地 backend 默认监听 `https://localhost:13333`，启动时按当前环境自动生成证书到 `apps/backend/tmp/https`，可用 `HTTPS_ENABLED=false` 回退 HTTP。Compose 绑定地址、宿主机端口和 Caddy 域名放在 `docker/.env`。管理端开发服务复用这些证书，默认监听 `https://localhost:18080`，并通过同源代理访问 backend HTTPS。`HTTPS_ENABLED=false` 时管理端页面仍使用 HTTPS，代理目标回到 `http://localhost:13333`。assistant-web 开发服务同样复用这些证书，默认监听 `https://localhost:17070`，并代理到 backend HTTPS；backend 回退 HTTP 时，assistant-web 页面仍使用 HTTPS，代理目标回到 `http://localhost:13333`。Docker Compose 和应用生产进程仍使用 HTTP，由反向代理终结 TLS。其他应用按需运行：
 
 ```bash
 pnpm --dir apps/assistant-web dev
