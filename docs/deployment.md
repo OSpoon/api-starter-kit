@@ -33,7 +33,27 @@ Backend 主要配置：
 
 Vite 和 Docker 构建都使用 `apps/frontend/.env`；CI 从示例文件生成该文件。Compose 将 frontend 配置传给构建目标，frontend 容器不读取运行时 `.env`；backend 和 PostgreSQL 从服务级 `env_file` 读取 `apps/backend/.env`。
 
-`VITE_PUBLIC_URL` 必须是带末尾斜线的前端公开 URL；正式部署时改为正式域名。`VITE_API_URL` 留空表示同源 API。Frontend 只从自己的 `.env` 读取 `VITE_PLATFORM_NAME`；backend 只从自己的 `.env` 读取 `APP_NAME`。两者可独立设置，若共享品牌则将它们设为相同值。`VITE_REPOSITORY_URL` 设置用户菜单中的可选仓库链接。其他 `VITE_` 值均会公开给浏览器，修改后需重新构建。Turnstile 需设置 `TURNSTILE_ENABLED`、`TURNSTILE_SECRET_KEY` 和 `VITE_TURNSTILE_SITE_KEY`。
+`VITE_PUBLIC_URL` 必须是带末尾斜线的前端公开 URL；普通 Docker 构建时需自行设置，`VITE_API_URL` 留空表示同源 API。使用 HTTPS Compose overlay 时，只需在 `apps/frontend/.env` 将 `CADDY_DOMAIN` 设为管理端域名（不带协议或路径）；overlay 会据此生成 backend 的 `APP_URL`、GitHub OAuth 前端回跳地址，以及 frontend 的 `VITE_PUBLIC_URL`，并将 `VITE_API_URL` 留空。`DOCKER_BIND_ADDRESS` 默认是 `127.0.0.1`，因此宿主机直连端口仅本机可用；若反向代理运行在另一台机器，需改成可达的宿主机地址并用防火墙限制来源。Frontend 只从自己的 `.env` 读取 `VITE_PLATFORM_NAME`；backend 只从自己的 `.env` 读取 `APP_NAME`。两者可独立设置，若共享品牌则将它们设为相同值。`VITE_REPOSITORY_URL` 设置用户菜单中的可选仓库链接。其他 `VITE_` 值均会公开给浏览器，修改后需重新构建。Turnstile 需设置 `TURNSTILE_ENABLED`、`TURNSTILE_SECRET_KEY` 和 `VITE_TURNSTILE_SITE_KEY`。
+
+### HTTPS 入口
+
+Docker 应用容器内部仍通过 HTTP 通信；可选的 `docker-compose.https.yml` overlay 会启动 Caddy，在宿主机监听 `80/443`，为 `CADDY_DOMAIN` 自动申请和续期公有证书，再将流量转发给管理端 Nginx。DNS 必须指向这台服务器，并允许公网访问 `80/443`。Caddy 的证书和运行配置保存在 `caddy-data`、`caddy-config` volumes 中；常规 `down` 会保留它们，`down -v` 会删除证书数据。
+
+使用 `pnpm docker` 时选择「HTTPS 入口（Caddy）」，或手动运行：
+
+```bash
+docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env \
+  -f docker/docker-compose.yml \
+  -f docker/docker-compose.app.yml \
+  -f docker/docker-compose.https.yml config
+
+docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env \
+  -f docker/docker-compose.yml \
+  -f docker/docker-compose.app.yml \
+  -f docker/docker-compose.https.yml up -d --build
+```
+
+HTTPS overlay 默认只为管理端配置 Caddy 站点。助手 Web 是独立的可选服务，需为其域名增加对应的 Caddy 站点并把 `reverse_proxy` 指向 `assistant-web:18080`。如果使用已有宿主机反向代理，应将 Docker 应用端口保持在 loopback 或仅允许代理访问。
 
 Compose 项目名跟随项目目录名。首次启动前将新项目的仓库目录改为产品 slug。本仓库的 Compose 文件放在 `docker/` 下，因此从仓库根目录运行 Compose 时都要加 `--project-directory .`，资源会自动使用仓库目录名作为前缀。无需设置顶层 `name` 或额外项目名变量；如果旧 backend `.env` 中仍有 `COMPOSE_PROJECT_NAME`，请删除，它会覆盖目录名。当前 volume 由 Compose 管理，声明 `postgres-data:` 即可自动获得项目前缀；仅在使用 `external: true` 时才需要指定完整名称，例如 `name: "${COMPOSE_PROJECT_NAME}_postgres-data"`，并预先创建该 volume。首次启动后改动项目目录名会改变资源前缀；已有数据需继续使用原 volume 或先迁移。
 
@@ -95,8 +115,9 @@ docker compose --project-directory . --env-file apps/backend/.env \
 | Overlay                            | 服务                           | 端口                                     |
 | ---------------------------------- | ------------------------------ | ---------------------------------------- |
 | `docker-compose.yml`               | PostgreSQL                     | `127.0.0.1:5432`（`POSTGRES_PORT` 可改） |
-| `docker-compose.app.yml`           | backend、自动化 worker、管理端 | `13333`、`18080`                         |
-| `docker-compose.assistant-web.yml` | 助手 Web                       | `17070`                                  |
+| `docker-compose.app.yml`           | backend、自动化 worker、管理端 | `127.0.0.1:13333`、`127.0.0.1:18080`     |
+| `docker-compose.assistant-web.yml` | 助手 Web                       | `127.0.0.1:17070`                        |
+| `docker-compose.https.yml`         | Caddy HTTPS 入口               | `80`、`443`                              |
 | `docker-compose.im.yml`            | 企业微信、飞书、钉钉 Bot       | 不映射宿主机端口                         |
 
 PostgreSQL volume `postgres-data` 保存应用数据；backend volume `media-images` 保存本地上传的图片。`docker compose --project-directory . down` 保留 volume；`down -v` 会删除所选配置声明的 volume 和数据。

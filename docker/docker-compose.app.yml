@@ -21,7 +21,7 @@ services:
       - assistant-skills:/data/pi/skills
       - media-images:/app/storage/media
     ports:
-      - '${BACKEND_PORT:-13333}:13333'
+      - '${DOCKER_BIND_ADDRESS:-127.0.0.1}:${BACKEND_PORT:-13333}:13333'
     healthcheck:
       test:
         - CMD-SHELL
@@ -66,7 +66,7 @@ services:
         VITE_PLATFORM_TAGLINE: ${VITE_PLATFORM_TAGLINE:-}
         VITE_REPOSITORY_URL: ${VITE_REPOSITORY_URL:-}
     ports:
-      - '${FRONTEND_PORT:-18080}:18080'
+      - '${DOCKER_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-18080}:18080'
     depends_on:
       backend:
         condition: service_healthy

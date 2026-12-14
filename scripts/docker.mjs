@@ -19,6 +19,17 @@ const serviceGroups = {
     envFiles: ['apps/backend/.env', 'apps/frontend/.env'],
     services: ['backend', 'frontend', 'ai-automation-worker'],
   },
+  https: {
+    label: 'HTTPS 入口（Caddy）',
+    hint: '需要在 apps/frontend/.env 配置 CADDY_DOMAIN，并允许公网访问 80/443',
+    files: [
+      'docker/docker-compose.yml',
+      'docker/docker-compose.app.yml',
+      'docker/docker-compose.https.yml',
+    ],
+    envFiles: ['apps/backend/.env', 'apps/frontend/.env'],
+    services: ['caddy'],
+  },
   assistantWeb: {
     label: '独立助手 Web（assistant-web）',
     hint: '会自动启动 backend 和 PostgreSQL',

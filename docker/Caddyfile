@@ -1,0 +1,3 @@
+{$CADDY_DOMAIN} {
+  reverse_proxy frontend:18080
+}
