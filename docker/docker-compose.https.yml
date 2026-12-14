@@ -1,0 +1,37 @@
+services:
+  backend:
+    environment:
+      APP_URL: https://${CADDY_DOMAIN:?Set CADDY_DOMAIN in apps/frontend/.env}
+      GITHUB_OAUTH_FRONTEND_URL: https://${CADDY_DOMAIN}/login
+
+  ai-automation-worker:
+    environment:
+      APP_URL: https://${CADDY_DOMAIN:?Set CADDY_DOMAIN in apps/frontend/.env}
+
+  frontend:
+    build:
+      args:
+        VITE_API_URL: ''
+        VITE_PUBLIC_URL: https://${CADDY_DOMAIN:?Set CADDY_DOMAIN in apps/frontend/.env}/
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      CADDY_DOMAIN: ${CADDY_DOMAIN:?Set CADDY_DOMAIN in apps/frontend/.env}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      frontend:
+        condition: service_started
+      ai-automation-worker:
+        condition: service_started
+
+volumes:
+  caddy-data:
+  caddy-config:

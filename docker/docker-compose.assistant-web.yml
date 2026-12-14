@@ -10,7 +10,7 @@ services:
         VITE_API_URL: ${VITE_API_URL:-}
         VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:-}
     ports:
-      - '${ASSISTANT_WEB_PORT:-17070}:18080'
+      - '${DOCKER_BIND_ADDRESS:-127.0.0.1}:${ASSISTANT_WEB_PORT:-17070}:18080'
     depends_on:
       backend:
         condition: service_healthy
