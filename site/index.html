@@ -34,22 +34,22 @@
         <a class="card" href="diagrams/system-architecture.html">
           <span class="type">系统架构</span>
           <h2>共享后端与本地认证器</h2>
-          <p class="description">查看管理端、助手多端与 Bot 如何复用后端，并了解 TOTP 本地凭据存储边界。</p>
+          <p class="description">查看可选的 Caddy HTTPS 入口、各端助手与企业机器人如何连接后端，以及认证器如何在设备上保存 TOTP 账户。</p>
         </a>
         <a class="card" href="diagrams/repository-tree.html">
           <span class="type">代码组织</span>
-          <h2>Workspace 与主要能力模块</h2>
-          <p class="description">沿着 monorepo 目录结构定位应用、服务和核心模块。</p>
+          <h2>七个应用与 Docker 部署文件</h2>
+          <p class="description">定位管理端、后端和各端助手，区分移动助手与 TOTP 认证器，查找代理和数据库配置。</p>
         </a>
         <a class="card" href="diagrams/api-auth-sequence.html">
           <span class="type">API 请求时序</span>
           <h2>API Key 列表：认证、权限与安全响应</h2>
-          <p class="description">跟踪一次管理请求经过认证、权限检查和安全序列化的过程。</p>
+          <p class="description">跟踪列表请求如何通过身份认证和读取权限检查，再按名称或前缀筛选并分页返回。</p>
         </a>
         <a class="card" href="diagrams/ai-controlled-workflow.html">
           <span class="type">AI 受控工作流</span>
-          <h2>提案、用户确认与再次授权</h2>
-          <p class="description">了解 AI 如何提出变更，以及执行前如何再次验证权限和目标状态。</p>
+          <h2>手动确认与会话自动批准</h2>
+          <p class="description">查看后端如何检查会话授权、提案有效期和当前权限，以及取消、过期或权限不足时如何停止执行。</p>
         </a>
       </section>
       <footer>图表随仓库更新自动发布 · <a href="https://github.com/OSpoon/api-starter-kit">查看源码仓库</a></footer>
