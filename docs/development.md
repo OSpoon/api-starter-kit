@@ -14,33 +14,28 @@ pnpm format:check
 pnpm test
 ```
 
-`pnpm dev` 启动 backend 和管理端 frontend；数据库可用 `pnpm docker` 菜单启动。本地 backend 默认监听 `https://localhost:13333`，启动时按当前环境自动生成证书到 `apps/backend/tmp/https`，可用 `HTTPS_ENABLED=false` 回退 HTTP。Compose 绑定地址、宿主机端口和 Caddy 域名放在 `docker/.env`。管理端开发服务复用这些证书，默认监听 `https://localhost:18080`，并通过同源代理访问 backend HTTPS。`HTTPS_ENABLED=false` 时管理端页面仍使用 HTTPS，代理目标回到 `http://localhost:13333`。assistant-web 开发服务同样复用这些证书，默认监听 `https://localhost:17070`，并代理到 backend HTTPS；backend 回退 HTTP 时，assistant-web 页面仍使用 HTTPS，代理目标回到 `http://localhost:13333`。Docker Compose 和应用生产进程仍使用 HTTP，由反向代理终结 TLS。其他应用按需运行：
+本地服务和证书见[快速开始](getting-started.md)。下列客户端与 Bot 按需单独启动。
 
 ```bash
 pnpm --dir apps/assistant-web dev
 pnpm --dir apps/assistant-desktop dev # 先启动 assistant-web
 pnpm --dir apps/assistant-extension dev
 pnpm --dir apps/assistant-mobile dev
-pnpm --dir apps/assistant-mobile build
-pnpm --dir apps/assistant-mobile cap:sync
-pnpm --dir apps/assistant-mobile cap open ios
-pnpm --dir apps/assistant-mobile cap open android
+
 pnpm bot:wecom
 pnpm bot:feishu
 pnpm bot:dingtalk
-pnpm --dir apps/backend automation:worker
 ```
 
-`pnpm dev` 会同时启动 backend、frontend 和定时助手 worker。单独运行 backend 时，可在另一个终端启动 worker：
+单独启动后端时，用 `pnpm --dir apps/backend automation:worker` 运行定时助手。Nodemon 监听后端的 `app` 和 `commands` 目录。
 
-```bash
-pnpm --dir apps/backend automation:worker
-```
+## 请求路径
 
-`automation:worker` 通过 Nodemon 监听 backend 的 `app` 和 `commands`，代码变化后会重启 worker。
-通过 `pnpm docker` 启动应用、助手 Web 或 IM Bot 服务组时，会同时启动定时助手 worker。
+- 管理端从路由元数据读取导航和权限，页面通过 `features/<feature>/` 和 `@/lib/api` 请求后端。
+- [后端路由](../apps/backend/start/routes.ts) 绑定中间件和控制器。控制器校验输入，服务处理业务和外部调用，序列化器限定响应字段。
+- 新增业务模块见[产品扩展指南](customization.md)。框架与工具版本见[工作区清单](../package.json)、[后端清单](../apps/backend/package.json)和[管理端清单](../apps/frontend/package.json)。
 
-assistant-web 默认端口为 `17070`，本地开发地址是 `https://localhost:17070`。移动端开发服务器为 `17080`，本地开发地址是 `https://localhost:17080`。管理端为 `18080`，本地管理端开发地址是 `https://localhost:18080`。桌面端和移动端复用 assistant-web 的路由、共享聊天 UI 与 API 客户端；移动端生产构建生成自己的 Capacitor `dist/`，不要求先构建 Web 包。桌面端开发连接 `https://localhost:17070`；生产构建会打包 assistant-web。Chrome 扩展连接本地 API 时使用 `https://localhost:13333`。桌面端开发连接和 Chrome 扩展是跨域访问，本地 `CORS_ORIGIN` 需要包含 `https://localhost:17070`，以及当前 Chrome 扩展 origin。原生移动端请求的 origin 为 iOS `capacitor://localhost` 和 Android `https://localhost`。
+## 技能脚本
 
 本机运行 backend/Bot 技能脚本需安装 `ripgrep` 和 `python3`（macOS），或 Linux 依赖 `bash`、`bubblewrap`、`python3`、`ripgrep`、`socat`。Ubuntu 26 默认 AppArmor 配置可能阻止 sandbox；缺少隔离能力时脚本会失败关闭。Docker 镜像已包含依赖，见[部署指南](deployment.md)。
 

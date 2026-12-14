@@ -2,28 +2,11 @@
 
 本文介绍企业微信、飞书和钉钉 Bot 的配置、绑定、消息处理与排障。Bot 与 Web、桌面、移动端和扩展客户端共用 backend AI runtime；能力对比和客户端边界见[AI 助手能力](../ai-assistant-capabilities.md)。
 
-## 1. 设计目标
-
-三种外部渠道使用同一套 AI 助手安全边界：
-
-```text
-企业微信 / 飞书 / 钉钉
-        ↓
-渠道适配器（WebSocket、消息格式、卡片格式）
-        ↓
-AiChannelBridge
-        ↓
-现有 AI 助手、知识库、查询工具、受控操作和权限系统
-```
-
-渠道适配器只负责连接和协议转换，不复制 AI 编排、权限判断或业务执行逻辑。私聊用户首次发消息时，系统为该渠道身份生成一次性绑定码；绑定后，私聊消息使用系统用户的角色、权限、知识库范围和 AI 确认机制。群聊采用独立的访客模式，只回答公开知识库内容，不开放系统查询、管理操作或确认卡片。
-
-受控操作确认卡片显示操作标题、目标、服务端生成的变更摘要和影响提示；原始操作参数不会发送到 IM 渠道。
-飞书优先使用 CardKit 流式卡片显示“正在输入……”和 AI 回复；缺少 `cardkit:card:write` 权限时，回退为普通文本状态提示和最终回复。确认操作仍发送独立的确认卡片。
+私聊首次使用时，按机器人提示获取一次性绑定码。绑定后沿用系统用户权限。群聊统一使用公开知识库，不能执行管理操作。
 
 ## 2. 入站图片
 
-三个 Bot 都支持每条消息一张图片，图片可单独发送，也可和文字一起发送。渠道适配器使用各平台的消息字段下载或解密图片，验证文件签名后交给 `AiChannelBridge`；图片按与 UI 聊天相同的方式保存到 `ai_chat_messages` 并进入视觉模型请求。仅接受 JPEG、PNG、WebP，最大 20 MB。Agent 回复保持文本和现有确认卡片形式。
+每条消息最多一张 JPEG、PNG 或 WebP 图片，最大 20 MB，可附文字。渠道适配器下载并校验文件签名后交给共享 AI 服务。
 
 | 渠道     | 图片消息                             | 图片下载方式                                                                                                                                   |
 | -------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -65,11 +48,11 @@ AiChannelBridge
 - [互动卡片更新接口](https://open.dingtalk.com/document/orgapp/interactive-card-update-interface)
 - [互动卡片事件回调](https://open.dingtalk.com/document/orgapp/event-callback-card)
 
-钉钉机器人使用官方 Stream WebSocket 接收机器人消息和卡片回调，普通文本/Markdown 回复使用消息中的会话 Webhook。受控操作使用钉钉互动卡片模板投放，模板回调再转换为系统统一的确认事件。流式回复产生确认提案时，确认或取消后的结果会更新回原流式卡片；卡片更新失败时回退为普通回复。一个 Client ID 只运行一个 Stream worker；卡片模板投放必须使用 `STREAM` 回调类型。
+钉钉使用 Stream WebSocket 接收消息和回调。每个 Client ID 仅运行一个 Stream 连接，互动卡片使用 `STREAM` 回调。普通回复通过会话 Webhook 发送。
 
 ## 4. 运行时配置
 
-机器人凭据在「Agent管理 → Bot 渠道」页面维护。每个平台可配置多个具名机器人，并可分别启停；密钥由后端加密保存且列表不会返回密钥明文。每个平台仍运行一个 worker 进程，由它管理该平台已启用的机器人连接；配置变更会触发 worker 自动协调连接。模型、ASR、TTS 和 Embedding 配置仍在「助手配置」页面维护。
+在「Agent管理 → Bot 渠道」新增或启停机器人。每个平台支持多个实例，凭据加密保存且不回显。
 
 ### 企业微信字段
 
@@ -97,12 +80,6 @@ AiChannelBridge
 | Client Secret / AppSecret | 钉钉企业内部应用的 Client Secret 或 AppSecret，后端加密保存 |
 | 受控操作互动卡片模板 ID   | 已发布到同一应用的互动卡片模板 ID；受控操作确认卡必填       |
 | 流式回复互动卡片模板 ID   | 已发布到同一应用的互动卡片模板 ID；普通问答流式输出必填     |
-
-完成数据库初始化后，可检查迁移状态：
-
-```bash
-pnpm --dir apps/backend exec node ace migration:status
-```
 
 ## 5. 企业微信配置
 
@@ -155,74 +132,26 @@ pnpm --dir apps/backend exec node ace migration:status
 1. 在[钉钉开放平台](https://open.dingtalk.com/)创建企业内部应用并启用机器人能力。
 2. 按 Stream 文档配置机器人消息接收；本项目使用长连接，不需要公网回调服务器。
 3. 开通机器人接收消息文件下载所需的 OpenAPI 权限，并发布应用版本。
-4. 创建并发布受控操作互动卡片模板，模板需要接收 `description`、`confirmLabel`、`cancelLabel`、`confirmActionKey`、`cancelActionKey`、`taskId`、`conversationKey`、`externalUserId` 和 `externalTenantId` 参数，并通过卡片按钮回传 `actionKey`、`taskId`、`conversationKey`、`externalUserId` 和 `externalTenantId` 等私有参数。`description` 应绑定 Markdown 组件；其中会包含操作标题、目标、变更摘要和影响提示。标准示例见 [`dingtalk-controlled-action-confirmation-template.example.json`](./dingtalk-controlled-action-confirmation-template.example.json)。
+4. 按[受控操作卡片模板](./dingtalk-controlled-action-confirmation-template.example.json)配置按钮、私有回调参数和 Markdown 描述。回调需保留操作、任务、会话、用户和实例标识。
 5. 如需普通问答流式输出，再创建并发布流式回复互动卡片模板。模板只需要接收 `content`，卡片标题使用模板中的固定文本，系统通过官方卡片更新接口更新 `content`。标准示例见 [`dingtalk-streaming-reply-template.example.json`](./dingtalk-streaming-reply-template.example.json)。
 6. 在本系统「Agent管理 → Bot 渠道」新增钉钉机器人，保存 Client ID、Client Secret，以及对应的受控操作和流式回复卡片模板 ID。
 7. 仅启动一个 `bot:dingtalk` 进程，向机器人发送消息获取一次性绑定码，并在个人设置中绑定。
 
 如果日志显示 Stream 已认证但收不到消息，检查机器人能力、应用发布状态、消息事件订阅和当前用户可见范围；如果普通消息正常但没有确认卡，检查卡片模板 ID、模板发布状态、卡片回调主题和按钮回传参数。
 
-## 8. 开发启动与生产启动
+## 8. 启动与监控
 
-三个 Bot 必须是独立进程，避免 WebSocket 连接、日志和故障相互影响。
+`pnpm dev` 不启动渠道进程。每个平台单独运行一个 worker，管理该平台所有启用的实例。
 
-### 本地开发
+| 平台     | 本地命令            | Compose 服务   |
+| -------- | ------------------- | -------------- |
+| 企业微信 | `pnpm bot:wecom`    | `wecom-bot`    |
+| 飞书     | `pnpm bot:feishu`   | `feishu-bot`   |
+| 钉钉     | `pnpm bot:dingtalk` | `dingtalk-bot` |
 
-根目录 `pnpm dev` 默认只启动前端和后端。需要调试渠道 Bot 时，在单独终端中运行对应命令：
-
-```bash
-pnpm --dir apps/backend bot:wecom
-pnpm --dir apps/backend bot:feishu
-pnpm --dir apps/backend bot:dingtalk
-```
-
-每个平台使用独立进程；一个平台进程可连接多个已启用的机器人，只启动正在调试的平台 worker。
-
-对应的 backend 脚本和 Nodemon 配置为：
-
-```text
-apps/backend/package.json       bot:wecom / bot:feishu / bot:dingtalk
-apps/backend/nodemon.wecom.json
-apps/backend/nodemon.feishu.json
-apps/backend/nodemon.dingtalk.json
-apps/backend/commands/wecom_bot.ts
-apps/backend/commands/feishu_bot.ts
-apps/backend/commands/dingtalk_bot.ts
-```
-
-代码变更会由对应 Nodemon worker 重启。IM 配置保存后，worker 会通过 PostgreSQL 通知重新读取配置并重建连接。开发模式下，如果数据库暂时未就绪、IM 配置不完整或 WebSocket 握手失败，worker 会保持运行、记录原因并自动重试，不需要再次修改代码才能恢复。
-
-### Docker Compose
-
-Docker Compose 使用三个独立服务：
-
-```text
-wecom-bot
-feishu-bot
-dingtalk-bot
-```
-
-三个服务都依赖 backend 和数据库，但分别执行 `node ace wecom:bot`、`node ace feishu:bot`
-和 `node ace dingtalk:bot`。检查服务状态：
-
-技能由 backend 安装和管理。Compose 将同一个 `assistant-skills` 持久卷挂载到
-backend 和三个 Bot worker 的 `PI_AGENT_HOME/skills` 子目录。
-脚本由各 backend/Bot 进程通过 OS sandbox 执行，不需要独立 runner 服务。自行部署独立 worker 时，
-也必须挂载相同的技能目录；Linux 部署还需提供 bubblewrap、socat、ripgrep 和可用的 namespace 支持。以下 Compose 命令从仓库根目录运行。
-
-```bash
-docker compose --project-directory . -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml ps
-docker compose --project-directory . -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml logs -f wecom-bot
-docker compose --project-directory . -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml logs -f feishu-bot
-docker compose --project-directory . -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml logs -f dingtalk-bot
-```
-
-系统状态页通过共享数据库心跳读取各 Bot 进程状态。worker 每 10 秒上报一次，超过 30 秒没有心跳会显示为离线。这反映进程存活状态，不代表 IM 平台连接正常。
-
-Bot worker 会监听 PostgreSQL 的 IM 配置变更通知。管理员在「Agent管理 → Bot 渠道」页面保存后，
-对应渠道会自动使用新配置建立连接，无需手动重启。如果配置不完整，
-worker 会保持运行并等待；如果 PostgreSQL 监听连接断开，worker 会自动重连并重新读取
-数据库配置。
+- 本地由 Nodemon 监听代码。配置保存后，worker 通过 PostgreSQL 通知重新加载配置并重建连接。
+- Docker 启动见[部署指南](../deployment.md)。独立部署时，worker 与后端需共享技能目录并满足脚本隔离条件。
+- 系统状态页每 10 秒接收一次心跳，超过 30 秒未收到时显示离线。确认平台连接还需查看日志。
 
 ## 9. 统一绑定与权限模型
 
@@ -242,7 +171,7 @@ channel + externalTenantId（机器人/应用 ID） + externalUserId → system 
 bot instance + channel + externalTenantId + externalConversationKey + externalUserId
 ```
 
-同一群中的不同外部用户及不同机器人实例拥有隔离的多轮上下文；从旧单机器人配置迁移的实例会保留原会话映射。用户发送 `/new` 只会重置自己的访客会话。群聊访客仅注册 `search_knowledge_catalog` 和 `search_knowledge` 两个顺序工具，并且只检索未绑定角色限制的公开知识库文档。实时系统查询、个人或敏感数据查询、所有写操作和确认卡片都必须转到私聊，并先完成身份绑定。
+同群不同用户、不同机器人实例的上下文相互隔离。群聊只能依次调用 `search_knowledge_catalog` 和 `search_knowledge` 检索公开文档。查询系统数据或执行变更须转到已绑定的私聊。
 
 三个机器人均支持精确发送 `/new` 新建会话。系统会保留旧会话历史，但将当前渠道映射切换到新的 AI 会话，后续消息不会继续携带旧会话上下文；旧确认卡也不会在新会话中执行。
 
@@ -312,23 +241,4 @@ contentPreview
 | 机器人回复重复             | 检查消息 ID 去重、是否重复启动两个同渠道 worker                                |
 | 日志只有发送成功没有正文   | 查看 `Feishu message normalized...` 记录中的 `contentPreview`                  |
 
-## 12. 验证清单
-
-涉及渠道适配器、绑定、卡片或 AI Bridge 时至少运行：
-
-```bash
-pnpm --dir apps/backend typecheck
-pnpm --dir apps/backend lint:check
-pnpm --dir apps/backend exec node ace test
-pnpm --dir apps/frontend typecheck
-pnpm --dir apps/frontend lint:check
-pnpm --dir apps/frontend build
-git diff --check
-```
-
-部署或修改数据库配置时额外运行：
-
-```bash
-pnpm --dir apps/backend exec node ace migration:status
-docker compose --project-directory . --env-file apps/backend/.env --env-file docker/.env -f docker/docker-compose.yml -f docker/docker-compose.app.yml -f docker/docker-compose.im.yml config
-```
+验证命令见[开发指南](../development.md)。发布前在测试租户验证绑定、群聊隔离、卡片确认和取消。

@@ -6,7 +6,9 @@ Voice input records a short clip, sends it to the existing ASR endpoint, and sub
 
 The attachment menu can take a photo, choose one from the photo library, or use the existing file picker for images and PDFs. The camera captures JPEG; selected photos are resized by the native picker when supported and pass through the shared image size and format checks before they are sent.
 
-On first launch, choose the API server in the connection screen. Remote servers must use HTTPS and allow both native origins in `CORS_ORIGIN`: `capacitor://localhost` for iOS and `https://localhost` for Android. The local development server reuses the backend certificates, listens on `https://localhost:17080`, and proxies `/api/v1` to `https://localhost:13333` by default. When backend `HTTPS_ENABLED=false`, the mobile page stays on HTTPS and the proxy target returns to `http://localhost:13333`. A phone opening that page, or the installed app connecting to the local API, must trust the development CA and use the host LAN address instead of the phone's own localhost.
+- Select the API server on first launch. Remote servers require HTTPS.
+- Allow `capacitor://localhost` (iOS) and `https://localhost` (Android) in `CORS_ORIGIN`.
+- For device testing, trust the development CA and use the host LAN address. See [local HTTPS](../../docs/getting-started.md#本地连接).
 
 ## Development and native builds
 
@@ -19,7 +21,8 @@ pnpm --dir apps/assistant-mobile cap open ios
 pnpm --dir apps/assistant-mobile cap open android
 ```
 
-The installed app requests microphone permission when voice recording starts and camera/photo access when the user chooses those attachment actions. Build and install the iOS app with Xcode and the Android app with Android Studio. Set `VITE_API_URL` at build time only when all installations should default to the same API server; otherwise the connection screen lets users choose their server.
+- Build and install with Xcode or Android Studio. Set `VITE_API_URL` at build time for a shared default server.
+- The app requests microphone, camera and photo access when the user selects the corresponding action.
 
 The launcher icon and native splash screens use the shared assistant logo at `apps/frontend/src/assets/assistant-logo.svg`. The `assistant-mobile` workflow in the root `codemagic.yaml` builds an Android debug APK and a development-signed iOS IPA.
 

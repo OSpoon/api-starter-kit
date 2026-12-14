@@ -21,19 +21,13 @@ API Starter Kit 是 pnpm/Turborepo monorepo，提供通用系统能力，不预�
 | Chrome 扩展  | `apps/assistant-extension`  | 独立助手的 MV3 side panel                           |
 | 身份验证器   | `apps/authenticator-mobile` | 移动端 TOTP 账户管理                                |
 
-管理端、独立助手客户端和企业微信、飞书、钉钉机器人共享后端能力。桌面端、移动端助手和 Chrome 扩展复用独立助手客户端；业务系统由使用者按产品需求扩展。
+管理端、独立助手客户端和企业微信、飞书、钉钉机器人共享后端能力。桌面端、移动端助手和 Chrome 扩展复用独立助手客户端。
 
 ## 开始使用
 
 - [快速开始](docs/getting-started.md)：配置本地环境并启动基础服务。
 - [文档总览](docs/README.md)：按开发、部署和专题查找文档。
-- [交互式项目图表](https://ospoon.github.io/api-starter-kit/)：浏览架构、代码组织和主要工作流。
-
-## 开发与扩展
-
-- [工程开发指南](docs/development.md)：工作区命令和各应用验证方式。
-- [产品扩展指南](docs/customization.md)：从产品需求新增业务能力。
-- [系统架构](docs/architecture.md)：应用职责和请求边界。
+- [项目图表](https://ospoon.github.io/api-starter-kit/)：浏览架构、代码组织和主要工作流。
 
 ## 许可证
 
