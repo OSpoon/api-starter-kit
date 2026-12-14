@@ -23,6 +23,7 @@ openssl rand -hex 32
 `ADMIN_PASSWORD` 和 `DB_PASSWORD` 旁边标注了各自的 OpenSSL 生成命令；分别生成不同的高强度值，
 管理员密码至少 15 位。
 按部署域名调整 `apps/frontend/.env` 中的公开构建配置。不要提交 `.env` 文件或复用示例密码。
+使用 Docker 发布应用端口或 Caddy HTTPS 入口时，再复制 `docker/.env.example` 为 `docker/.env`。
 
 `ADMIN_EMAIL`、`ADMIN_PASSWORD` 和 `ADMIN_FULL_NAME` 用于初始化管理员。同邮箱账号已存在时，初始化不会重置密码，也不会自动启用已停用账号。
 

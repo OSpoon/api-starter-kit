@@ -1,24 +1,24 @@
 services:
   backend:
     environment:
-      APP_URL: https://${CADDY_DOMAIN:?Set CADDY_DOMAIN in apps/frontend/.env}
+      APP_URL: https://${CADDY_DOMAIN:?Set CADDY_DOMAIN in docker/.env}
       GITHUB_OAUTH_FRONTEND_URL: https://${CADDY_DOMAIN}/login
 
   ai-automation-worker:
     environment:
-      APP_URL: https://${CADDY_DOMAIN:?Set CADDY_DOMAIN in apps/frontend/.env}
+      APP_URL: https://${CADDY_DOMAIN:?Set CADDY_DOMAIN in docker/.env}
 
   frontend:
     build:
       args:
         VITE_API_URL: ''
-        VITE_PUBLIC_URL: https://${CADDY_DOMAIN:?Set CADDY_DOMAIN in apps/frontend/.env}/
+        VITE_PUBLIC_URL: https://${CADDY_DOMAIN:?Set CADDY_DOMAIN in docker/.env}/
 
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
     environment:
-      CADDY_DOMAIN: ${CADDY_DOMAIN:?Set CADDY_DOMAIN in apps/frontend/.env}
+      CADDY_DOMAIN: ${CADDY_DOMAIN:?Set CADDY_DOMAIN in docker/.env}
     ports:
       - '80:80'
       - '443:443'

@@ -11,9 +11,10 @@ Compose 文件按服务拆分：基础文件定义 PostgreSQL，应用、助手 
 ```bash
 cp apps/backend/.env.example apps/backend/.env
 cp apps/frontend/.env.example apps/frontend/.env
+cp docker/.env.example docker/.env
 ```
 
-生产部署前，使用 `apps/backend/.env.example` 中的命令分别生成 `APP_KEY`、管理员密码和数据库密码；不要复用密码。管理员密码至少 15 位。不要提交 `.env`，或将服务端密钥放进 frontend 配置。
+生产部署前，使用 `apps/backend/.env.example` 中的命令分别生成 `APP_KEY`、管理员密码和数据库密码；不要复用密码。管理员密码至少 15 位。不要提交 `.env`，或将服务端密钥放进 frontend 或 Docker 配置。
 
 Backend 主要配置：
 
@@ -27,13 +28,13 @@ Backend 主要配置：
 | `CORS_ORIGIN`                                      | 跨域客户端的 origin，多个值以逗号分隔；同源访问由 Nginx 代理。       |
 | `SESSION_DRIVER`、`OPENAPI_DOCS_ENABLED`           | 按部署策略设置；生产环境通常关闭 API 文档。                          |
 
-`NODE_ENV`、`HOST` 和 `PORT` 由生产 Compose 设置。OAuth 和 Turnstile 等可选配置见 `.env.example`。LLM、Embedding、ASR、TTS 与 Bot 凭据在系统「Agent 配置」中维护。
+`NODE_ENV` 和 `HOST` 由生产 Compose 设置。Docker 中 backend 继续监听 `PORT`，容器端口固定为 `13333`，因此生产 `apps/backend/.env` 应保持 `PORT=13333`；宿主机映射端口用 `docker/.env` 的 `BACKEND_PORT` 调整。`DB_PORT` 是 backend 连接 PostgreSQL 的端口：本地 `ace` 连的是宿主机映射端口，Docker backend 连的是容器内 `5432`。因此 Docker 部署保持 `DB_PORT=5432`；若只改宿主机 `POSTGRES_PORT`，本地开发再把 `DB_PORT` 改成同一个宿主机端口。知识库分块、上下文压缩和 `KNOWLEDGE_PROVIDER` 使用代码默认值，需要调整时再写入 backend `.env`。OAuth 和 Turnstile 等可选配置见 `.env.example`。LLM、Embedding、ASR、TTS 与 Bot 凭据在系统「Agent 配置」中维护。
 
 ### 前端构建
 
-Vite 和 Docker 构建都使用 `apps/frontend/.env`；CI 从示例文件生成该文件。Compose 将 frontend 配置传给构建目标，frontend 容器不读取运行时 `.env`；backend 和 PostgreSQL 从服务级 `env_file` 读取 `apps/backend/.env`。
+Vite 和 Docker 构建都使用 `apps/frontend/.env`；CI 从示例文件生成该文件。Compose 将 frontend 配置传给构建目标，frontend 容器不读取运行时 `.env`；backend 和 PostgreSQL 从服务级 `env_file` 读取 `apps/backend/.env`。Compose 插值另外读取 `docker/.env`。
 
-`VITE_PUBLIC_URL` 必须是带末尾斜线的前端公开 URL；普通 Docker 构建时需自行设置，`VITE_API_URL` 留空表示同源 API。使用 HTTPS Compose overlay 时，只需在 `apps/frontend/.env` 将 `CADDY_DOMAIN` 设为管理端域名（不带协议或路径）；overlay 会据此生成 backend 的 `APP_URL`、GitHub OAuth 前端回跳地址，以及 frontend 的 `VITE_PUBLIC_URL`，并将 `VITE_API_URL` 留空。`DOCKER_BIND_ADDRESS` 默认是 `127.0.0.1`，因此宿主机直连端口仅本机可用；若反向代理运行在另一台机器，需改成可达的宿主机地址并用防火墙限制来源。Frontend 只从自己的 `.env` 读取 `VITE_PLATFORM_NAME`；backend 只从自己的 `.env` 读取 `APP_NAME`。两者可独立设置，若共享品牌则将它们设为相同值。`VITE_REPOSITORY_URL` 设置用户菜单中的可选仓库链接。其他 `VITE_` 值均会公开给浏览器，修改后需重新构建。Turnstile 需设置 `TURNSTILE_ENABLED`、`TURNSTILE_SECRET_KEY` 和 `VITE_TURNSTILE_SITE_KEY`。
+`VITE_PUBLIC_URL` 必须是带末尾斜线的前端公开 URL；普通 Docker 构建时需自行设置，`VITE_API_URL` 留空表示同源 API。使用 HTTPS Compose overlay 时，只需在 `docker/.env` 将 `CADDY_DOMAIN` 设为管理端域名（不带协议或路径）；overlay 会据此生成 backend 的 `APP_URL`、GitHub OAuth 前端回跳地址，以及 frontend 的 `VITE_PUBLIC_URL`，并将 `VITE_API_URL` 留空。`DOCKER_BIND_ADDRESS` 默认是 `127.0.0.1`，因此宿主机直连端口仅本机可用；若反向代理运行在另一台机器，需改成可达的宿主机地址并用防火墙限制来源。Frontend 只从自己的 `.env` 读取 `VITE_PLATFORM_NAME`；backend 只从自己的 `.env` 读取 `APP_NAME`。两者可独立设置，若共享品牌则将它们设为相同值。`VITE_REPOSITORY_URL` 设置用户菜单中的可选仓库链接。其他 `VITE_` 值均会公开给浏览器，修改后需重新构建。Turnstile 需设置 `TURNSTILE_ENABLED`、`TURNSTILE_SECRET_KEY` 和 `VITE_TURNSTILE_SITE_KEY`。
 
 ### HTTPS 入口
 
@@ -42,12 +43,12 @@ Docker 应用容器内部仍通过 HTTP 通信；可选的 `docker-compose.https
 使用 `pnpm docker` 时选择「HTTPS 入口（Caddy）」，或手动运行：
 
 ```bash
-docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env \
+docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env --env-file docker/.env \
   -f docker/docker-compose.yml \
   -f docker/docker-compose.app.yml \
   -f docker/docker-compose.https.yml config
 
-docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env \
+docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env --env-file docker/.env \
   -f docker/docker-compose.yml \
   -f docker/docker-compose.app.yml \
   -f docker/docker-compose.https.yml up -d --build
@@ -74,11 +75,11 @@ Compose 的 `PI_AGENT_DIR` 是宿主机上的统一目录根；不设置时使�
 检查 Compose 配置并启动 PostgreSQL、backend 和管理端：
 
 ```bash
-docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env \
+docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env --env-file docker/.env \
   -f docker/docker-compose.yml \
   -f docker/docker-compose.app.yml config
 
-docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env \
+docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env --env-file docker/.env \
   -f docker/docker-compose.yml \
   -f docker/docker-compose.app.yml up -d --build
 ```
@@ -87,12 +88,12 @@ docker compose --project-directory . --env-file apps/backend/.env --env-file app
 
 ```bash
 # 助手 Web
-docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env \
+docker compose --project-directory . --env-file apps/backend/.env --env-file apps/frontend/.env --env-file docker/.env \
   -f docker/docker-compose.yml -f docker/docker-compose.app.yml \
   -f docker/docker-compose.assistant-web.yml up -d --build assistant-web ai-automation-worker
 
 # IM Bot
-docker compose --project-directory . --env-file apps/backend/.env \
+docker compose --project-directory . --env-file apps/backend/.env --env-file docker/.env \
   -f docker/docker-compose.yml -f docker/docker-compose.app.yml \
   -f docker/docker-compose.im.yml up -d
 ```
@@ -112,13 +113,13 @@ docker compose --project-directory . --env-file apps/backend/.env \
 
 ## 服务与数据
 
-| Overlay                            | 服务                           | 端口                                     |
-| ---------------------------------- | ------------------------------ | ---------------------------------------- |
-| `docker-compose.yml`               | PostgreSQL                     | `127.0.0.1:5432`（`POSTGRES_PORT` 可改） |
-| `docker-compose.app.yml`           | backend、自动化 worker、管理端 | `127.0.0.1:13333`、`127.0.0.1:18080`     |
-| `docker-compose.assistant-web.yml` | 助手 Web                       | `127.0.0.1:17070`                        |
-| `docker-compose.https.yml`         | Caddy HTTPS 入口               | `80`、`443`                              |
-| `docker-compose.im.yml`            | 企业微信、飞书、钉钉 Bot       | 不映射宿主机端口                         |
+| Overlay                            | 服务                           | 端口                                                                                   |
+| ---------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------- |
+| `docker-compose.yml`               | PostgreSQL                     | `127.0.0.1:5432`（`POSTGRES_PORT` 可改宿主机端口）                                     |
+| `docker-compose.app.yml`           | backend、自动化 worker、管理端 | `127.0.0.1:13333`、`127.0.0.1:18080`（`BACKEND_PORT`、`FRONTEND_PORT` 可改宿主机端口） |
+| `docker-compose.assistant-web.yml` | 助手 Web                       | `127.0.0.1:17070`（`ASSISTANT_WEB_PORT` 可改宿主机端口）                               |
+| `docker-compose.https.yml`         | Caddy HTTPS 入口               | `80`、`443`                                                                            |
+| `docker-compose.im.yml`            | 企业微信、飞书、钉钉 Bot       | 不映射宿主机端口                                                                       |
 
 PostgreSQL volume `postgres-data` 保存应用数据；backend volume `media-images` 保存本地上传的图片。`docker compose --project-directory . down` 保留 volume；`down -v` 会删除所选配置声明的 volume 和数据。
 
