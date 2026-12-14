@@ -12,10 +12,11 @@
 | 管理页面、路由和导航         | `apps/frontend`                                                       |
 | AI 会话客户端                | 共享实现位于 `apps/frontend`；`apps/assistant-web` 负责独立客户端入口 |
 | 桌面窗口与原生集成           | `apps/assistant-desktop/src-tauri/`                                   |
+| 移动端助手与原生集成         | `apps/assistant-mobile/`                                              |
 | Chrome side panel 与扩展配置 | `apps/assistant-extension/`                                           |
 | 移动端 TOTP 应用             | `apps/authenticator-mobile/`                                          |
 
-桌面端和 Chrome 扩展复用 assistant-web，不另建认证、API 或聊天实现。跨客户端业务能力应先进入后端或共享 feature；只有平台特有的系统集成才进入桌面壳或扩展。
+桌面端、移动端助手和 Chrome 扩展复用 assistant-web，不另建认证、API 或聊天实现。跨客户端业务能力应先进入后端或共享 feature；只有平台特有的系统集成才进入对应客户端壳。
 
 ## 新增业务 feature
 

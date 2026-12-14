@@ -17,10 +17,11 @@ API Starter Kit 是 pnpm/Turborepo monorepo，提供通用系统能力，不预�
 | 管理端 Web   | `apps/frontend`             | 系统管理页面与内置 AI 助手                          |
 | 独立助手 Web | `apps/assistant-web`        | 全屏 AI 助手客户端                                  |
 | 桌面端       | `apps/assistant-desktop`    | 使用 Tauri 打包独立助手 Web                         |
+| 移动端助手   | `apps/assistant-mobile`     | 使用 Capacitor 打包的 iOS 和 Android 助手客户端     |
 | Chrome 扩展  | `apps/assistant-extension`  | 独立助手的 MV3 side panel                           |
 | 身份验证器   | `apps/authenticator-mobile` | 移动端 TOTP 账户管理                                |
 
-管理端、独立助手客户端和企业微信、飞书、钉钉机器人共享后端能力。桌面端与 Chrome 扩展复用独立助手客户端；业务系统由使用者按产品需求扩展。
+管理端、独立助手客户端和企业微信、飞书、钉钉机器人共享后端能力。桌面端、移动端助手和 Chrome 扩展复用独立助手客户端；业务系统由使用者按产品需求扩展。
 
 ## 开始使用
 

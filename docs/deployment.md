@@ -1,6 +1,6 @@
 # 部署指南
 
-Compose 文件按服务拆分：基础文件定义 PostgreSQL，应用、助手 Web 和 IM Bot 通过 overlay 按需启动。桌面端和 Chrome 扩展单独构建。
+Compose 文件按服务拆分：基础文件定义 PostgreSQL，应用、助手 Web 和 IM Bot 通过 overlay 按需启动。桌面端、移动端应用和 Chrome 扩展单独构建，不属于 Compose 服务。
 
 ## 配置
 
