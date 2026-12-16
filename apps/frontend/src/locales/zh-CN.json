@@ -2207,5 +2207,189 @@
         "description": "看板标题、状态、表单标签及操作提示均已提供中英文版本。"
       }
     }
+  },
+  "website": {
+    "title": "开源全栈 · 多端协同",
+    "skip": "跳转到主要内容",
+    "navigation": "官网导航",
+    "language": "Switch to English",
+    "nav": {
+      "platforms": "多端应用",
+      "features": "核心能力",
+      "docs": "文档资源"
+    },
+    "console": "进入管理端",
+    "eyebrow": "为开发者而构建 · MIT 开源",
+    "headline": "一套基座，",
+    "headline_accent": "构建所有终端。",
+    "intro": "从 API 到 AI，从浏览器到移动端。认证、权限、知识检索与受控助手已经就绪，下一步，构建你的产品。",
+    "start": "开始构建",
+    "source": "查看 GitHub",
+    "hero_note": "MIT 开源许可 · 自主部署 · 不预设业务领域",
+    "stack": "构建于成熟技术",
+    "platforms_eyebrow": "01 / 多端应用",
+    "platforms_title": "在你工作的每个地方。",
+    "platforms_description": "管理业务、随时对话、保护账户。六类客户端各司其职，复用已有能力。",
+    "platform_guide": "使用与构建",
+    "code": "源码",
+    "distribution_note": "客户端可从源码构建。桌面与移动端安装包需要完成对应平台的构建、签名和分发配置。",
+    "platforms": {
+      "admin": {
+        "short": "管理端",
+        "title": "管理端 Web",
+        "os": "浏览器 · 系统管理",
+        "description": "集中管理用户、角色权限、API Key、审计日志和 AI 配置；内置助手，让管理与对话在同一处完成。"
+      },
+      "web": {
+        "short": "Web 助手",
+        "title": "独立助手 Web",
+        "os": "浏览器 · 全屏对话",
+        "description": "专注对话的独立客户端，支持知识检索、图片与 PDF 附件、语音输入及朗读，连接项目后端使用。"
+      },
+      "desktop": {
+        "short": "桌面助手",
+        "title": "桌面助手",
+        "os": "macOS / Windows / Linux",
+        "description": "使用 Tauri 包装同一套助手界面，提供原生窗口、安全凭据存储和独立的用量小票窗口。"
+      },
+      "extension": {
+        "short": "浏览器扩展",
+        "title": "Chrome 侧边栏",
+        "os": "Chrome · Manifest V3",
+        "description": "在浏览器侧边栏中使用助手，按需授权访问指定 API 服务。无需离开当前页面，也不会读取页面内容。"
+      },
+      "mobile": {
+        "short": "移动助手",
+        "title": "移动端助手",
+        "os": "iOS / Android",
+        "description": "通过 Capacitor 将助手带到手机，支持拍照、选择图片和语音输入，复用相同的对话与权限体系。"
+      },
+      "authenticator": {
+        "short": "身份验证器",
+        "title": "移动身份验证器",
+        "os": "iOS / Android · TOTP",
+        "description": "独立管理动态验证码，支持扫码添加、搜索排序和加密备份；原生端通过生物识别或设备凭据保护访问。"
+      }
+    },
+    "features_eyebrow": "02 / 核心能力",
+    "features_title": "通用能力就绪，业务由你定义。",
+    "features_description": "从系统管理到受控 AI，复用同一套工程约定，减少重复搭建。",
+    "features": {
+      "security": {
+        "title": "认证与精细权限",
+        "description": "登录、双因素认证、角色权限与审计追踪。所有客户端由后端统一校验身份与访问范围。"
+      },
+      "assistant": {
+        "title": "可控的 AI 助手",
+        "description": "共享对话与工具注册机制，支持 MCP、定时助手与企业消息渠道；敏感操作经过持久化提案和确认流程。"
+      },
+      "knowledge": {
+        "title": "可追溯的知识检索",
+        "description": "管理知识文档与索引，让助手基于检索内容回答问题，并提供来源引用。"
+      },
+      "api": {
+        "title": "可集成的 API",
+        "description": "统一的 API 契约、API Key 管理与 OpenAPI 文档，为 AI 集成和嵌入式助手提供明确接口。"
+      }
+    },
+    "backend": "AdonisJS 后端是认证、授权、数据和 AI Runtime 的统一入口；客户端共享契约，服务端执行边界。",
+    "start_eyebrow": "03 / 快速开始",
+    "start_title": "从本地运行开始。",
+    "start_description": "安装依赖，完成环境配置，再启动基础服务。先让工程跑起来，再选择需要的客户端。",
+    "steps": {
+      "environment": "准备 Node.js 24.15.0、pnpm 11.9.0 和 PostgreSQL 或 Docker。",
+      "configure": "复制环境文件，为 APP_KEY、管理员密码和数据库密码生成独立值。",
+      "launch": "启动数据库、执行迁移，再运行后端、管理端和定时助手 worker。"
+    },
+    "full_guide": "阅读完整快速开始",
+    "terminal_title": "本地启动",
+    "terminal_install": "安装依赖，复制环境配置",
+    "terminal_configure": "生成 APP_KEY，填入后端 .env；同时配置管理员与数据库密码",
+    "terminal_launch": "通过菜单启动 PostgreSQL，然后迁移并运行",
+    "resources_eyebrow": "04 / 文档资源",
+    "resources_title": "下一步，有据可循。",
+    "resources_description": "从环境搭建到生产部署，按你当前的任务找到对应说明。",
+    "resources": {
+      "start": {
+        "title": "快速开始",
+        "description": "环境要求、配置文件与本地启动。"
+      },
+      "development": {
+        "title": "工程开发",
+        "description": "各端命令、检查入口与开发约定。"
+      },
+      "deployment": {
+        "title": "部署指南",
+        "description": "容器、HTTPS 与生产环境配置。"
+      },
+      "architecture": {
+        "title": "AI 助手架构",
+        "description": "共享 Runtime、工具与确认流程。"
+      }
+    },
+    "docs_unavailable": "此部署尚未配置项目仓库链接，请联系维护者获取文档。",
+    "api_docs": "AI 集成与嵌入接口文档",
+    "faq_eyebrow": "常见问题",
+    "faq_title": "开始前，你可能想知道。",
+    "faq": {
+      "license": {
+        "question": "可以用于商业项目吗？",
+        "answer": "项目采用 MIT 许可证，可按许可证条款用于商业项目、修改与分发。使用时需保留相应版权与许可声明；第三方依赖遵循各自许可证。"
+      },
+      "backend": {
+        "question": "各端需要独立的后端吗？",
+        "answer": "管理端与助手客户端共享 AdonisJS 后端。桌面、扩展和移动助手复用独立助手 Web 的界面与 API 契约；身份验证器独立保存 TOTP 账户，无需助手后端。"
+      },
+      "distribution": {
+        "question": "在哪里下载桌面、扩展与移动端？",
+        "answer": "各端介绍提供源码和构建文档入口。当前页面不提供预构建安装包或商店下载；可按平台说明自行构建，正式分发前还需完成签名和发布配置。"
+      },
+      "business": {
+        "question": "它是一个现成的业务产品吗？",
+        "answer": "它提供系统与 AI 基座能力，不预设业务领域。你可以复用认证、权限与客户端，再按自己的产品需求添加实体、流程和页面。"
+      }
+    },
+    "closing_eyebrow": "从这里开始",
+    "closing_title": "让下一个想法，拥有好的起点。",
+    "explore": "浏览全部客户端",
+    "footer": "为业务应用与 AI 助手提供共同基座。",
+    "license": "MIT 许可证",
+    "visual": {
+      "preview": "真实组件 · 示例数据",
+      "workspace": "开发者工作空间",
+      "shared": "同一基座，多端协同",
+      "desktop_alt": "共享助手组件的桌面界面，展示一段示例对话。",
+      "mobile_alt": "同一个共享助手组件的手机宽度界面，展示一段示例对话。"
+    },
+    "theme_light": "切换浅色配色",
+    "theme_dark": "切换深色配色",
+    "flow": {
+      "eyebrow": "一次提问，如何完成",
+      "title": "同一套能力，贯穿每个终端。",
+      "description": "客户端负责交互，后端统一检索、授权与工具调用。涉及敏感操作时，通过共享确认流程取得批准。",
+      "question": {
+        "title": "从任意客户端提问",
+        "code": "Web / Desktop / Mobile"
+      },
+      "retrieve": {
+        "title": "检索项目知识",
+        "code": "search_knowledge"
+      },
+      "authorize": {
+        "title": "校验权限，确认敏感操作",
+        "code": "access → confirmation"
+      },
+      "respond": {
+        "title": "返回回复与执行结果",
+        "code": "AI Runtime → Client"
+      }
+    },
+    "hero_scene": {
+      "alt": "非中心式三维分层展示：认证与 API 基础、AI Runtime 编排，以及复用这些能力的 Web 和移动助手界面。身份验证器独立运行。",
+      "kicker": "一套能力，多端协同",
+      "foundation": "认证与 API",
+      "client": "共享助手界面",
+      "caption": "Web、桌面、扩展与移动助手共享能力；身份验证器独立运行。"
+    }
   }
 }
