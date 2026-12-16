@@ -21,11 +21,12 @@ import { developmentWorkbenchRoutes } from '@/router/modules/workbench-examples'
 const workbenchRootRoute = {
   path: '/',
   name: 'workbench',
+  redirect: { name: 'dashboard' },
   component: () => import('@/layouts/AppLayout.vue'),
   meta: { requiresAuth: true },
   children: [
     {
-      path: '',
+      path: 'workbench',
       name: 'workbench-root',
       redirect: { name: 'dashboard' },
     },

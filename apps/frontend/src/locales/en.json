@@ -2207,5 +2207,189 @@
         "description": "Board titles, statuses, form labels and action hints now have Chinese and English versions."
       }
     }
+  },
+  "website": {
+    "title": "Open source. Full stack. Every platform.",
+    "skip": "Skip to main content",
+    "navigation": "Website navigation",
+    "language": "切换到中文",
+    "nav": {
+      "platforms": "Platforms",
+      "features": "Features",
+      "docs": "Documentation"
+    },
+    "console": "Open console",
+    "eyebrow": "BUILT FOR DEVELOPERS · MIT LICENSED",
+    "headline": "One foundation.",
+    "headline_accent": "Every platform.",
+    "intro": "From API to AI. From browser to mobile. Authentication, permissions, knowledge and controlled assistants are ready. Build what comes next.",
+    "start": "Start building",
+    "source": "View on GitHub",
+    "hero_note": "MIT licensed · Self-hosted · Your business domain",
+    "stack": "BUILT WITH",
+    "platforms_eyebrow": "01 / PLATFORMS",
+    "platforms_title": "Wherever your work happens.",
+    "platforms_description": "Manage your system, continue a conversation and protect your accounts. Six clients, each with a purpose.",
+    "platform_guide": "Setup & build",
+    "code": "Source",
+    "distribution_note": "Build clients from source. Desktop and mobile distribution requires platform-specific builds, signing and release configuration.",
+    "platforms": {
+      "admin": {
+        "short": "Console",
+        "title": "Admin Web",
+        "os": "Browser · System management",
+        "description": "Manage users, roles, permissions, API keys, audit logs and AI configuration, with an assistant built into your workspace."
+      },
+      "web": {
+        "short": "Web assistant",
+        "title": "Assistant Web",
+        "os": "Browser · Focused conversations",
+        "description": "A dedicated assistant with knowledge retrieval, image and PDF attachments, voice input and read-aloud, connected to your backend."
+      },
+      "desktop": {
+        "short": "Desktop",
+        "title": "Desktop Assistant",
+        "os": "macOS / Windows / Linux",
+        "description": "The same assistant in a Tauri shell, with native windows, secure credential storage and a separate usage receipt window."
+      },
+      "extension": {
+        "short": "Extension",
+        "title": "Chrome Side Panel",
+        "os": "Chrome · Manifest V3",
+        "description": "Use the assistant beside your work. Grant access to a specific API server on demand; the extension does not read page content."
+      },
+      "mobile": {
+        "short": "Mobile",
+        "title": "Mobile Assistant",
+        "os": "iOS / Android",
+        "description": "A Capacitor assistant with camera, photo selection and voice input, sharing the same conversation and authorization system."
+      },
+      "authenticator": {
+        "short": "Authenticator",
+        "title": "Mobile Authenticator",
+        "os": "iOS / Android · TOTP",
+        "description": "A standalone app for one-time codes, QR setup, search, ordering and encrypted backups. Native access requires biometrics or device credentials."
+      }
+    },
+    "features_eyebrow": "02 / CAPABILITIES",
+    "features_title": "The foundation is ready. The product is yours.",
+    "features_description": "Reuse established conventions for system management and controlled AI, with less setup to repeat.",
+    "features": {
+      "security": {
+        "title": "Identity & permissions",
+        "description": "Sign-in, two-factor authentication, role-based access and audit trails. The backend validates identity and access for every client."
+      },
+      "assistant": {
+        "title": "Controlled AI",
+        "description": "Shared conversations and tool registries, MCP, scheduled assistants and enterprise messaging. Sensitive actions use persisted proposals and confirmation."
+      },
+      "knowledge": {
+        "title": "Traceable retrieval",
+        "description": "Manage knowledge documents and indexes. Give the assistant retrieved context and source citations for its answers."
+      },
+      "api": {
+        "title": "Integration-ready APIs",
+        "description": "Consistent API contracts, API key management and OpenAPI documentation for AI integrations and embedded assistants."
+      }
+    },
+    "backend": "The AdonisJS backend owns authentication, authorization, data and AI Runtime. Clients share contracts; the server enforces boundaries.",
+    "start_eyebrow": "03 / QUICK START",
+    "start_title": "Start by running locally.",
+    "start_description": "Install dependencies, configure your environment and start the core services. Then choose the clients you need.",
+    "steps": {
+      "environment": "Prepare Node.js 24.15.0, pnpm 11.9.0 and PostgreSQL or Docker.",
+      "configure": "Copy environment files and generate separate values for APP_KEY, admin and database passwords.",
+      "launch": "Start the database, run migrations, then launch the backend, console and scheduled assistant worker."
+    },
+    "full_guide": "Read the full setup guide",
+    "terminal_title": "LOCAL SETUP",
+    "terminal_install": "Install dependencies and copy environment files",
+    "terminal_configure": "Generate APP_KEY for backend .env; also set admin and DB passwords",
+    "terminal_launch": "Start PostgreSQL through the menu, then migrate and run",
+    "resources_eyebrow": "04 / RESOURCES",
+    "resources_title": "A clear path to your next step.",
+    "resources_description": "Find the guide for the task at hand, from local setup to production deployment.",
+    "resources": {
+      "start": {
+        "title": "Getting started",
+        "description": "Requirements, environment files and local setup."
+      },
+      "development": {
+        "title": "Development",
+        "description": "Client commands, verification and conventions."
+      },
+      "deployment": {
+        "title": "Deployment",
+        "description": "Containers, HTTPS and production configuration."
+      },
+      "architecture": {
+        "title": "AI architecture",
+        "description": "Shared runtime, tools and confirmation flows."
+      }
+    },
+    "docs_unavailable": "This deployment has no repository link configured. Contact the maintainer for documentation.",
+    "api_docs": "AI integration & embedded API docs",
+    "faq_eyebrow": "FAQ",
+    "faq_title": "Before you begin.",
+    "faq": {
+      "license": {
+        "question": "Can I use this commercially?",
+        "answer": "The project uses the MIT license, which permits commercial use, modification and distribution under its terms. Retain the copyright and license notices. Third-party dependencies have their own licenses."
+      },
+      "backend": {
+        "question": "Does each client need a separate backend?",
+        "answer": "The console and assistant clients share the AdonisJS backend. Desktop, extension and mobile assistants reuse Assistant Web and its API contracts. The authenticator stores TOTP accounts independently and needs no assistant backend."
+      },
+      "distribution": {
+        "question": "Where can I download the clients?",
+        "answer": "Each platform links to its source and build instructions. This page does not provide prebuilt installers or store downloads. Build from source and configure platform signing and distribution before publishing."
+      },
+      "business": {
+        "question": "Is this a finished business product?",
+        "answer": "It provides system and AI foundations without a predefined business domain. Reuse authentication, permissions and clients, then add the entities, workflows and pages your product needs."
+      }
+    },
+    "closing_eyebrow": "BUILD FROM HERE",
+    "closing_title": "Give your next idea a good starting point.",
+    "explore": "Explore all clients",
+    "footer": "A shared foundation for business apps and AI assistants.",
+    "license": "MIT license",
+    "visual": {
+      "preview": "REAL COMPONENTS · SAMPLE DATA",
+      "workspace": "DEVELOPER WORKSPACE",
+      "shared": "ONE FOUNDATION. EVERY PLATFORM.",
+      "desktop_alt": "The shared assistant component at desktop width, showing a sample conversation.",
+      "mobile_alt": "The same shared assistant component at mobile width, showing a sample conversation."
+    },
+    "theme_light": "Switch to light theme",
+    "theme_dark": "Switch to dark theme",
+    "flow": {
+      "eyebrow": "FROM QUESTION TO ANSWER",
+      "title": "One runtime. Across every client.",
+      "description": "Clients handle interaction. The backend owns retrieval, authorization and tools. Sensitive actions go through the shared confirmation flow.",
+      "question": {
+        "title": "Ask from any client",
+        "code": "Web / Desktop / Mobile"
+      },
+      "retrieve": {
+        "title": "Retrieve project knowledge",
+        "code": "search_knowledge"
+      },
+      "authorize": {
+        "title": "Authorize and confirm sensitive actions",
+        "code": "access → confirmation"
+      },
+      "respond": {
+        "title": "Return the answer and results",
+        "code": "AI Runtime → Client"
+      }
+    },
+    "hero_scene": {
+      "alt": "An asymmetric 3D stack shows authentication and APIs, AI Runtime, and the shared web and mobile assistant interfaces. The authenticator runs independently.",
+      "kicker": "ONE FOUNDATION. EVERY PLATFORM.",
+      "foundation": "Authentication & APIs",
+      "client": "Shared assistant UI",
+      "caption": "Shared capabilities across assistant clients. Independent authenticator."
+    }
   }
 }

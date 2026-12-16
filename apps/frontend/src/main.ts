@@ -23,9 +23,7 @@ app.directive('permission', permissionDirective)
 
 const platformName = useSettingsStore().platformName
 document.title = platformName
-document
-  .querySelector('meta[property="og:title"]')
-  ?.setAttribute('content', `${platformName} 管理端`)
+document.querySelector('meta[property="og:title"]')?.setAttribute('content', platformName)
 
 // Load the user's locale and the fallback locale before mounting so the
 // first render has translations. Each locale is a separate lazy chunk.
