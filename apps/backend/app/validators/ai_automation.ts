@@ -20,6 +20,7 @@ const schedule = vine.object({
 const automationFields = {
   name: vine.string().trim().minLength(1).maxLength(120),
   prompt: vine.string().trim().minLength(1),
+  workflowId: vine.number().min(1).optional().nullable(),
   schedule,
   webhookType: vine.enum(['generic', 'wecom'] as const).optional(),
   webhookUrl: vine.string().trim().minLength(1).maxLength(2_048).optional().nullable(),

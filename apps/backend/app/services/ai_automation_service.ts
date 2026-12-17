@@ -4,6 +4,7 @@ import { DateTime } from 'luxon'
 import type { AiAutomationScheduleKind, AiAutomationWebhookType } from '#models/ai_automation'
 import AiAutomation from '#models/ai_automation'
 import type AiAutomationRun from '#models/ai_automation_run'
+import AiWorkflow from '#models/ai_workflow'
 import type { AiAutomationScheduleInput } from '#services/ai_automation_schedule'
 import {
   getNextAiAutomationRunAt,
@@ -13,9 +14,21 @@ import {
 export type AiAutomationPayload = {
   name: string
   prompt: string
+  workflowId?: number | null
   schedule: { cron: string }
   webhookType?: AiAutomationWebhookType
   webhookUrl?: string | null
+}
+
+async function resolveWorkflowId(workflowId: number | null | undefined): Promise<number | null> {
+  if (workflowId === undefined || workflowId === null) return null
+  const wf = await AiWorkflow.query()
+    .where('id', workflowId)
+    .where('status', 'enabled')
+    .whereNull('deleted_at')
+    .first()
+  if (!wf) throw new Error('所选工作流不存在或已停用')
+  return wf.id
 }
 
 function normalizeSchedule(schedule: AiAutomationPayload['schedule']) {
@@ -57,10 +70,12 @@ function normalizeDeliveries(
 export async function createAiAutomation(userId: number, input: AiAutomationPayload) {
   const schedule = normalizeSchedule(input.schedule)
   const encryptedWebhookUrl = normalizeDeliveries(input)
+  const workflowId = await resolveWorkflowId(input.workflowId)
   return AiAutomation.create({
     userId,
     name: input.name.trim(),
     prompt: input.prompt.trim(),
+    workflowId,
     ...schedule,
     encryptedWebhookUrl,
     webhookType: input.webhookType ?? 'generic',
@@ -74,9 +89,14 @@ export async function updateAiAutomation(
 ) {
   const schedule = normalizeSchedule(input.schedule)
   const encryptedWebhookUrl = normalizeDeliveries(input, automation.encryptedWebhookUrl)
+  const workflowId =
+    input.workflowId === undefined
+      ? automation.workflowId
+      : await resolveWorkflowId(input.workflowId)
   automation.merge({
     name: input.name.trim(),
     prompt: input.prompt.trim(),
+    workflowId,
     ...schedule,
     encryptedWebhookUrl,
     webhookType: input.webhookType ?? automation.webhookType,
@@ -125,6 +145,7 @@ export function serializeAiAutomation(automation: AiAutomation, revealWebhookUrl
     id: automation.id,
     name: automation.name,
     prompt: automation.prompt,
+    workflowId: automation.workflowId ?? null,
     schedule: {
       kind: automation.scheduleKind,
       cron: automation.scheduleCron,

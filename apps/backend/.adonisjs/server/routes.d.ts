@@ -50,6 +50,19 @@ export type ScannedRoutes = {
     'ai_automation_management.set_enabled': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_management.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_runs.run_now': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.index': { paramsTuple?: []; params?: {} }
+    'ai_workflows.tools': { paramsTuple?: []; params?: {} }
+    'ai_workflows.store': { paramsTuple?: []; params?: {} }
+    'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.publish': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.rollback': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.resume_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
+    'ai_workflows.cancel_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
     'llm-config.legacy.show': { paramsTuple?: []; params?: {} }
     'llm-config.legacy.update': { paramsTuple?: []; params?: {} }
     'llm-config.legacy.test': { paramsTuple?: []; params?: {} }
@@ -169,6 +182,11 @@ export type ScannedRoutes = {
     'ai_evaluation_runs.show_run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automations.index': { paramsTuple?: []; params?: {} }
     'ai_automation_runs.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.index': { paramsTuple?: []; params?: {} }
+    'ai_workflows.tools': { paramsTuple?: []; params?: {} }
+    'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'llm-config.legacy.show': { paramsTuple?: []; params?: {} }
     'agent_configurations.show': { paramsTuple?: []; params?: {} }
     'agent-config.llm.show': { paramsTuple?: []; params?: {} }
@@ -222,6 +240,11 @@ export type ScannedRoutes = {
     'ai_evaluation_runs.show_run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automations.index': { paramsTuple?: []; params?: {} }
     'ai_automation_runs.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.index': { paramsTuple?: []; params?: {} }
+    'ai_workflows.tools': { paramsTuple?: []; params?: {} }
+    'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'llm-config.legacy.show': { paramsTuple?: []; params?: {} }
     'agent_configurations.show': { paramsTuple?: []; params?: {} }
     'agent-config.llm.show': { paramsTuple?: []; params?: {} }
@@ -281,6 +304,12 @@ export type ScannedRoutes = {
     'ai_automations.preview': { paramsTuple?: []; params?: {} }
     'ai_automation_management.store': { paramsTuple?: []; params?: {} }
     'ai_automation_runs.run_now': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.store': { paramsTuple?: []; params?: {} }
+    'ai_workflows.publish': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.rollback': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.resume_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
+    'ai_workflows.cancel_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
     'llm-config.legacy.test': { paramsTuple?: []; params?: {} }
     'agent-config.llm.test': { paramsTuple?: []; params?: {} }
     'agent_extensions.install_extension': { paramsTuple?: []; params?: {} }
@@ -331,6 +360,7 @@ export type ScannedRoutes = {
     'api_keys.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_evaluations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_management.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'llm-config.legacy.update': { paramsTuple?: []; params?: {} }
     'agent_configurations.update_configuration': { paramsTuple?: []; params?: {} }
     'agent_configurations.update_mineru_configuration': { paramsTuple?: []; params?: {} }
@@ -349,6 +379,7 @@ export type ScannedRoutes = {
     'api_keys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_evaluations.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_management.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent_extensions.remove_extension': { paramsTuple?: []; params?: {} }
     'agent_skills.remove_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
     'knowledge_documents.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

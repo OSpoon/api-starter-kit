@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { Check, LoaderCircle, X } from '@lucide/vue'
 
+import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import type { AiEvaluationRun } from '@/features/ai-evaluations/api'
 
 defineProps<{

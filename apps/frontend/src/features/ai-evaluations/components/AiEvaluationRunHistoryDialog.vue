@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import type { AiEvaluationRun } from '@/features/ai-evaluations/api'
 import { formatDateTime } from '@/lib/format'
 

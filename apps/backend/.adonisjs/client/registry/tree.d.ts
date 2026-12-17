@@ -84,6 +84,21 @@ export interface ApiDefinition {
     setEnabled: typeof routes['ai_automation_management.set_enabled']
     destroy: typeof routes['ai_automation_management.destroy']
   }
+  aiWorkflows: {
+    index: typeof routes['ai_workflows.index']
+    tools: typeof routes['ai_workflows.tools']
+    store: typeof routes['ai_workflows.store']
+    show: typeof routes['ai_workflows.show']
+    update: typeof routes['ai_workflows.update']
+    destroy: typeof routes['ai_workflows.destroy']
+    publish: typeof routes['ai_workflows.publish']
+    versions: typeof routes['ai_workflows.versions']
+    rollback: typeof routes['ai_workflows.rollback']
+    run: typeof routes['ai_workflows.run']
+    runs: typeof routes['ai_workflows.runs']
+    resumeRun: typeof routes['ai_workflows.resume_run']
+    cancelRun: typeof routes['ai_workflows.cancel_run']
+  }
   llmConfig: {
     legacy: {
       show: typeof routes['llm-config.legacy.show']

@@ -19,6 +19,7 @@ import {
 } from '#ai/policy/ai_agent_prompt_policy'
 import { createConfiguredAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
 import { isAiTelemetryEnabled } from '#ai/runtime/ai_agent_telemetry_exporter'
+import AiWorkflow from '#models/ai_workflow'
 import { listEnabledAiAgentSkills } from '#services/ai_agent_skill_service'
 import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
 import { resolveModelsDevPricing } from '#services/models_dev_pricing_service'
@@ -89,12 +90,27 @@ export async function createAiAgentRuntime(
   const lastMessage = input.messages.at(-1)
   const history = lastMessage?.role === 'user' ? input.messages.slice(0, -1) : input.messages
   const summaryOptions = getAiAgentSummarizationOptions()
-  const [availableSkills, model] = await Promise.all([
+  const [availableSkills, availableWorkflows, model] = await Promise.all([
     input.capabilityMode === 'knowledge-only' ||
     input.capabilityMode === 'automation-readonly' ||
     input.enabledToolNames?.length === 0
       ? Promise.resolve([])
       : listEnabledAiAgentSkills(),
+    input.capabilityMode === 'knowledge-only' ||
+    input.capabilityMode === 'automation-readonly' ||
+    input.enabledToolNames?.length === 0
+      ? Promise.resolve([])
+      : AiWorkflow.query()
+          .where('status', 'enabled')
+          .whereNull('deleted_at')
+          .select('code', 'name', 'description')
+          .then((rows) =>
+            rows.map((wf) => ({
+              code: wf.code,
+              name: wf.name,
+              description: wf.description ?? '',
+            }))
+          ),
     getAiAgentModelConfig(),
   ])
   const selectedSkills =
@@ -103,6 +119,12 @@ export async function createAiAgentRuntime(
     lastMessage?.role !== 'user'
       ? []
       : getAiAgentMentionedSkills(lastMessage.content, availableSkills)
+  const selectedWorkflows =
+    input.capabilityMode === 'knowledge-only' ||
+    input.capabilityMode === 'automation-readonly' ||
+    lastMessage?.role !== 'user'
+      ? []
+      : getAiAgentMentionedSkills(lastMessage.content, availableWorkflows)
 
   return getAiAgentEngine().createSession({
     model,
@@ -112,7 +134,8 @@ export async function createAiAgentRuntime(
       input.capabilityMode,
       availableSkills,
       input.finalResponseOnly,
-      selectedSkills
+      selectedSkills,
+      selectedWorkflows
     ),
     tools: async (emit: (event: AgentEvent) => void) =>
       createConfiguredAiAgentTools({

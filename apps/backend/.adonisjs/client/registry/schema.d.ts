@@ -559,6 +559,162 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_automations/runs_controller').default['runNow']>>>
     }
   }
+  'ai_workflows.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/system/ai-workflows'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/ai_workflow_validator').listAiWorkflowsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'ai_workflows.tools': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/system/ai-workflows/tools'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['tools']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['tools']>>>
+    }
+  }
+  'ai_workflows.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/system/ai-workflows'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_workflow_validator').createAiWorkflowValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_workflow_validator').createAiWorkflowValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'ai_workflows.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/system/ai-workflows/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['show']>>>
+    }
+  }
+  'ai_workflows.update': {
+    methods: ["PUT"]
+    pattern: '/api/v1/system/ai-workflows/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_workflow_validator').updateAiWorkflowValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_workflow_validator').updateAiWorkflowValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'ai_workflows.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/system/ai-workflows/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['destroy']>>>
+    }
+  }
+  'ai_workflows.publish': {
+    methods: ["POST"]
+    pattern: '/api/v1/system/ai-workflows/:id/publish'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_workflow_validator').publishAiWorkflowValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_workflow_validator').publishAiWorkflowValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['publish']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['publish']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'ai_workflows.versions': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/system/ai-workflows/:id/versions'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['versions']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['versions']>>>
+    }
+  }
+  'ai_workflows.rollback': {
+    methods: ["POST"]
+    pattern: '/api/v1/system/ai-workflows/:id/rollback'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_workflow_validator').rollbackAiWorkflowValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_workflow_validator').rollbackAiWorkflowValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['rollback']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['rollback']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'ai_workflows.run': {
+    methods: ["POST"]
+    pattern: '/api/v1/system/ai-workflows/:id/run'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_workflow_validator').runAiWorkflowValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_workflow_validator').runAiWorkflowValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['run']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['run']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'ai_workflows.runs': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/system/ai-workflows/:id/runs'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['runs']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['runs']>>>
+    }
+  }
+  'ai_workflows.resume_run': {
+    methods: ["POST"]
+    pattern: '/api/v1/system/ai-workflows/runs/:runId/resume'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_workflow_validator').resumeAiWorkflowRunValidator)>>
+      paramsTuple: [ParamValue]
+      params: { runId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_workflow_validator').resumeAiWorkflowRunValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['resumeRun']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['resumeRun']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'ai_workflows.cancel_run': {
+    methods: ["POST"]
+    pattern: '/api/v1/system/ai-workflows/runs/:runId/cancel'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { runId: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['cancelRun']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_workflows_controller').default['cancelRun']>>>
+    }
+  }
   'llm-config.legacy.show': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/system/llm-config'

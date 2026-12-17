@@ -206,6 +206,7 @@ export class AiAutomationSchema extends BaseModel {
     'updatedAt',
     'userId',
     'webhookType',
+    'workflowId',
   ] as const
   $columns = AiAutomationSchema.$columns
   @column.dateTime({ autoCreate: true })
@@ -242,6 +243,8 @@ export class AiAutomationSchema extends BaseModel {
   declare userId: number
   @column()
   declare webhookType: string
+  @column()
+  declare workflowId: number | null
 }
 
 export class AiChatConversationSchema extends BaseModel {
@@ -496,6 +499,147 @@ export class AiUsageEventSchema extends BaseModel {
   declare totalTokens: number
   @column()
   declare userId: number
+}
+
+export class AiWorkflowRunSchema extends BaseModel {
+  static $columns = [
+    'completedAt',
+    'completionTokens',
+    'createdAt',
+    'currentNodeId',
+    'durationMs',
+    'error',
+    'id',
+    'input',
+    'output',
+    'promptTokens',
+    'startedAt',
+    'state',
+    'status',
+    'totalTokens',
+    'trace',
+    'updatedAt',
+    'userId',
+    'workflowId',
+    'workflowName',
+    'workflowVersion',
+  ] as const
+  $columns = AiWorkflowRunSchema.$columns
+  @column.dateTime()
+  declare completedAt: DateTime | null
+  @column()
+  declare completionTokens: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare currentNodeId: string | null
+  @column()
+  declare durationMs: number | null
+  @column()
+  declare error: string | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare input: any
+  @column()
+  declare output: string | null
+  @column()
+  declare promptTokens: number
+  @column.dateTime()
+  declare startedAt: DateTime
+  @column()
+  declare state: any
+  @column()
+  declare status: string
+  @column()
+  declare totalTokens: number
+  @column()
+  declare trace: any
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: number
+  @column()
+  declare workflowId: number | null
+  @column()
+  declare workflowName: string
+  @column()
+  declare workflowVersion: number | null
+}
+
+export class AiWorkflowVersionSchema extends BaseModel {
+  static $columns = [
+    'createdAt',
+    'createdBy',
+    'graph',
+    'id',
+    'note',
+    'version',
+    'workflowId',
+  ] as const
+  $columns = AiWorkflowVersionSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdBy: number | null
+  @column()
+  declare graph: any
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare note: string | null
+  @column()
+  declare version: number
+  @column()
+  declare workflowId: number
+}
+
+export class AiWorkflowSchema extends BaseModel {
+  static $columns = [
+    'code',
+    'createdAt',
+    'deletedAt',
+    'description',
+    'graph',
+    'id',
+    'name',
+    'publishedAt',
+    'publishedGraph',
+    'publishedVersion',
+    'status',
+    'updatedAt',
+    'userId',
+    'version',
+  ] as const
+  $columns = AiWorkflowSchema.$columns
+  @column()
+  declare code: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare deletedAt: DateTime | null
+  @column()
+  declare description: string | null
+  @column()
+  declare graph: any
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare name: string
+  @column.dateTime()
+  declare publishedAt: DateTime | null
+  @column()
+  declare publishedGraph: any | null
+  @column()
+  declare publishedVersion: number | null
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: number
+  @column()
+  declare version: number
 }
 
 export class ApiKeySchema extends BaseModel {

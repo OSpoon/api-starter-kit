@@ -10,9 +10,11 @@ import AiAutomation from '#models/ai_automation'
 import AiAutomationRun from '#models/ai_automation_run'
 import AiChatConversation from '#models/ai_chat_conversation'
 import AiChatMessage from '#models/ai_chat_message'
+import AiWorkflow from '#models/ai_workflow'
 import { deliverAiAutomationRun } from '#services/ai_automation_delivery_service'
 import { getNextAiAutomationRunAt } from '#services/ai_automation_schedule'
 import { automationRunConversationTitle } from '#services/ai_automation_service'
+import { startWorkflowRun } from '#services/ai_workflow_runner_service'
 
 const heartbeatIntervalMs = 30_000
 const staleHeartbeatMs = 120_000
@@ -179,6 +181,48 @@ async function executeQueuedRun(runId: number) {
     run.completedAt = DateTime.now()
     run.heartbeatAt = null
     await run.save()
+    return
+  }
+
+  if (automation.workflowId) {
+    const workflow = await AiWorkflow.query()
+      .where('id', automation.workflowId)
+      .where('status', 'enabled')
+      .whereNull('deleted_at')
+      .first()
+    if (!workflow) {
+      await finishRun(run, automation, 'failed', '', '绑定的可视化工作流不存在或已停用')
+      return
+    }
+    const abort = new AbortController()
+    const timeout = setTimeout(() => abort.abort(), Math.max(await getAiRequestTimeout(), 180_000))
+    const heartbeat = setInterval(() => {
+      void AiAutomationRun.query()
+        .where('id', run.id)
+        .where('status', 'running')
+        .update({ heartbeatAt: DateTime.now() })
+    }, heartbeatIntervalMs)
+    try {
+      const wfRun = await startWorkflowRun(
+        workflow,
+        run.userId,
+        { prompt: automation.prompt },
+        { usePublished: true, allowConfirm: false, signal: abort.signal }
+      )
+      const failed = wfRun.status === 'failed' || wfRun.status === 'cancelled'
+      await finishRun(
+        run,
+        automation,
+        failed ? 'failed' : 'completed',
+        wfRun.output ?? '',
+        wfRun.error ?? (failed ? '工作流执行失败' : null)
+      )
+    } catch (error) {
+      await finishRun(run, automation, 'failed', '', getSafeAiErrorMessage(error))
+    } finally {
+      clearTimeout(timeout)
+      clearInterval(heartbeat)
+    }
     return
   }
 

@@ -55,6 +55,7 @@ export function buildAiAgentSystemPrompt(input: {
   capabilityMode?: AiAgentCapabilityMode
   availableSkills?: AiAgentAvailableSkill[]
   selectedSkills?: AiAgentAvailableSkill[]
+  selectedWorkflows?: AiAgentAvailableSkill[]
   finalResponseOnly?: boolean
 }) {
   const channelPolicy =
@@ -75,13 +76,17 @@ export function buildAiAgentSystemPrompt(input: {
     input.selectedSkills?.length && !input.finalResponseOnly
       ? `\nUser-selected skills for this request: <selected-skills>${JSON.stringify(input.selectedSkills.map(({ code }) => code))}</selected-skills>\nThe user explicitly selected these enabled skills with @mentions. Before acting on the request, load each selected skill with load_agent_skill and follow its relevant workflow.\n`
       : ''
+  const selectedWorkflowsContext =
+    input.selectedWorkflows?.length && !input.finalResponseOnly
+      ? `\nUser-selected workflows for this request: <selected-workflows>${JSON.stringify(input.selectedWorkflows.map(({ code }) => code))}</selected-workflows>\nThe user explicitly selected these enabled workflows with @mentions. You MUST immediately call run_ai_workflow with the selected workflow code and pass the user's request text as input.prompt. Do NOT call other tools (such as search_knowledge or openapi tools) instead of or before running the selected workflow; report the workflow result directly.\n`
+      : ''
   const finalResponsePolicy = input.finalResponseOnly
     ? '\nFinal response policy:\nAll tool work for this request is complete. Answer the original request using the conversation and tool results as evidence. Do not call tools or request confirmation. Ignore intermediate assistant drafts; if the results do not answer the request, state the limitation.\n'
     : ''
   const capabilityPolicy =
     input.capabilityMode === 'knowledge-only' ? visitorPolicy : domainPolicies
   return `${input.identity}
-${systemPolicy}${capabilityPolicy}${channelPolicy}${automationPolicy}${finalResponsePolicy}${skillsContext}${selectedSkillsContext}
+${systemPolicy}${capabilityPolicy}${channelPolicy}${automationPolicy}${finalResponsePolicy}${skillsContext}${selectedSkillsContext}${selectedWorkflowsContext}
 ${formatPageContext(input.context)}${input.liveSessionContext ?? ''}
 `
 }
@@ -92,7 +97,8 @@ export function createAiAgentSystemPrompt(
   capabilityMode?: AiAgentCapabilityMode,
   availableSkills?: AiAgentAvailableSkill[],
   finalResponseOnly = false,
-  selectedSkills?: AiAgentAvailableSkill[]
+  selectedSkills?: AiAgentAvailableSkill[],
+  selectedWorkflows?: AiAgentAvailableSkill[]
 ) {
   return buildAiAgentSystemPrompt({
     identity: 'You are Azhe (阿哲), the Admin Console AI assistant.',
@@ -102,5 +108,6 @@ export function createAiAgentSystemPrompt(
     availableSkills,
     finalResponseOnly,
     selectedSkills,
+    selectedWorkflows,
   })
 }

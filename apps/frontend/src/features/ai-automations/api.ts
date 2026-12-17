@@ -17,6 +17,7 @@ export type AiAutomation = {
   id: number
   name: string
   prompt: string
+  workflowId: number | null
   schedule: AiAutomationSchedule
   nextRunAt: string | null
   enabled: boolean
@@ -30,6 +31,7 @@ export type AiAutomation = {
 export type AiAutomationInput = {
   name: string
   prompt: string
+  workflowId?: number | null
   schedule: { cron: string }
   webhookType?: AiAutomationWebhookType
   webhookUrl?: string | null

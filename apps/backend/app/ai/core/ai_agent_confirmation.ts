@@ -378,7 +378,7 @@ export async function listCancelledToolConfirmations(input: {
     .where('requested_by_user_id', input.userId)
     .where('assistant_message_id', input.assistantMessageId)
     .where('status', 'cancelled')
-    .whereIn('action', ['call_builtin_tool', 'call_mcp_tool'])
+    .whereIn('action', ['call_builtin_tool', 'call_mcp_tool', 'resume_ai_workflow_run'])
 }
 
 export async function hasConfirmedToolAction(input: {
@@ -393,7 +393,7 @@ export async function hasConfirmedToolAction(input: {
       .where('requested_by_user_id', input.userId)
       .where('assistant_message_id', input.assistantMessageId)
       .where('status', 'confirmed')
-      .whereIn('action', ['call_builtin_tool', 'call_mcp_tool'])
+      .whereIn('action', ['call_builtin_tool', 'call_mcp_tool', 'resume_ai_workflow_run'])
       .first()
   )
 }
@@ -445,6 +445,18 @@ export async function getAiAgentActionResultMessage(input: {
 
   if (confirmation.action === 'call_mcp_tool') {
     return 'MCP 工具已执行成功。'
+  }
+
+  if (confirmation.action === 'resume_ai_workflow_run') {
+    const workflowName =
+      typeof input.result?.workflowName === 'string' && input.result.workflowName.trim()
+        ? input.result.workflowName.trim()
+        : '工作流'
+    const output = typeof input.result?.output === 'string' ? input.result.output.trim() : ''
+    if (output) {
+      return output
+    }
+    return `工作流「${workflowName}」已确认并执行完成。`
   }
 
   const summary = confirmation.targetSummary ?? {}

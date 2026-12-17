@@ -22,6 +22,9 @@ import { sanitizeAiAgentToolErrorMessage } from '#ai/core/ai_agent_tool_errors'
 import AiAgentConfirmation from '#models/ai_agent_confirmation'
 import AiChatConversation from '#models/ai_chat_conversation'
 import AiChatMessage from '#models/ai_chat_message'
+import AiWorkflow from '#models/ai_workflow'
+import AiWorkflowRun from '#models/ai_workflow_run'
+import { resumeWorkflowRun } from '#services/ai_workflow_runner_service'
 import {
   serializeAiChatConversation,
   serializeAiChatMessage,
@@ -102,9 +105,11 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
     confirmationRecord.action
   )
   const callId = pendingTool?.kind === 'tool' ? pendingTool.callId : undefined
+  const isWorkflowAction = confirmationRecord.action === 'resume_ai_workflow_run'
   const isToolAction =
     confirmationRecord.action === 'call_builtin_tool' ||
-    confirmationRecord.action === 'call_mcp_tool'
+    confirmationRecord.action === 'call_mcp_tool' ||
+    isWorkflowAction
   const executionName =
     isToolAction || pendingTool?.kind !== 'tool' ? 'confirmation_execution' : pendingTool.name
   const executionDetail = {
@@ -278,7 +283,7 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
       timeZone,
       result: actionResult,
       response,
-      continueWithConfiguredTools: cancelledConfirmations.length === 0,
+      continueWithConfiguredTools: !isWorkflowAction && cancelledConfirmations.length === 0,
       confirmationBatchResolved: true,
       signal,
       resolutions: cancelledConfirmations.map((item) => ({
@@ -350,8 +355,11 @@ export async function cancelAiChatConfirmationAndUpdateMessage(input: {
         .where('role', 'assistant')
         .first()
     : null
+  const isWorkflowAction = proposal.action === 'resume_ai_workflow_run'
   const isToolAction =
-    proposal.action === 'call_builtin_tool' || proposal.action === 'call_mcp_tool'
+    proposal.action === 'call_builtin_tool' ||
+    proposal.action === 'call_mcp_tool' ||
+    isWorkflowAction
   const pendingTool =
     isToolAction && message
       ? findPendingConfirmationTool(message.runtimeDetails, confirmationId, proposal.action)
@@ -362,6 +370,27 @@ export async function cancelAiChatConfirmationAndUpdateMessage(input: {
     userId,
     source,
   })
+  if (isWorkflowAction) {
+    const runId = Number(proposal.payload?.runId)
+    if (Number.isSafeInteger(runId) && runId > 0) {
+      try {
+        const run = await AiWorkflowRun.query()
+          .where('id', runId)
+          .where('user_id', userId)
+          .where('status', 'waiting_confirmation')
+          .first()
+        const workflow = run?.workflowId ? await AiWorkflow.find(run.workflowId) : null
+        if (run && workflow) {
+          await resumeWorkflowRun(workflow, run, false)
+        }
+      } catch (error) {
+        logger.warn(
+          { err: error, confirmationId, runId },
+          'Failed to reject cancelled workflow run'
+        )
+      }
+    }
+  }
   const pendingConfirmations = await listConversationConfirmations(conversation.id, userId)
   if (!isToolAction || !message) {
     return {

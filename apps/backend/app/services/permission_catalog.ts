@@ -36,6 +36,9 @@ export const permissionCatalog = [
   { code: 'ai-automations:read', name: '查看自动化任务', groupName: 'Agent管理' },
   { code: 'ai-automations:manage', name: '管理自动化任务', groupName: 'Agent管理' },
   { code: 'ai-automations:run', name: '运行自动化任务', groupName: 'Agent管理' },
+  { code: 'ai-workflows:read', name: '查看可视化工作流', groupName: 'Agent管理' },
+  { code: 'ai-workflows:manage', name: '管理可视化工作流', groupName: 'Agent管理' },
+  { code: 'ai-workflows:run', name: '运行可视化工作流', groupName: 'Agent管理' },
 ] as const
 
 export const permissionGroupOrder = ['工作台', 'Agent管理', '权限管理', '系统管理'] as const

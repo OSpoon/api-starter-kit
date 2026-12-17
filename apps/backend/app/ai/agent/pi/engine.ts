@@ -451,9 +451,21 @@ export const piAgentEngine: AgentEngine = {
         }
       },
       afterToolCall: async ({ result, isError, toolCall }) => {
+        const normalizedResult = toolResult(result)
+        const details =
+          normalizedResult.details && typeof normalizedResult.details === 'object'
+            ? (normalizedResult.details as { kind?: unknown; confirmation?: unknown })
+            : undefined
+        if (details?.kind === 'confirmation_required' && details.confirmation) {
+          emit({
+            type: 'confirmation_requested',
+            toolCallId: toolCall.id,
+            confirmation: details.confirmation,
+          })
+        }
         const outcome = input.afterToolCall?.({
           toolName: toolCall.name,
-          result: toolResult(result),
+          result: normalizedResult,
           isError,
         })
         return {

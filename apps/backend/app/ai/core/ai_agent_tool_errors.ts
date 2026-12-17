@@ -33,6 +33,7 @@ export function isAiAgentTerminalToolResult(_toolName: string, output: unknown) 
   if (!output || typeof output !== 'object') return false
 
   const result = output as { kind?: unknown; code?: unknown }
+  if (result.kind === 'confirmation_required') return true
   return (
     (result.kind === 'action_error' || result.kind === 'query_error') &&
     result.code === 'permission_denied'
