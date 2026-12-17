@@ -36,6 +36,7 @@ export const controllers = {
     Runs: () => import('#controllers/ai_evaluations/runs_controller'),
     Schemas: () => import('#controllers/ai_evaluations/schemas'),
   },
+  AiWorkflows: () => import('#controllers/ai_workflows_controller'),
   apiKeys: {
     ApiKeys: () => import('#controllers/api_keys/api_keys_controller'),
     Schemas: () => import('#controllers/api_keys/schemas'),

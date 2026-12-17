@@ -19,6 +19,7 @@ export const automationSchema: ApiSchema = {
     id: { type: 'integer' },
     name: { type: 'string' },
     prompt: { type: 'string' },
+    workflowId: { type: 'integer', nullable: true },
     schedule: {
       type: 'object',
       required: ['kind', 'cron', 'at', 'time', 'weekday', 'timezone'],
@@ -157,6 +158,7 @@ export const managementSchemas: {
     properties: {
       name: { type: 'string', minLength: 1, maxLength: 120 },
       prompt: { type: 'string', minLength: 1 },
+      workflowId: { type: 'integer', nullable: true },
       schedule: {
         type: 'object',
         required: ['cron'],
@@ -172,6 +174,7 @@ export const managementSchemas: {
     properties: {
       name: { type: 'string', minLength: 1, maxLength: 120 },
       prompt: { type: 'string', minLength: 1 },
+      workflowId: { type: 'integer', nullable: true },
       schedule: {
         type: 'object',
         required: ['cron'],

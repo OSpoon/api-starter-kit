@@ -18,6 +18,7 @@ export const aiAgentActionNames = [
   'delete_role',
   'call_builtin_tool',
   'call_mcp_tool',
+  'resume_ai_workflow_run',
 ] as const
 
 export type AiAgentActionName = (typeof aiAgentActionNames)[number]

@@ -29,7 +29,10 @@ test('website owns the public root while the console keeps its authentication an
   assert.equal(router.resolve('/workbench').name, 'workbench-root')
   for (const route of workbenchRoutes[0].children) {
     if (!route.name) continue
-    assert.equal(router.resolve({ name: route.name }).meta.requiresAuth, true)
+    const params = Object.fromEntries(
+      [...route.path.matchAll(/:([a-zA-Z0-9_]+)/g)].map(([, key]) => [key, '1'])
+    )
+    assert.equal(router.resolve({ name: route.name, params }).meta.requiresAuth, true)
   }
 })
 
