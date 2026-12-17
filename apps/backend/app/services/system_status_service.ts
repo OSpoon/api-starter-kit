@@ -26,6 +26,7 @@ export function cpuUsage(current: CpuSample[], previous: CpuSample[] | null) {
   if (!previous || previous.length !== current.length) return null
   return current.map((sample, index) => {
     const prior = previous[index]
+    if (!prior) return null
     const total = sample.total - prior.total
     return total > 0 ? Math.round((1 - (sample.idle - prior.idle) / total) * 100) : null
   })

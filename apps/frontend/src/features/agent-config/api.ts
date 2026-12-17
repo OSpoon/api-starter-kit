@@ -1,6 +1,14 @@
-import { ApiError, apiRequest, apiRequestCredentials, apiRequestHeaders, apiUrl } from '@/lib/api'
+import {
+  ApiError,
+  apiRequest,
+  apiRequestCredentials,
+  apiRequestHeaders,
+  apiUrl,
+  notifyUnauthorized,
+} from '@/lib/api'
 import type { ApiEnvelope } from '@/lib/api-types'
 import { readItem } from '@/lib/api-types'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
 
 export interface LlmConfiguration {
   chat: {
@@ -69,13 +77,14 @@ export interface LlmConnectionTestResult {
 }
 
 export async function getLlmConfiguration(token: string | null) {
-  return readItem(
-    await apiRequest<ApiEnvelope<LlmConfiguration>>('/api/v1/system/agent-config/llm', { token })
+  const response = await unwrapTuyau(
+    tuyau.api.agentConfig.llm.show({ headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as ApiEnvelope<LlmConfiguration>)
 }
 
 export async function getTtsReferenceAudio(token: string | null, signal?: AbortSignal) {
-  const path = '/api/v1/system/agent-config/llm/tts/reference-audio'
+  const path = tuyau.urlFor('agent-config.llm.tts-reference-audio')
   const headers = apiRequestHeaders(path)
   headers.set('Accept', 'audio/*, application/json')
   if (token) headers.set('Authorization', `Bearer ${token}`)
@@ -85,6 +94,9 @@ export async function getTtsReferenceAudio(token: string | null, signal?: AbortS
     signal,
   })
   if (!response.ok) {
+    if (response.status === 401) {
+      notifyUnauthorized(path, token)
+    }
     const payload = (await response.json().catch(() => null)) as { message?: string } | null
     throw new ApiError(payload?.message ?? 'Unable to load reference audio', response.status)
   }
@@ -96,7 +108,7 @@ export async function updateLlmConfiguration(
   payload: UpdateLlmConfigurationInput
 ) {
   return readItem(
-    await apiRequest<ApiEnvelope<LlmConfiguration>>('/api/v1/system/agent-config/llm', {
+    await apiRequest<ApiEnvelope<LlmConfiguration>>(tuyau.urlFor('agent-config.llm.update'), {
       method: 'PUT',
       token,
       body: JSON.stringify(payload),
@@ -116,7 +128,7 @@ export async function updateTtsConfiguration(
   if (payload.referenceAudio) body.append('referenceAudio', payload.referenceAudio)
 
   return readItem(
-    await apiRequest<ApiEnvelope<LlmConfiguration>>('/api/v1/system/agent-config/llm/tts', {
+    await apiRequest<ApiEnvelope<LlmConfiguration>>(tuyau.urlFor('agent-config.llm.update-tts'), {
       method: 'PUT',
       token,
       body,
@@ -125,13 +137,13 @@ export async function updateTtsConfiguration(
 }
 
 export async function testLlmConfiguration(token: string | null, service: LlmServiceName) {
-  return readItem(
-    await apiRequest<ApiEnvelope<LlmConnectionTestResult>>('/api/v1/system/agent-config/llm/test', {
-      method: 'POST',
-      token,
-      body: JSON.stringify({ service }),
+  const response = await unwrapTuyau(
+    tuyau.api.agentConfig.llm.test({
+      body: { service },
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as ApiEnvelope<LlmConnectionTestResult>)
 }
 
 export interface AgentToolSetting {
@@ -237,24 +249,11 @@ export interface AgentMcpConfigurationDocument {
   mcpServers: Record<string, AgentMcpProcessConfiguration>
 }
 
-async function getModulePage<T>(token: string | null, path: string, page: number) {
-  const query = new URLSearchParams({ page: String(page), limit: '100' })
-  return readItem(
-    await apiRequest<ApiEnvelope<AgentModulePage<T>>>(
-      `/api/v1/system/agent-config/${path}?${query}`,
-      {
-        token,
-      }
-    )
-  )
-}
-
 export async function getAgentTools(token: string | null) {
-  return readItem(
-    await apiRequest<ApiEnvelope<AgentToolConfiguration>>('/api/v1/system/agent-config', {
-      token,
-    })
+  const response = await unwrapTuyau(
+    tuyau.api.agentConfigurations.show({ headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as ApiEnvelope<AgentToolConfiguration>)
 }
 
 export async function updateAgentTools(
@@ -262,13 +261,15 @@ export async function updateAgentTools(
   tools: AgentToolSetting[],
   openapi: AgentOpenApiToolConfiguration
 ) {
-  return readItem(
-    await apiRequest<ApiEnvelope<AgentToolConfiguration>>('/api/v1/system/agent-config', {
-      method: 'PUT',
-      token,
-      body: JSON.stringify({ tools, openapi }),
+  const response = await unwrapTuyau(
+    tuyau.api.agentConfigurations.updateConfiguration({
+      body: { tools, openapi } as Parameters<
+        typeof tuyau.api.agentConfigurations.updateConfiguration
+      >[0]['body'],
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as ApiEnvelope<AgentToolConfiguration>)
 }
 
 export async function updateMineruToken(
@@ -276,52 +277,79 @@ export async function updateMineruToken(
   value: string | null | undefined,
   enable: boolean
 ) {
-  return readItem(
-    await apiRequest<ApiEnvelope<AgentToolConfiguration>>('/api/v1/system/agent-config/mineru', {
-      method: 'PUT',
-      token,
-      body: JSON.stringify({ token: value, enable }),
+  const response = await unwrapTuyau(
+    tuyau.api.agentConfigurations.updateMineruConfiguration({
+      body: { token: value, enable },
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as ApiEnvelope<AgentToolConfiguration>)
 }
 
-export function listAgentSkills(token: string | null, page: number) {
-  return getModulePage<AgentSkill>(token, 'skills', page)
+export async function listAgentSkills(token: string | null, page: number) {
+  const response = await unwrapTuyau(
+    tuyau.api.agentSkills.skills({
+      query: { page, limit: 100 },
+      headers: tuyauAuthHeaders(token),
+    })
+  )
+  return readItem(response as unknown as ApiEnvelope<AgentModulePage<AgentSkill>>)
 }
 
-export function listAgentPiExtensions(token: string | null, page: number) {
-  return getModulePage<AgentPiExtensionPackage>(token, 'extensions', page)
+export async function listAgentPiExtensions(token: string | null, page: number) {
+  const response = await unwrapTuyau(
+    tuyau.api.agentExtensions.extensions({
+      query: { page, limit: 100 },
+      headers: tuyauAuthHeaders(token),
+    })
+  )
+  return readItem(response as unknown as ApiEnvelope<AgentModulePage<AgentPiExtensionPackage>>)
 }
 
 export async function installAgentPiExtension(token: string | null, source: string) {
+  const response = await unwrapTuyau(
+    tuyau.api.agentExtensions.installExtension({
+      body: { source },
+      headers: tuyauAuthHeaders(token),
+    })
+  )
   return readItem(
-    await apiRequest<ApiEnvelope<{ source: string; name: string; version: string }>>(
-      '/api/v1/system/agent-config/extensions',
-      { method: 'POST', token, body: JSON.stringify({ source }) }
-    )
+    response as unknown as ApiEnvelope<{ source: string; name: string; version: string }>
   )
 }
 
 export async function removeAgentPiExtension(token: string | null, source: string) {
+  const response = await unwrapTuyau(
+    tuyau.api.agentExtensions.removeExtension({
+      body: { source },
+      headers: tuyauAuthHeaders(token),
+    })
+  )
   return readItem(
-    await apiRequest<ApiEnvelope<{ source: string; name: string; version: string; removed: true }>>(
-      '/api/v1/system/agent-config/extensions',
-      { method: 'DELETE', token, body: JSON.stringify({ source }) }
-    )
+    response as unknown as ApiEnvelope<{
+      source: string
+      name: string
+      version: string
+      removed: true
+    }>
   )
 }
 
-export function listAgentMcpServers(token: string | null, page: number) {
-  return getModulePage<AgentMcpServer>(token, 'mcp-servers', page)
+export async function listAgentMcpServers(token: string | null, page: number) {
+  const response = await unwrapTuyau(
+    tuyau.api.agentMcpConfigurations.mcpServers({
+      query: { page, limit: 100 },
+      headers: tuyauAuthHeaders(token),
+    })
+  )
+  return readItem(response as unknown as ApiEnvelope<AgentModulePage<AgentMcpServer>>)
 }
 
 export async function getAgentMcpConfiguration(token: string | null) {
-  return readItem(
-    await apiRequest<ApiEnvelope<AgentMcpConfigurationDocument>>(
-      '/api/v1/system/agent-config/mcp-servers/configuration',
-      { token }
-    )
+  const response = await unwrapTuyau(
+    tuyau.api.agentMcpConfigurations.mcpConfiguration({ headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as ApiEnvelope<AgentMcpConfigurationDocument>)
 }
 
 export async function saveAgentMcpConfiguration(
@@ -330,33 +358,37 @@ export async function saveAgentMcpConfiguration(
 ) {
   return readItem(
     await apiRequest<ApiEnvelope<{ items: AgentMcpServer[] }>>(
-      '/api/v1/system/agent-config/mcp-servers/configuration',
+      tuyau.urlFor('agent_mcp_configurations.update_mcp_configuration'),
       { method: 'PUT', token, body: JSON.stringify(configuration) }
     )
   )
 }
 
 export async function updateAgentMcpServer(token: string | null, id: string, enabled: boolean) {
-  return readItem(
-    await apiRequest<ApiEnvelope<AgentMcpServer>>(
-      `/api/v1/system/agent-config/mcp-servers/${encodeURIComponent(id)}`,
-      { method: 'PUT', token, body: JSON.stringify({ enabled }) }
-    )
+  const response = await unwrapTuyau(
+    tuyau.api.agentMcpConfigurations.updateMcpServer({
+      params: { id },
+      body: { enabled },
+      headers: tuyauAuthHeaders(token),
+    })
   )
+  return readItem(response as unknown as ApiEnvelope<AgentMcpServer>)
 }
 
 export async function discoverAgentMcpTools(token: string | null, id: string) {
-  return readItem(
-    await apiRequest<
-      ApiEnvelope<{
-        tools: AgentMcpTool[]
-        capabilities: AgentMcpCapabilities
-        server: AgentMcpServer
-      }>
-    >(`/api/v1/system/agent-config/mcp-servers/${encodeURIComponent(id)}/discover`, {
-      method: 'POST',
-      token,
+  const response = await unwrapTuyau(
+    tuyau.api.agentMcpTools.discoverMcpTools({
+      params: { id },
+      body: { id },
+      headers: tuyauAuthHeaders(token),
     })
+  )
+  return readItem(
+    response as unknown as ApiEnvelope<{
+      tools: AgentMcpTool[]
+      capabilities: AgentMcpCapabilities
+      server: AgentMcpServer
+    }>
   )
 }
 
@@ -366,11 +398,15 @@ export async function updateAgentMcpToolExecutionMode(
   toolName: string,
   mode: AgentMcpToolExecutionMode
 ) {
+  const response = await unwrapTuyau(
+    tuyau.api.agentMcpTools.updateMcpToolExecutionMode({
+      params: { id },
+      body: { toolName, mode },
+      headers: tuyauAuthHeaders(token),
+    })
+  )
   return readItem(
-    await apiRequest<ApiEnvelope<{ toolName: string; mode: AgentMcpToolExecutionMode }>>(
-      `/api/v1/system/agent-config/mcp-servers/${encodeURIComponent(id)}/tool-execution-mode`,
-      { method: 'PUT', token, body: JSON.stringify({ toolName, mode }) }
-    )
+    response as unknown as ApiEnvelope<{ toolName: string; mode: AgentMcpToolExecutionMode }>
   )
 }
 
@@ -381,27 +417,31 @@ export async function installAgentSkills(token: string | null, source: string | 
   return readItem(
     await apiRequest<ApiEnvelope<{ installed: Array<Pick<AgentSkill, 'code' | 'name'>> }>>(
       typeof source === 'string'
-        ? '/api/v1/system/agent-config/skills'
-        : '/api/v1/system/agent-config/skills/zip',
+        ? tuyau.urlFor('agent_skills.install_skills')
+        : tuyau.urlFor('agent_skills.install_skill_zip'),
       { method: 'POST', token, body }
     )
   )
 }
 
 export async function updateAgentSkill(token: string | null, code: string, enabled: boolean) {
-  return readItem(
-    await apiRequest<ApiEnvelope<AgentSkill>>(
-      `/api/v1/system/agent-config/skills/${encodeURIComponent(code)}`,
-      { method: 'PUT', token, body: JSON.stringify({ enabled }) }
-    )
+  const response = await unwrapTuyau(
+    tuyau.api.agentSkills.updateSkill({
+      params: { code },
+      body: { enabled },
+      headers: tuyauAuthHeaders(token),
+    })
   )
+  return readItem(response as unknown as ApiEnvelope<AgentSkill>)
 }
 
 export async function removeAgentSkill(token: string | null, code: string) {
-  return readItem(
-    await apiRequest<ApiEnvelope<{ code: string; removed: boolean }>>(
-      `/api/v1/system/agent-config/skills/${encodeURIComponent(code)}`,
-      { method: 'DELETE', token }
-    )
+  const response = await unwrapTuyau(
+    tuyau.api.agentSkills.removeSkill({
+      params: { code },
+      body: { code },
+      headers: tuyauAuthHeaders(token),
+    })
   )
+  return readItem(response as unknown as ApiEnvelope<{ code: string; removed: boolean }>)
 }

@@ -1,6 +1,5 @@
-import { apiRequest } from '@/lib/api'
 import { readItem } from '@/lib/api-types'
-import { buildListQuery } from '@/lib/list-query'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
 
 export interface ApiKeySummary {
   id: number
@@ -19,39 +18,37 @@ export interface ApiKeyPage {
   meta: { currentPage: number; lastPage: number }
 }
 
-function authOptions(token: string | null) {
-  return { token }
-}
-
 export type ApiKeyListFilters = { name?: string; prefix?: string }
 
 export async function listApiKeys(token: string | null, page = 1, filters: ApiKeyListFilters = {}) {
-  const extra: Record<string, string> = {}
-  if (filters.name?.trim()) extra.name = filters.name.trim()
-  if (filters.prefix?.trim()) extra.prefix = filters.prefix.trim()
-  const response = await apiRequest<ApiKeyPage>(
-    `/api/v1/api-keys?${buildListQuery(page, extra)}`,
-    authOptions(token)
+  const query: Record<string, string | number> = { page, limit: 20 }
+  if (filters.name?.trim()) query.name = filters.name.trim()
+  if (filters.prefix?.trim()) query.prefix = filters.prefix.trim()
+  const response = await unwrapTuyau(
+    tuyau.api.apiKeys.index({ query, headers: tuyauAuthHeaders(token) })
   )
-  return readItem(response)
+  return readItem(response as unknown as ApiKeyPage)
 }
 
 export async function createApiKey(
   token: string | null,
   payload: { name: string; expiresIn: string }
 ) {
-  const response = await apiRequest<ApiKeySummary>('/api/v1/api-keys', {
-    ...authOptions(token),
-    method: 'POST',
-    body: JSON.stringify(payload),
-  })
-  return readItem(response)
+  const response = await unwrapTuyau(
+    tuyau.api.apiKeys.store({
+      body: payload as Parameters<typeof tuyau.api.apiKeys.store>[0]['body'],
+      headers: tuyauAuthHeaders(token),
+    })
+  )
+  return readItem(response as unknown as ApiKeySummary)
 }
 
 export async function revokeApiKey(token: string | null, id: number) {
-  const response = await apiRequest<ApiKeySummary>(`/api/v1/api-keys/${id}`, {
-    ...authOptions(token),
-    method: 'DELETE',
-  })
-  return readItem(response)
+  const response = await unwrapTuyau(
+    tuyau.api.apiKeys.destroy({
+      params: { id },
+      headers: tuyauAuthHeaders(token),
+    })
+  )
+  return readItem(response as unknown as ApiKeySummary)
 }

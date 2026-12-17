@@ -9,25 +9,31 @@ import {
   isDesktopRuntime,
   isExtensionRuntime,
 } from '@assistant/lib/runtime'
-import { invoke } from '@tauri-apps/api/core'
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
+
+async function invokeTauri<T>(cmd: string, args: Record<string, unknown>) {
+  const { invoke } = await import('@tauri-apps/api/core')
+  return invoke<T>(cmd, args)
+}
 
 const credentialStore = isDesktopRuntime()
   ? {
       async load() {
         const origin = getAssistantApiBaseUrl()
         return origin
-          ? invoke<{ email: string; password: string } | null>('load_remembered_login', { origin })
+          ? invokeTauri<{ email: string; password: string } | null>('load_remembered_login', {
+              origin,
+            })
           : null
       },
       async save(email: string, password: string) {
         const origin = getAssistantApiBaseUrl()
         if (!origin) throw new Error('No assistant server configured')
-        await invoke('save_remembered_login', { origin, email, password })
+        await invokeTauri('save_remembered_login', { origin, email, password })
       },
       async clear() {
         const origin = getAssistantApiBaseUrl()
-        if (origin) await invoke('clear_remembered_login', { origin })
+        if (origin) await invokeTauri('clear_remembered_login', { origin })
       },
     }
   : undefined

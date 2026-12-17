@@ -6,19 +6,35 @@
   "scripts": {
     "dev": "vite --port 17080",
     "typecheck": "vue-tsc --build",
+    "format:check": "prettier --check --config ../../prettier.config.cjs --ignore-path ../../.prettierignore .",
     "build": "pnpm typecheck && vite build",
     "cap": "cap",
     "cap:sync": "pnpm build && cap sync"
   },
   "dependencies": {
+    "@api-starter-kit/ai-chat-contract": "workspace:*",
+    "@api-starter-kit/backend": "workspace:*",
     "@capacitor/android": "^8.5.3",
     "@capacitor/camera": "^8.1.0",
     "@capacitor/core": "^8.5.3",
     "@capacitor/ios": "^8.5.3",
+    "@comark/vue": "^0.9.1",
+    "@lucide/vue": "^1.21.0",
+    "@tuyau/core": "^1.2.2",
+    "@vee-validate/zod": "^4.15.1",
     "@vueuse/core": "^14.3.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "pinia": "^3.0.4",
+    "reka-ui": "^2.10.0",
+    "tailwind-merge": "^3.6.0",
+    "vee-validate": "^4.15.1",
     "vue": "^3.5.45",
     "vue-i18n": "^11.4.6",
-    "vue-router": "^5.1.0"
+    "vue-input-otp": "^0.3.2",
+    "vue-router": "^5.1.0",
+    "vue-sonner": "^2.0.9",
+    "zod": "3.25.76"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.5.3",
@@ -30,6 +46,6 @@
     "vue-tsc": "^3.3.5"
   },
   "engines": {
-    "node": ">=24.12.0"
+    "node": "24.15.0"
   }
 }

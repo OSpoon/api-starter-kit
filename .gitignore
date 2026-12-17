@@ -37,3 +37,4 @@ db/
 apps/backend/storage/
 apps/backend/config/pi/
 docker-compose/
+backups/

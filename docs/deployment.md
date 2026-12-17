@@ -134,16 +134,18 @@ docker compose --project-directory . --env-file apps/backend/.env --env-file doc
 
 `pnpm docker` 也可交互启动服务组。应用 overlay 会在 backend 启动前运行数据库迁移；backend 和 Bot 会等待依赖健康检查通过。
 
-变更现有 PostgreSQL volume 的 `DB_PASSWORD` 不会更新数据库内部密码；先轮换数据库用户密码，再更新配置。更新前备份数据库并检查迁移状态：
+变更现有 PostgreSQL volume 的 `DB_PASSWORD` 不会更新数据库内部密码；先轮换数据库用户密码，再更新配置。更新前可使用内置脚本备份/恢复数据库，并检查迁移状态：
 
 ```bash
-docker compose --project-directory . -f docker/docker-compose.yml exec postgres \
-  sh -c 'pg_dump -U "$DB_USER" -d "$DB_DATABASE"' > backup.sql
+./scripts/db-backup.sh
+./scripts/db-restore.sh backups/postgres/<file>.dump
 
 docker compose --project-directory . --env-file apps/backend/.env \
   -f docker/docker-compose.yml -f docker/docker-compose.app.yml \
   exec backend node ace migration:status
 ```
+
+后端默认暴露 Prometheus 指标端点 `GET /api/v1/metrics`（可通过 `METRICS_ENABLED=false` 关闭，或设置 `METRICS_BEARER_TOKEN` 启用 Bearer Token 采集鉴权）；所有 Compose 服务均已配置 `restart: unless-stopped`、资源上限与容器日志轮转。
 
 ## 服务与数据
 

@@ -5,13 +5,14 @@
   "type": "module",
   "description": "Chrome side-panel client for an AI assistant",
   "engines": {
-    "node": ">=24.12.0"
+    "node": "24.15.0"
   },
   "scripts": {
     "dev": "extension dev --browser=chrome",
     "start": "extension start --browser=chrome",
     "build": "pnpm typecheck && extension build --browser=chrome",
     "preview": "extension preview --browser=chrome",
+    "test": "node --test tests/*.test.mjs",
     "typecheck": "vue-tsc --noEmit --pretty false",
     "lint": "eslint . --fix --cache",
     "lint:check": "eslint . --max-warnings=0",
@@ -19,8 +20,11 @@
     "format:check": "prettier --check --config ../../prettier.config.cjs --ignore-path ../../.prettierignore ."
   },
   "dependencies": {
+    "@api-starter-kit/ai-chat-contract": "workspace:*",
+    "@api-starter-kit/backend": "workspace:*",
     "@comark/vue": "^0.9.1",
     "@lucide/vue": "^1.21.0",
+    "@tuyau/core": "^1.2.2",
     "@vee-validate/zod": "^4.15.1",
     "@vueuse/core": "^14.3.0",
     "class-variance-authority": "^0.7.1",

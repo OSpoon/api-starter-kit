@@ -1,8 +1,10 @@
 const BUILD_API_BASE_URL = import.meta.env.VITE_API_URL ?? ''
 let runtimeApiBaseUrl: string | null = null
 let runtimeEmbedAuth: { apiKey: string; sessionId: string } | null = null
+let unauthorizedHandler: (() => void) | null = null
 const aiChatPath = '/api/v1/ai-chat'
 const embedAiChatPath = '/api/v1/embed/ai-chat'
+const logoutPath = '/api/v1/account/logout'
 
 export class ApiError extends Error {
   constructor(
@@ -24,6 +26,23 @@ export function setRuntimeEmbedAuth(auth: { apiKey: string; sessionId: string } 
 
 export function hasRuntimeEmbedAuth() {
   return runtimeEmbedAuth !== null
+}
+
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  unauthorizedHandler = handler
+}
+
+export function notifyUnauthorized(path: string, token?: string | null) {
+  if (!token || !unauthorizedHandler) {
+    return
+  }
+  if (runtimeEmbedAuth && isAiChatPath(path)) {
+    return
+  }
+  if (matchesPath(path, logoutPath)) {
+    return
+  }
+  unauthorizedHandler()
 }
 
 function matchesPath(path: string, prefix: string) {
@@ -60,6 +79,7 @@ export function apiUrl(path: string) {
 
 interface RequestOptions extends RequestInit {
   token?: string | null
+  skipUnauthorizedHandler?: boolean
 }
 
 interface ErrorPayload {
@@ -73,26 +93,34 @@ function getErrorMessage(payload: unknown, fallback: string) {
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}) {
-  const headers = apiRequestHeaders(path, options.headers)
+  const { skipUnauthorizedHandler, ...fetchOptions } = options
+  const headers = apiRequestHeaders(path, fetchOptions.headers)
   headers.set('Accept', 'application/json')
 
-  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+  if (
+    fetchOptions.body &&
+    !(fetchOptions.body instanceof FormData) &&
+    !headers.has('Content-Type')
+  ) {
     headers.set('Content-Type', 'application/json')
   }
 
-  if (options.token) {
-    headers.set('Authorization', `Bearer ${options.token}`)
+  if (fetchOptions.token) {
+    headers.set('Authorization', `Bearer ${fetchOptions.token}`)
   }
 
   const response = await fetch(apiUrl(path), {
-    ...options,
-    credentials: apiRequestCredentials(path, options.credentials),
+    ...fetchOptions,
+    credentials: apiRequestCredentials(path, fetchOptions.credentials),
     headers,
   })
 
   const payload = response.status === 204 ? null : await response.json().catch(() => null)
 
   if (!response.ok) {
+    if (response.status === 401 && !skipUnauthorizedHandler) {
+      notifyUnauthorized(path, fetchOptions.token)
+    }
     throw new ApiError(getErrorMessage(payload, 'Request failed'), response.status)
   }
 

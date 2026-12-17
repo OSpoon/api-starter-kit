@@ -16,6 +16,7 @@ RUN pnpm config set registry "$NPM_REGISTRY" \
 
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
+COPY packages/ai-chat-contract/package.json packages/ai-chat-contract/package.json
 COPY apps/backend/package.json apps/backend/package.json
 COPY apps/frontend/package.json apps/frontend/package.json
 COPY apps/assistant-web/package.json apps/assistant-web/package.json
@@ -74,11 +75,14 @@ ENV VITE_REPOSITORY_URL=$VITE_REPOSITORY_URL
 COPY . .
 RUN test -n "$VITE_PUBLIC_URL" && pnpm --filter ./apps/frontend build
 
-FROM nginx:1.29-alpine AS frontend
+FROM nginxinc/nginx-unprivileged:1.29-alpine AS frontend
+COPY docker/nginx/security-headers.inc /etc/nginx/conf.d/security-headers.inc
 COPY docker/nginx/spa-common.inc /etc/nginx/conf.d/spa-common.inc
 COPY --from=frontend-build /app/apps/frontend/dist /usr/share/nginx/html
 COPY apps/frontend/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 18080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD wget -q --spider http://127.0.0.1:18080/index.html || exit 1
 CMD ["nginx", "-g", "daemon off;"]
 
 FROM deps AS assistant-web-build
@@ -89,9 +93,14 @@ ENV VITE_TURNSTILE_SITE_KEY=$VITE_TURNSTILE_SITE_KEY
 COPY . .
 RUN pnpm --filter ./apps/assistant-web build
 
-FROM nginx:1.29-alpine AS assistant-web
+FROM nginxinc/nginx-unprivileged:1.29-alpine AS assistant-web
+ENV EMBED_FRAME_ANCESTORS="'self'"
+ENV NGINX_ENVSUBST_FILTER="^EMBED_FRAME_ANCESTORS$"
+COPY docker/nginx/security-headers.inc /etc/nginx/conf.d/security-headers.inc
 COPY docker/nginx/spa-common.inc /etc/nginx/conf.d/spa-common.inc
 COPY --from=assistant-web-build /app/apps/assistant-web/dist /usr/share/nginx/html
-COPY apps/assistant-web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/assistant-web/nginx.conf /etc/nginx/templates/default.conf.template
 EXPOSE 18080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD wget -q --spider http://127.0.0.1:18080/index.html || exit 1
 CMD ["nginx", "-g", "daemon off;"]

@@ -5,10 +5,17 @@ import type {
   AiChatStreamEvent,
 } from '@api-starter-kit/ai-chat-contract'
 
-import { ApiError, apiRequest, apiRequestCredentials, apiRequestHeaders, apiUrl } from '@/lib/api'
+import {
+  ApiError,
+  apiRequest,
+  apiRequestCredentials,
+  apiRequestHeaders,
+  apiUrl,
+  notifyUnauthorized,
+} from '@/lib/api'
 import { readItem } from '@/lib/api-types'
-import { buildListQuery } from '@/lib/list-query'
 import { readSseEvents } from '@/lib/sse'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
 
 export type {
   AiChatAgentActivity,
@@ -119,47 +126,47 @@ export class AiChatStreamIncompleteError extends Error {
   }
 }
 
-function authOptions(token: string | null) {
-  return { token }
-}
-
 export async function listAiChatConversations(token: string | null, page = 1) {
-  const response = await apiRequest<AiChatConversationPage>(
-    `/api/v1/ai-chat/conversations?${buildListQuery(page)}`,
-    authOptions(token)
+  const response = await unwrapTuyau(
+    tuyau.api.aiChat.index({ query: { page, limit: 20 }, headers: tuyauAuthHeaders(token) })
   )
-  return readItem(response)
+  return readItem(response as unknown as AiChatConversationPage)
 }
 
 export async function getAiChatUsage(token: string | null) {
-  const response = await apiRequest<AiChatUsageSummary>('/api/v1/ai-chat/usage', authOptions(token))
-  return readItem(response)
+  const response = await unwrapTuyau(
+    tuyau.api.aiChatSupport.usage({ headers: tuyauAuthHeaders(token) })
+  )
+  return readItem(response as unknown as AiChatUsageSummary)
 }
 
 export async function listAiChatSkills(token: string | null, search: string, signal?: AbortSignal) {
-  const query = new URLSearchParams({ page: '1', limit: '100', search })
-  const response = await apiRequest<AiChatSkillPage>(`/api/v1/ai-chat/skills?${query}`, {
-    ...authOptions(token),
-    signal,
-  })
-  return readItem(response)
+  const response = await unwrapTuyau(
+    tuyau.api.aiChatSupport.skills({
+      query: { page: 1, limit: 100, search },
+      headers: tuyauAuthHeaders(token),
+      signal,
+    })
+  )
+  return readItem(response as unknown as AiChatSkillPage)
 }
 
 export async function createAiChatConversation(token: string | null) {
-  const response = await apiRequest<AiChatConversation>('/api/v1/ai-chat/conversations', {
-    ...authOptions(token),
-    method: 'POST',
-    body: JSON.stringify({}),
-  })
-  return readItem(response)
+  const response = await unwrapTuyau(
+    tuyau.api.aiChat.store({ body: {}, headers: tuyauAuthHeaders(token) })
+  )
+  return readItem(response as unknown as AiChatConversation)
 }
 
 export async function getAiChatConversation(token: string | null, id: number, page = 1) {
-  const response = await apiRequest<AiChatConversation>(
-    `/api/v1/ai-chat/conversations/${id}?${buildListQuery(page, {}, 50)}`,
-    authOptions(token)
+  const response = await unwrapTuyau(
+    tuyau.api.aiChat.show({
+      params: { id },
+      query: { page, limit: 50 },
+      headers: tuyauAuthHeaders(token),
+    })
   )
-  return readItem(response)
+  return readItem(response as unknown as AiChatConversation)
 }
 
 export async function updateAiChatConversationApprovalMode(
@@ -167,37 +174,38 @@ export async function updateAiChatConversationApprovalMode(
   id: number,
   approvalMode: AiChatConversationSummary['approvalMode']
 ) {
-  const response = await apiRequest<AiChatConversationSummary>(
-    `/api/v1/ai-chat/conversations/${id}/approval-mode`,
-    {
-      ...authOptions(token),
-      method: 'PATCH',
-      body: JSON.stringify({ approvalMode }),
-    }
+  const response = await unwrapTuyau(
+    tuyau.api.aiChat.updateApprovalMode({
+      params: { id },
+      body: { approvalMode },
+      headers: tuyauAuthHeaders(token),
+    })
   )
-  return readItem(response)
+  return readItem(response as unknown as AiChatConversationSummary)
 }
 
 export async function stopAiChatConversation(token: string | null, id: number) {
-  const response = await apiRequest<{ data: { stopped: boolean } }>(
-    `/api/v1/ai-chat/conversations/${id}/stop`,
-    {
-      ...authOptions(token),
-      method: 'POST',
-      body: JSON.stringify({}),
-    }
+  const response = await unwrapTuyau(
+    tuyau.api.aiChatMessages.stopMessage({
+      params: { id },
+      body: { id },
+      headers: tuyauAuthHeaders(token),
+    })
   )
-  return readItem(response).stopped
+  return readItem(response as unknown as { data: { stopped: boolean } }).stopped
 }
 
 export async function transcribeAiChatAudio(token: string | null, audio: Blob, fileName: string) {
   const body = new FormData()
   body.append('audio', audio, fileName)
-  const response = await apiRequest<{ data: { text: string } }>('/api/v1/ai-chat/transcribe', {
-    ...authOptions(token),
-    method: 'POST',
-    body,
-  })
+  const response = await apiRequest<{ data: { text: string } }>(
+    tuyau.urlFor('ai_chat_support.transcribe'),
+    {
+      token,
+      method: 'POST',
+      body,
+    }
+  )
   return readItem(response).text
 }
 
@@ -219,6 +227,9 @@ export async function generateAiChatSpeech(
     signal,
   })
   if (!response.ok) {
+    if (response.status === 401) {
+      notifyUnauthorized(path, token)
+    }
     const payload = await response.json().catch(() => null)
     throw new ApiError(payload?.message ?? 'Unable to generate speech', response.status)
   }
@@ -265,6 +276,9 @@ async function streamAiChatRequest(
     })
 
     if (!response.ok || !response.body) {
+      if (response.status === 401) {
+        notifyUnauthorized(path, token)
+      }
       const payload = await response.json().catch(() => null)
       throw new ApiError(payload?.message ?? 'AI request failed', response.status)
     }
@@ -340,6 +354,9 @@ export async function getAiChatMessageImage(
     signal,
   })
   if (!response.ok) {
+    if (response.status === 401) {
+      notifyUnauthorized(path, token)
+    }
     const payload = await response.json().catch(() => null)
     throw new ApiError(payload?.message ?? 'Unable to load image attachment', response.status)
   }
@@ -395,13 +412,17 @@ export async function queueAiChatMessage(
   content: string,
   mode: AiChatQueueMode
 ) {
+  const path =
+    mode === 'steer'
+      ? tuyau.urlFor('ai_chat_messages.steer', { id })
+      : tuyau.urlFor('ai_chat_messages.follow_up', { id })
   const response = await apiRequest<{
     queued: boolean
     mode: string
     agentRunId: string
     message: AiChatMessage
-  }>(`/api/v1/ai-chat/conversations/${id}/${mode === 'steer' ? 'steer' : 'follow-up'}`, {
-    ...authOptions(token),
+  }>(path, {
+    token,
     method: 'POST',
     body: JSON.stringify({ content }),
   })
@@ -409,9 +430,8 @@ export async function queueAiChatMessage(
 }
 
 export async function deleteAiChatConversation(token: string | null, id: number) {
-  const response = await apiRequest<AiChatDeleteResult>(`/api/v1/ai-chat/conversations/${id}`, {
-    ...authOptions(token),
-    method: 'DELETE',
-  })
-  return readItem(response)
+  const response = await unwrapTuyau(
+    tuyau.api.aiChat.destroy({ params: { id }, headers: tuyauAuthHeaders(token) })
+  )
+  return readItem(response as unknown as AiChatDeleteResult)
 }

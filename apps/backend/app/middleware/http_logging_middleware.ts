@@ -3,6 +3,11 @@ import { randomUUID } from 'node:crypto'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 
+import {
+  decrementInFlightRequests,
+  incrementInFlightRequests,
+  recordHttpRequestMetric,
+} from '#services/metrics_registry'
 import env from '#start/env'
 import { getRequestCorrelation, setRequestCorrelation } from '#support/request_correlation'
 
@@ -227,6 +232,7 @@ export default class HttpLoggingMiddleware {
       'HTTP request started'
     )
 
+    incrementInFlightRequests()
     try {
       await next()
     } catch (error) {
@@ -243,9 +249,11 @@ export default class HttpLoggingMiddleware {
       )
       throw error
     } finally {
+      decrementInFlightRequests()
       const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000
       const status = response.getStatus()
       const route = ctx.route?.pattern ?? null
+      recordHttpRequestMetric(method, route, status, durationMs / 1000)
 
       logger.info(
         {

@@ -1,6 +1,6 @@
-import { ApiError, apiRequest } from '@/lib/api'
+import { ApiError } from '@/lib/api'
 import { readItem } from '@/lib/api-types'
-import { buildListQuery } from '@/lib/list-query'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
 
 export type AiEvaluationCase = {
   id: number
@@ -63,10 +63,6 @@ export type AiEvaluationRun = {
 type Page<T> = { items: T[]; meta: { currentPage: number; lastPage: number; total: number } }
 export type AiEvaluationSource = 'chat' | 'manual'
 
-function authOptions(token: string | null) {
-  return { token }
-}
-
 export async function listAiEvaluationCases(
   token: string | null,
   page = 1,
@@ -74,26 +70,24 @@ export async function listAiEvaluationCases(
   question = '',
   source?: AiEvaluationSource
 ) {
-  const extra: Record<string, string> = {}
-  if (name.trim()) extra.name = name.trim()
-  if (question.trim()) extra.question = question.trim()
-  if (source) extra.source = source
-  return readItem(
-    await apiRequest<Page<AiEvaluationCase>>(
-      `/api/v1/system/ai-evaluations?${buildListQuery(page, extra)}`,
-      authOptions(token)
-    )
+  const query: Record<string, string | number> = { page, limit: 20 }
+  if (name.trim()) query.name = name.trim()
+  if (question.trim()) query.question = question.trim()
+  if (source) query.source = source
+  const response = await unwrapTuyau(
+    tuyau.api.aiEvaluations.index({ query, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as Page<AiEvaluationCase>)
 }
 
 export async function createAiEvaluationCase(token: string | null, input: AiEvaluationCaseInput) {
-  return readItem(
-    await apiRequest<AiEvaluationCase>('/api/v1/system/ai-evaluations', {
-      ...authOptions(token),
-      method: 'POST',
-      body: JSON.stringify(input),
+  const response = await unwrapTuyau(
+    tuyau.api.aiEvaluations.store({
+      body: input as Parameters<typeof tuyau.api.aiEvaluations.store>[0]['body'],
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as AiEvaluationCase)
 }
 
 export async function updateAiEvaluationCase(
@@ -101,22 +95,21 @@ export async function updateAiEvaluationCase(
   id: number,
   input: AiEvaluationCaseInput
 ) {
-  return readItem(
-    await apiRequest<AiEvaluationCase>(`/api/v1/system/ai-evaluations/${id}`, {
-      ...authOptions(token),
-      method: 'PUT',
-      body: JSON.stringify(input),
+  const response = await unwrapTuyau(
+    tuyau.api.aiEvaluations.update({
+      params: { id },
+      body: input as Parameters<typeof tuyau.api.aiEvaluations.update>[0]['body'],
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as AiEvaluationCase)
 }
 
 export async function deleteAiEvaluationCase(token: string | null, id: number) {
-  return readItem(
-    await apiRequest<{ id: number; deleted: boolean }>(`/api/v1/system/ai-evaluations/${id}`, {
-      ...authOptions(token),
-      method: 'DELETE',
-    })
+  const response = await unwrapTuyau(
+    tuyau.api.aiEvaluations.destroy({ params: { id }, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as { id: number; deleted: boolean })
 }
 
 export async function importAiEvaluationMessages(
@@ -124,50 +117,54 @@ export async function importAiEvaluationMessages(
   conversationId: number,
   messageIds: number[]
 ) {
-  return readItem(
-    await apiRequest<AiEvaluationCase>('/api/v1/system/ai-evaluations/import-conversation', {
-      ...authOptions(token),
-      method: 'POST',
-      body: JSON.stringify({ conversationId, messageIds }),
+  const response = await unwrapTuyau(
+    tuyau.api.aiEvaluations.importConversation({
+      body: { conversationId, messageIds },
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as AiEvaluationCase)
 }
 
 export async function listAiEvaluationRuns(token: string | null, page = 1) {
-  return readItem(
-    await apiRequest<Page<AiEvaluationRun>>(
-      `/api/v1/system/ai-evaluations/runs?${buildListQuery(page)}`,
-      authOptions(token)
-    )
+  const response = await unwrapTuyau(
+    tuyau.api.aiEvaluationRuns.runsIndex({
+      query: { page, limit: 20 },
+      headers: tuyauAuthHeaders(token),
+    })
   )
+  return readItem(response as unknown as Page<AiEvaluationRun>)
 }
 
 export async function listAiEvaluationCaseHistory(token: string | null, caseId: number, page = 1) {
-  return readItem(
-    await apiRequest<Page<AiEvaluationCaseHistoryItem>>(
-      `/api/v1/system/ai-evaluations/${caseId}/history?${buildListQuery(page, {}, 20)}`,
-      authOptions(token)
-    )
+  const response = await unwrapTuyau(
+    tuyau.api.aiEvaluationRuns.caseHistory({
+      params: { id: caseId },
+      query: { page, limit: 20 },
+      headers: tuyauAuthHeaders(token),
+    })
   )
+  return readItem(response as unknown as Page<AiEvaluationCaseHistoryItem>)
 }
 
 export async function startAiEvaluationRun(token: string | null, caseIds?: number[]) {
-  return readItem(
-    await apiRequest<AiEvaluationRun>('/api/v1/system/ai-evaluations/runs', {
-      ...authOptions(token),
-      method: 'POST',
-      ...(caseIds ? { body: JSON.stringify({ caseIds }) } : {}),
+  const response = await unwrapTuyau(
+    tuyau.api.aiEvaluationRuns.run({
+      body: caseIds ? { caseIds } : {},
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as AiEvaluationRun)
 }
 
 export async function getAiEvaluationRun(token: string | null, runId: number) {
-  return readItem(
-    await apiRequest<AiEvaluationRun>(
-      `/api/v1/system/ai-evaluation-runs/${runId}`,
-      authOptions(token)
-    )
+  const response = await unwrapTuyau(
+    tuyau.api.aiEvaluationRuns.showRun({
+      params: { id: runId },
+      headers: tuyauAuthHeaders(token),
+    })
   )
+  return readItem(response as unknown as AiEvaluationRun)
 }
 
 export function isAiEvaluationConflict(error: unknown) {

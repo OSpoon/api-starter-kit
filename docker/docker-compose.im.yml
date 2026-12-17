@@ -1,5 +1,6 @@
 x-bot-worker: &bot-worker
   image: ${BACKEND_IMAGE:-${COMPOSE_PROJECT_NAME}-backend:latest}
+  restart: unless-stopped
   env_file:
     - apps/backend/.env
   environment:
@@ -9,6 +10,16 @@ x-bot-worker: &bot-worker
   volumes:
     - ${PI_AGENT_DIR:-./apps/backend/config/pi}:/data/pi:rw
     - assistant-skills:/data/pi/skills
+  logging:
+    driver: json-file
+    options:
+      max-size: '20m'
+      max-file: '5'
+  deploy:
+    resources:
+      limits:
+        cpus: '0.5'
+        memory: 512M
   depends_on:
     backend:
       condition: service_healthy

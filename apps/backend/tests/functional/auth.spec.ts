@@ -1,5 +1,7 @@
 import testUtils from '@adonisjs/core/services/test_utils'
+import db from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
 
 import GithubIdentity from '#models/github_identity'
 import User from '#models/user'
@@ -187,6 +189,26 @@ test.group('auth api', (group) => {
     login.assertStatus(200)
     const loggedInUser = await User.findByOrFail('id', user.id)
     assert.equal(loggedInUser.failedLoginAttempts, 0)
+  })
+
+  test('issues expiring access tokens and rejects expired tokens with 401', async ({
+    client,
+    assert,
+  }) => {
+    const email = `token-expiry-${Date.now()}@example.com`
+    const password = 'Orchard-Velvet-Harbor-9281!'
+    const user = await User.create({ fullName: 'Expiry User', email, password })
+
+    const token = await User.accessTokens.create(user)
+    assert.isNotNull(token.expiresAt)
+
+    await db
+      .from('auth_access_tokens')
+      .where('id', String(token.identifier))
+      .update({ expires_at: DateTime.now().minus({ minutes: 1 }).toJSDate() })
+
+    const profile = await client.get('/api/v1/account/profile').bearerToken(token.value!.release())
+    profile.assertStatus(401)
   })
 
   test('allows login with a password changed through the profile endpoint', async ({ client }) => {

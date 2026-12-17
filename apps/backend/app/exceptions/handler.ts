@@ -1,5 +1,7 @@
 import { ExceptionHandler, type HttpContext } from '@adonisjs/core/http'
 
+import { recordHttpErrorMetric } from '#services/metrics_registry'
+
 /**
  * Maps known AdonisJS / application error codes to stable machine-readable
  * response codes with English fallback messages. The frontend is expected to
@@ -57,6 +59,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     // catch-all converts them to E_INTERNAL_ERROR.
     const mapped = exception.code ? ERROR_CODE_MAP[exception.code] : undefined
     if (mapped) {
+      recordHttpErrorMetric(mapped.code, mapped.status)
       const body: Record<string, unknown> = {
         code: mapped.code,
         message: mapped.message,
@@ -70,6 +73,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
 
     const status = exception.status ?? 500
     if (status >= 500) {
+      recordHttpErrorMetric('E_INTERNAL_ERROR', 500)
       await this.report(error, ctx)
       return ctx.response.status(500).send({
         code: 'E_INTERNAL_ERROR',

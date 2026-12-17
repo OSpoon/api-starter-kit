@@ -1,7 +1,7 @@
 import type { SystemRoleOption } from '@/features/access-control/api'
 import { ApiError, apiRequest } from '@/lib/api'
 import { readItem } from '@/lib/api-types'
-import { buildListQuery } from '@/lib/list-query'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
 
 export interface KnowledgeDocument {
   id: number
@@ -40,10 +40,6 @@ export type KnowledgeDocumentBatchResult = {
   failed: Array<{ fileName: string; message: string }>
 }
 
-function authOptions(token: string | null) {
-  return { token }
-}
-
 export type KnowledgeDocumentListFilters = { title?: string; summary?: string; content?: string }
 
 export async function listKnowledgeDocuments(
@@ -51,16 +47,14 @@ export async function listKnowledgeDocuments(
   page = 1,
   filters: KnowledgeDocumentListFilters = {}
 ) {
-  const extra: Record<string, string> = {}
-  if (filters.title?.trim()) extra.title = filters.title.trim()
-  if (filters.summary?.trim()) extra.summary = filters.summary.trim()
-  if (filters.content?.trim()) extra.content = filters.content.trim()
-  return readItem(
-    await apiRequest<KnowledgeDocumentPage>(
-      `/api/v1/system/knowledge-documents?${buildListQuery(page, extra)}`,
-      authOptions(token)
-    )
+  const query: Record<string, string | number> = { page, limit: 20 }
+  if (filters.title?.trim()) query.title = filters.title.trim()
+  if (filters.summary?.trim()) query.summary = filters.summary.trim()
+  if (filters.content?.trim()) query.content = filters.content.trim()
+  const response = await unwrapTuyau(
+    tuyau.api.knowledgeDocuments.index({ query, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as KnowledgeDocumentPage)
 }
 
 function asFormData(input: KnowledgeDocumentInput, requireFile: boolean) {
@@ -79,9 +73,9 @@ export async function previewKnowledgeMetadata(token: string | null, file: File)
   form.append('file', file)
   return readItem(
     await apiRequest<KnowledgeMetadataSuggestion>(
-      '/api/v1/system/knowledge-documents/metadata-preview',
+      tuyau.urlFor('knowledge_document_ingestion.metadata_preview'),
       {
-        ...authOptions(token),
+        token,
         method: 'POST',
         body: form,
       }
@@ -91,8 +85,8 @@ export async function previewKnowledgeMetadata(token: string | null, file: File)
 
 export async function createKnowledgeDocument(token: string | null, input: KnowledgeDocumentInput) {
   return readItem(
-    await apiRequest<KnowledgeDocument>('/api/v1/system/knowledge-documents', {
-      ...authOptions(token),
+    await apiRequest<KnowledgeDocument>(tuyau.urlFor('knowledge_document_ingestion.store'), {
+      token,
       method: 'POST',
       body: asFormData(input, true),
     })
@@ -105,8 +99,8 @@ export async function updateKnowledgeDocument(
   input: KnowledgeDocumentInput
 ) {
   return readItem(
-    await apiRequest<KnowledgeDocument>(`/api/v1/system/knowledge-documents/${id}`, {
-      ...authOptions(token),
+    await apiRequest<KnowledgeDocument>(tuyau.urlFor('knowledge_documents.update', { id }), {
+      token,
       method: 'PUT',
       body: asFormData(input, false),
     })
@@ -114,12 +108,10 @@ export async function updateKnowledgeDocument(
 }
 
 export async function reindexKnowledgeDocument(token: string | null, id: number) {
-  return readItem(
-    await apiRequest<KnowledgeDocument>(`/api/v1/system/knowledge-documents/${id}/reindex`, {
-      ...authOptions(token),
-      method: 'POST',
-    })
+  const response = await unwrapTuyau(
+    tuyau.api.knowledgeDocuments.reindex({ params: { id }, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as KnowledgeDocument)
 }
 
 export async function reindexKnowledgeDocuments(
@@ -151,10 +143,8 @@ export async function reindexKnowledgeDocuments(
 }
 
 export async function deleteKnowledgeDocument(token: string | null, id: number) {
-  return readItem(
-    await apiRequest<{ id: number; deleted: boolean }>(`/api/v1/system/knowledge-documents/${id}`, {
-      ...authOptions(token),
-      method: 'DELETE',
-    })
+  const response = await unwrapTuyau(
+    tuyau.api.knowledgeDocuments.destroy({ params: { id }, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as { id: number; deleted: boolean })
 }

@@ -6,6 +6,7 @@ export type ScannedRoutes = {
   ALL: {
     'health.show': { paramsTuple?: []; params?: {} }
     'health.ready': { paramsTuple?: []; params?: {} }
+    'health.metrics': { paramsTuple?: []; params?: {} }
     'openapi.html': { paramsTuple?: []; params?: {} }
     'openapi.json': { paramsTuple?: []; params?: {} }
     'openapi.yaml': { paramsTuple?: []; params?: {} }
@@ -15,12 +16,12 @@ export type ScannedRoutes = {
     'auth.github.callback': { paramsTuple?: []; params?: {} }
     'auth.github.exchange': { paramsTuple?: []; params?: {} }
     'auth.github.complete': { paramsTuple?: []; params?: {} }
-    'auth.2fa.verify': { paramsTuple?: []; params?: {} }
+    'auth.two_factor.verify': { paramsTuple?: []; params?: {} }
     'profile.profile.show': { paramsTuple?: []; params?: {} }
     'profile.profile.change_password': { paramsTuple?: []; params?: {} }
     'profile.github.unlink': { paramsTuple?: []; params?: {} }
-    'profile.2fa.generate': { paramsTuple?: []; params?: {} }
-    'profile.2fa.enable': { paramsTuple?: []; params?: {} }
+    'profile.two_factor.generate': { paramsTuple?: []; params?: {} }
+    'profile.two_factor.enable': { paramsTuple?: []; params?: {} }
     'profile.profile.disable_two_factor': { paramsTuple?: []; params?: {} }
     'profile.channel_identities.bind': { paramsTuple?: []; params?: {} }
     'profile.channel_identities.unbind_wecom': { paramsTuple?: []; params?: {} }
@@ -168,6 +169,7 @@ export type ScannedRoutes = {
   GET: {
     'health.show': { paramsTuple?: []; params?: {} }
     'health.ready': { paramsTuple?: []; params?: {} }
+    'health.metrics': { paramsTuple?: []; params?: {} }
     'openapi.html': { paramsTuple?: []; params?: {} }
     'openapi.json': { paramsTuple?: []; params?: {} }
     'openapi.yaml': { paramsTuple?: []; params?: {} }
@@ -226,6 +228,7 @@ export type ScannedRoutes = {
   HEAD: {
     'health.show': { paramsTuple?: []; params?: {} }
     'health.ready': { paramsTuple?: []; params?: {} }
+    'health.metrics': { paramsTuple?: []; params?: {} }
     'openapi.html': { paramsTuple?: []; params?: {} }
     'openapi.json': { paramsTuple?: []; params?: {} }
     'openapi.yaml': { paramsTuple?: []; params?: {} }
@@ -286,10 +289,10 @@ export type ScannedRoutes = {
     'auth.login': { paramsTuple?: []; params?: {} }
     'auth.github.exchange': { paramsTuple?: []; params?: {} }
     'auth.github.complete': { paramsTuple?: []; params?: {} }
-    'auth.2fa.verify': { paramsTuple?: []; params?: {} }
+    'auth.two_factor.verify': { paramsTuple?: []; params?: {} }
     'profile.github.unlink': { paramsTuple?: []; params?: {} }
-    'profile.2fa.generate': { paramsTuple?: []; params?: {} }
-    'profile.2fa.enable': { paramsTuple?: []; params?: {} }
+    'profile.two_factor.generate': { paramsTuple?: []; params?: {} }
+    'profile.two_factor.enable': { paramsTuple?: []; params?: {} }
     'profile.profile.disable_two_factor': { paramsTuple?: []; params?: {} }
     'profile.channel_identities.bind': { paramsTuple?: []; params?: {} }
     'profile.channel_identities.unbind_wecom': { paramsTuple?: []; params?: {} }

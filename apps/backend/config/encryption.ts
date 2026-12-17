@@ -1,5 +1,6 @@
 import { defineConfig, drivers } from '@adonisjs/core/encryption'
 
+import { resolveEncryptionKeys } from '#security/encryption_keys'
 import env from '#start/env'
 
 const encryptionConfig = defineConfig({
@@ -14,7 +15,7 @@ const encryptionConfig = defineConfig({
        * Keys used for encryption/decryption.
        * First key encrypts, all keys are tried for decryption.
        */
-      keys: [env.get('APP_KEY')],
+      keys: resolveEncryptionKeys(env.get('APP_KEY'), env.get('APP_PREVIOUS_KEYS')),
 
       /**
        * Stable identifier for this driver.

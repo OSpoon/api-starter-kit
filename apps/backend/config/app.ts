@@ -12,10 +12,32 @@ export const appName = env.get('APP_NAME')?.trim() || 'Application'
  */
 export const appUrl = env.get('APP_URL')
 
+export function resolveTrustProxy(raw?: string): boolean | string {
+  const normalized = raw?.trim()
+  if (!normalized) {
+    return 'loopback'
+  }
+  const lowered = normalized.toLowerCase()
+  if (lowered === 'true') {
+    return true
+  }
+  if (lowered === 'false') {
+    return false
+  }
+  return normalized
+}
+
 /**
  * The configuration settings used by the HTTP server
  */
 export const http = defineConfig({
+  /**
+   * Controls which reverse proxies are trusted when reading X-Forwarded-* headers.
+   * Defaults to loopback only; set TRUST_PROXY (e.g. "loopback,linklocal,uniquelocal")
+   * when deployed behind Nginx/Caddy or private network load balancers.
+   */
+  trustProxy: resolveTrustProxy(env.get('TRUST_PROXY')),
+
   /**
    * Generate a unique request id for each incoming request.
    * Useful to correlate logs and debug a request flow.

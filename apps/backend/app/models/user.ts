@@ -9,9 +9,12 @@ import { DateTime } from 'luxon'
 import { UserSchema } from '#database/schema'
 import ChannelIdentity from '#models/channel_identity'
 import Role from '#models/role'
+import env from '#start/env'
 
 export default class User extends compose(UserSchema, withAuthFinder(hash)) {
-  static accessTokens = DbAccessTokensProvider.forModel(User)
+  static accessTokens = DbAccessTokensProvider.forModel(User, {
+    expiresIn: env.get('ACCESS_TOKEN_EXPIRES_IN') || '7 days',
+  })
   declare currentAccessToken?: AccessToken
   declare githubLinked?: boolean
 
@@ -50,6 +53,6 @@ export default class User extends compose(UserSchema, withAuthFinder(hash)) {
     if (first && last) {
       return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase()
     }
-    return `${first.slice(0, 2)}`.toUpperCase()
+    return `${(first ?? '').slice(0, 2)}`.toUpperCase()
   }
 }

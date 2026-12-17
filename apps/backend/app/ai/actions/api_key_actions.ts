@@ -19,7 +19,7 @@ async function resolveApiKeyId(input: Record<string, unknown>) {
   const matches = await ApiKey.query().where('name', name).limit(2)
   if (matches.length === 0) throw new Error('API Key 不存在')
   if (matches.length > 1) throw new Error('存在多个同名 API Key，请提供 apiKeyId')
-  return matches[0].id
+  return matches[0]!.id
 }
 
 const revokeApiKeyAction: AiAgentActionImplementation = {

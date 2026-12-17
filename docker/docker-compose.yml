@@ -1,6 +1,7 @@
 services:
   postgres:
     image: pgvector/pgvector:pg15
+    restart: unless-stopped
     env_file:
       - apps/backend/.env
     ports:
@@ -11,6 +12,16 @@ services:
       - export POSTGRES_USER="$$DB_USER" POSTGRES_PASSWORD="$$DB_PASSWORD" POSTGRES_DB="$$DB_DATABASE" && exec docker-entrypoint.sh postgres
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    logging:
+      driver: json-file
+      options:
+        max-size: '20m'
+        max-file: '5'
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U "$$DB_USER" -d "$$DB_DATABASE"']
       interval: 5s

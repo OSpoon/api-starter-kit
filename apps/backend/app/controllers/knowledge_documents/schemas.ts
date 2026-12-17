@@ -98,8 +98,8 @@ export const ingestionSchemas: {
           description: '支持 txt、md、markdown、rst；单次请求总大小不超过 20 MB。',
         },
       },
-      enabled: knowledgeFormFields.enabled,
-      roleIds: knowledgeFormFields.roleIds,
+      enabled: knowledgeFormFields.enabled!,
+      roleIds: knowledgeFormFields.roleIds!,
     },
   },
   storeBatch: {

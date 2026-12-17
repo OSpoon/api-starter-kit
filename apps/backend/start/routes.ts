@@ -125,6 +125,7 @@ function registerAiChatRoutes(mode: 'user' | 'api-key' | 'embed') {
 
 router.get('/api/v1/health', [HealthController, 'show'])
 router.get('/api/v1/health/ready', [HealthController, 'ready'])
+router.get('/api/v1/metrics', [HealthController, 'metrics'])
 
 // OpenAPI docs (Scalar UI) are served directly by the backend on its own port.
 // Enable via OPENAPI_DOCS_ENABLED=true; the route is not registered when disabled.
@@ -288,7 +289,7 @@ router
         router
           .post('github/complete', [GithubOauthLoginController, 'complete'])
           .as('github.complete')
-        router.post('2fa/verify', [TwoFactorAuthController, 'verify']).as('2fa.verify')
+        router.post('2fa/verify', [TwoFactorAuthController, 'verify']).as('two_factor.verify')
       })
       .prefix('auth')
       .as('auth')
@@ -301,8 +302,8 @@ router
         router
           .post('github/unlink', [controllers.profile.Profile, 'unlinkGithub'])
           .as('github.unlink')
-        router.post('2fa/generate', [TwoFactorAuthController, 'generate']).as('2fa.generate')
-        router.post('2fa/enable', [TwoFactorAuthController, 'enable']).as('2fa.enable')
+        router.post('2fa/generate', [TwoFactorAuthController, 'generate']).as('two_factor.generate')
+        router.post('2fa/enable', [TwoFactorAuthController, 'enable']).as('two_factor.enable')
         router.post('2fa/disable', [controllers.profile.Profile, 'disableTwoFactor'])
         router
           .post('channel-identities/bind', [ChannelIdentitiesController, 'bind'])

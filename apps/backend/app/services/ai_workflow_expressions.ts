@@ -53,7 +53,7 @@ const SINGLE_PLACEHOLDER_RE = /^\{\{\s*([a-zA-Z0-9_.\-[\]]+)\s*\}\}$/
 function interpolateJsonAst(node: unknown, variables: Record<string, unknown>): unknown {
   if (typeof node === 'string') {
     const exact = SINGLE_PLACEHOLDER_RE.exec(node.trim())
-    if (exact && node.trim() === node) {
+    if (exact && exact[1] && node.trim() === node) {
       const resolved = resolveVariablePath(exact[1], variables)
       return resolved === undefined ? '' : resolved
     }
@@ -87,7 +87,7 @@ function evaluateSingleCondition(trimmed: string, variables: Record<string, unkn
   if (containsMatch) {
     const [, key, rawNeedle] = containsMatch
     const actual = interpolateTemplate(`{{${key}}}`, variables)
-    const needle = rawNeedle.replace(/^['"]|['"]$/g, '').trim()
+    const needle = (rawNeedle ?? '').replace(/^['"]|['"]$/g, '').trim()
     return actual.includes(needle)
   }
 
@@ -95,7 +95,7 @@ function evaluateSingleCondition(trimmed: string, variables: Record<string, unkn
   if (cmpMatch) {
     const [, key, op, rawExpected] = cmpMatch
     const actual = interpolateTemplate(`{{${key}}}`, variables)
-    const expected = rawExpected.replace(/^['"]|['"]$/g, '').trim()
+    const expected = (rawExpected ?? '').replace(/^['"]|['"]$/g, '').trim()
     if (op === '===' || op === '==') return actual === expected
     if (op === '!==' || op === '!=') return actual !== expected
     const numActual = Number(actual)
