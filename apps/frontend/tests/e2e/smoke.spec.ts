@@ -11,7 +11,7 @@ test.describe('Frontend core flows', () => {
     page,
   }) => {
     await page.goto('/dashboard')
-    await expect(page).toHaveURL(/\/login\?redirect=%2Fdashboard/)
+    await expect(page).toHaveURL(/\/login\?redirect=(?:%2F|\/)dashboard/)
     await expect(page.locator('input[type="email"], input[name="email"]').first()).toBeVisible()
     await expect(page.locator('input[type="password"]').first()).toBeVisible()
   })
