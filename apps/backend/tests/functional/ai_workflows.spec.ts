@@ -1,12 +1,28 @@
+import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 
 import { aiWorkflowActions } from '#ai/actions/ai_workflow_actions'
 import { createRunAiWorkflowTool } from '#ai/tools/run_ai_workflow'
 import AiWorkflow from '#models/ai_workflow'
+import Role from '#models/role'
 import User from '#models/user'
+import { generateInitialPassword } from '#security/user_credentials'
 import { startWorkflowRun } from '#services/ai_workflow_runner_service'
 
-test.group('AI Workflows (Production E2E)', () => {
+test.group('AI Workflows (Production E2E)', (group) => {
+  group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+
+  async function createSuperAdmin() {
+    const role = await Role.findByOrFail('code', 'super-admin')
+    const user = await User.create({
+      fullName: 'Workflow Super Admin',
+      email: `wf-admin-${Date.now()}-${Math.random()}@example.local`,
+      password: generateInitialPassword(),
+    })
+    await user.related('roles').sync([role.id])
+    const token = await User.accessTokens.create(user)
+    return { user, bearer: token.value!.release() }
+  }
   test('unauthenticated requests return 401', async ({ client }) => {
     const listRes = await client.get('/api/v1/system/ai-workflows')
     listRes.assertStatus(401)
@@ -51,9 +67,7 @@ test.group('AI Workflows (Production E2E)', () => {
   })
 
   test('super-admin can list registered workflow tools', async ({ client, assert }) => {
-    const user = await User.query().whereNull('disabled_at').firstOrFail()
-    const token = await User.accessTokens.create(user)
-    const bearer = token.value!.release()
+    const { bearer } = await createSuperAdmin()
 
     const toolsRes = await client.get('/api/v1/system/ai-workflows/tools').bearerToken(bearer)
     toolsRes.assertStatus(200)
@@ -66,9 +80,7 @@ test.group('AI Workflows (Production E2E)', () => {
     client,
     assert,
   }) => {
-    const user = await User.query().whereNull('disabled_at').firstOrFail()
-    const token = await User.accessTokens.create(user)
-    const bearer = token.value!.release()
+    const { user, bearer } = await createSuperAdmin()
 
     const code = `prod-wf-${Date.now()}`
     const payload = {
@@ -207,9 +219,7 @@ test.group('AI Workflows (Production E2E)', () => {
     client,
     assert,
   }) => {
-    const user = await User.query().whereNull('disabled_at').firstOrFail()
-    const token = await User.accessTokens.create(user)
-    const bearer = token.value!.release()
+    const { user, bearer } = await createSuperAdmin()
     const code = `test-snap-${Date.now()}`
 
     const createRes = await client
@@ -362,9 +372,7 @@ test.group('AI Workflows (Production E2E)', () => {
     client,
     assert,
   }) => {
-    const user = await User.query().whereNull('disabled_at').firstOrFail()
-    const token = await User.accessTokens.create(user)
-    const bearer = token.value!.release()
+    const { user, bearer } = await createSuperAdmin()
     const code = `test-transform-cp-${Date.now()}`
 
     const createRes = await client
