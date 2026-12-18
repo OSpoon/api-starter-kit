@@ -31,6 +31,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/health/health_controller').default['ready']>>>
     }
   }
+  'health.metrics': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/metrics'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/health/health_controller').default['metrics']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/health/health_controller').default['metrics']>>>
+    }
+  }
   'openapi.html': {
     methods: ["GET","HEAD"]
     pattern: '/api-docs'
@@ -139,7 +151,7 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/github_oauth/login_controller').default['complete']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'auth.2fa.verify': {
+  'auth.two_factor.verify': {
     methods: ["POST"]
     pattern: '/api/v1/auth/2fa/verify'
     types: {
@@ -187,7 +199,7 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/profile/profile_controller').default['unlinkGithub']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'profile.2fa.generate': {
+  'profile.two_factor.generate': {
     methods: ["POST"]
     pattern: '/api/v1/account/2fa/generate'
     types: {
@@ -199,7 +211,7 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/two_factor_auth/two_factor_auth_controller').default['generate']>>>
     }
   }
-  'profile.2fa.enable': {
+  'profile.two_factor.enable': {
     methods: ["POST"]
     pattern: '/api/v1/account/2fa/enable'
     types: {

@@ -1,6 +1,7 @@
 services:
   assistant-web:
     image: ${ASSISTANT_WEB_IMAGE:-${COMPOSE_PROJECT_NAME}-assistant-web:latest}
+    restart: unless-stopped
     build:
       context: .
       dockerfile: docker/Dockerfile
@@ -9,8 +10,25 @@ services:
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com/}
         VITE_API_URL: ${VITE_API_URL:-}
         VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:-}
+    environment:
+      EMBED_FRAME_ANCESTORS: ${EMBED_FRAME_ANCESTORS:-'self'}
     ports:
       - '${DOCKER_BIND_ADDRESS:-127.0.0.1}:${ASSISTANT_WEB_PORT:-17070}:18080'
+    logging:
+      driver: json-file
+      options:
+        max-size: '20m'
+        max-file: '5'
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1:18080/index.html || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
     depends_on:
       backend:
         condition: service_healthy

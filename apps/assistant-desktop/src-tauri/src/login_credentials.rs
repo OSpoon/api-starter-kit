@@ -122,3 +122,34 @@ pub async fn clear_remembered_login(
     .await
     .map_err(|error| error.to_string())?
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{validate_origin, StoredCredentials};
+
+    #[test]
+    fn validate_origin_accepts_clean_origins_and_rejects_invalid_inputs() {
+        assert!(validate_origin("https://assistant.example.com").is_ok());
+        assert!(validate_origin("http://localhost:13333").is_ok());
+        assert!(validate_origin("").is_err());
+        assert!(validate_origin(" https://assistant.example.com").is_err());
+        assert!(validate_origin("https://assistant.example.com ").is_err());
+        assert!(validate_origin(&"a".repeat(2049)).is_err());
+    }
+
+    #[test]
+    fn stored_credentials_roundtrip_preserves_fields() {
+        let original = StoredCredentials {
+            origin: "https://assistant.example.com".into(),
+            email: "admin@example.com".into(),
+            password: "secret-password".into(),
+        };
+        let encoded = serde_json::to_string(&original).expect("serialize credentials");
+        let decoded: StoredCredentials =
+            serde_json::from_str(&encoded).expect("deserialize credentials");
+
+        assert_eq!(decoded.origin, original.origin);
+        assert_eq!(decoded.email, original.email);
+        assert_eq!(decoded.password, original.password);
+    }
+}

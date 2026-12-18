@@ -1,6 +1,13 @@
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '20m'
+    max-file: '5'
+
 services:
   backend:
     image: ${BACKEND_IMAGE:-${COMPOSE_PROJECT_NAME}-backend:latest}
+    restart: unless-stopped
     build:
       context: .
       dockerfile: docker/Dockerfile
@@ -14,6 +21,7 @@ services:
       MIGRATE: 'true'
       NODE_ENV: production
       HTTPS_ENABLED: 'false'
+      TRUST_PROXY: ${TRUST_PROXY:-loopback,linklocal,uniquelocal}
       DB_HOST: postgres
       PI_AGENT_HOME: /data/pi
     volumes:
@@ -22,6 +30,12 @@ services:
       - media-images:/app/storage/media
     ports:
       - '${DOCKER_BIND_ADDRESS:-127.0.0.1}:${BACKEND_PORT:-13333}:13333'
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
     healthcheck:
       test:
         - CMD-SHELL
@@ -46,12 +60,19 @@ services:
       - ${PI_AGENT_DIR:-./apps/backend/config/pi}:/data/pi:rw
       - assistant-skills:/data/pi/skills
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
     depends_on:
       backend:
         condition: service_healthy
 
   frontend:
     image: ${FRONTEND_IMAGE:-${COMPOSE_PROJECT_NAME}-frontend:latest}
+    restart: unless-stopped
     build:
       context: .
       dockerfile: docker/Dockerfile
@@ -67,6 +88,17 @@ services:
         VITE_REPOSITORY_URL: ${VITE_REPOSITORY_URL:-}
     ports:
       - '${DOCKER_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-18080}:18080'
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1:18080/index.html || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
     depends_on:
       backend:
         condition: service_healthy

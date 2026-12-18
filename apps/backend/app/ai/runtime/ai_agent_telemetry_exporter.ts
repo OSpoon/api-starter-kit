@@ -24,7 +24,9 @@ function getLangfuseConfig() {
 }
 
 export function isAiTelemetryEnabled() {
-  return env.get('NODE_ENV') === 'development'
+  const explicit = env.get('AI_TELEMETRY_ENABLED')
+  if (explicit !== undefined) return explicit
+  return env.get('NODE_ENV') !== 'test'
 }
 
 export function hasLangfuseTelemetryDestination() {

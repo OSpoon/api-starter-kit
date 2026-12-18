@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 17080",
     "typecheck": "vue-tsc --noEmit",
+    "test": "pnpm check:totp",
+    "format:check": "prettier --check --config ../../prettier.config.cjs --ignore-path ../../.prettierignore .",
     "build": "pnpm typecheck && vite build",
     "check:totp": "node --experimental-strip-types scripts/check-totp.mjs",
     "cap": "cap",
@@ -44,6 +46,6 @@
     "vue-tsc": "^3.3.5"
   },
   "engines": {
-    "node": ">=24.12.0"
+    "node": "24.15.0"
   }
 }

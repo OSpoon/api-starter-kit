@@ -4,14 +4,14 @@ import { onErrorCaptured, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { Button } from '@/components/ui/button'
+import { reportClientError } from '@/lib/error-monitoring'
 
 const { t } = useI18n()
 const error = ref<Error | null>(null)
 
-onErrorCaptured((err) => {
+onErrorCaptured((err, _instance, info) => {
   error.value = err
-  // Log to console for debugging without exposing internals to the user
-  console.error('[ErrorBoundary]', err)
+  reportClientError(err, 'error-boundary', info)
   // Prevent the error from propagating further up the component tree
   return false
 })

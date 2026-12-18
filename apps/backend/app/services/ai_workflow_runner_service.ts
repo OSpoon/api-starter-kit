@@ -884,7 +884,8 @@ function buildCompiledGraph(
       builder.addConditionalEdges(node.id as '__start__', (state: WorkflowState) => {
         if (state.suspendedNodeId) return END
         if (state.variables[`${node.id}_failed`]) return errorEdge.target
-        if (normalEdges.length === 1 && !normalEdges[0].condition) return normalEdges[0].target
+        const singleNormalEdge = normalEdges.length === 1 ? normalEdges[0] : undefined
+        if (singleNormalEdge && !singleNormalEdge.condition) return singleNormalEdge.target
         for (const edge of normalEdges) {
           if (evaluateCondition(edge.condition, { ...state.input, ...state.variables })) {
             return edge.target
@@ -895,8 +896,9 @@ function buildCompiledGraph(
       continue
     }
 
-    if (normalEdges.length === 1 && !normalEdges[0].condition) {
-      const targetId = normalEdges[0].target
+    const singleNormalEdge = normalEdges.length === 1 ? normalEdges[0] : undefined
+    if (singleNormalEdge && !singleNormalEdge.condition) {
+      const targetId = singleNormalEdge.target
       builder.addConditionalEdges(node.id as '__start__', (state: WorkflowState) =>
         state.suspendedNodeId ? END : targetId
       )

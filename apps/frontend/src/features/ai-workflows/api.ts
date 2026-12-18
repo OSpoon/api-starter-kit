@@ -1,5 +1,13 @@
-import { ApiError, apiRequest, apiRequestCredentials, apiRequestHeaders, apiUrl } from '@/lib/api'
+import {
+  ApiError,
+  apiRequestCredentials,
+  apiRequestHeaders,
+  apiUrl,
+  notifyUnauthorized,
+} from '@/lib/api'
+import { readItem } from '@/lib/api-types'
 import { readSseEvents } from '@/lib/sse'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
 
 export type WorkflowNodeType =
   | 'start'
@@ -107,32 +115,33 @@ export interface AiWorkflowRunItem {
   completedAt: string | null
 }
 
-function authOptions(token: string | null) {
-  return token ? { token } : {}
-}
-
 export async function listAiWorkflows(
   token: string | null,
   params?: { page?: number; limit?: number; status?: string; name?: string }
 ) {
-  const query = new URLSearchParams()
-  if (params?.page) query.set('page', String(params.page))
-  if (params?.limit) query.set('limit', String(params.limit))
-  if (params?.status) query.set('status', params.status)
-  if (params?.name?.trim()) query.set('name', params.name.trim())
-  const qs = query.toString()
-  const res = await apiRequest<{
-    data: { items: AiWorkflowItem[]; meta: { total: number; currentPage: number; perPage: number } }
-  }>(`/api/v1/system/ai-workflows${qs ? `?${qs}` : ''}`, authOptions(token))
-  return res.data
+  const query: Record<string, string | number> = {}
+  if (params?.page) query.page = params.page
+  if (params?.limit) query.limit = params.limit
+  if (params?.status) query.status = params.status
+  if (params?.name?.trim()) query.name = params.name.trim()
+  const res = await unwrapTuyau(
+    tuyau.api.aiWorkflows.index({ query, headers: tuyauAuthHeaders(token) })
+  )
+  return readItem(
+    res as unknown as {
+      data: {
+        items: AiWorkflowItem[]
+        meta: { total: number; currentPage: number; perPage: number }
+      }
+    }
+  )
 }
 
 export async function getAiWorkflow(token: string | null, id: number) {
-  const res = await apiRequest<{ data: AiWorkflowItem }>(
-    `/api/v1/system/ai-workflows/${id}`,
-    authOptions(token)
+  const res = await unwrapTuyau(
+    tuyau.api.aiWorkflows.show({ params: { id }, headers: tuyauAuthHeaders(token) })
   )
-  return res.data
+  return readItem(res as unknown as { data: AiWorkflowItem })
 }
 
 export async function createAiWorkflow(
@@ -145,12 +154,13 @@ export async function createAiWorkflow(
     graph?: WorkflowGraph
   }
 ) {
-  const res = await apiRequest<{ data: AiWorkflowItem }>('/api/v1/system/ai-workflows', {
-    ...authOptions(token),
-    method: 'POST',
-    body: JSON.stringify(payload),
-  })
-  return res.data
+  const res = await unwrapTuyau(
+    tuyau.api.aiWorkflows.store({
+      body: payload as Parameters<typeof tuyau.api.aiWorkflows.store>[0]['body'],
+      headers: tuyauAuthHeaders(token),
+    })
+  )
+  return readItem(res as unknown as { data: AiWorkflowItem })
 }
 
 export async function updateAiWorkflow(
@@ -163,32 +173,32 @@ export async function updateAiWorkflow(
     graph?: WorkflowGraph
   }
 ) {
-  const res = await apiRequest<{ data: AiWorkflowItem }>(`/api/v1/system/ai-workflows/${id}`, {
-    ...authOptions(token),
-    method: 'PUT',
-    body: JSON.stringify(payload),
-  })
-  return res.data
+  const res = await unwrapTuyau(
+    tuyau.api.aiWorkflows.update({
+      params: { id },
+      body: payload as Parameters<typeof tuyau.api.aiWorkflows.update>[0]['body'],
+      headers: tuyauAuthHeaders(token),
+    })
+  )
+  return readItem(res as unknown as { data: AiWorkflowItem })
 }
 
 export async function publishAiWorkflow(token: string | null, id: number, note?: string) {
-  const res = await apiRequest<{ data: AiWorkflowItem }>(
-    `/api/v1/system/ai-workflows/${id}/publish`,
-    {
-      ...authOptions(token),
-      method: 'POST',
-      body: JSON.stringify(note?.trim() ? { note: note.trim() } : {}),
-    }
+  const res = await unwrapTuyau(
+    tuyau.api.aiWorkflows.publish({
+      params: { id },
+      body: note?.trim() ? { note: note.trim() } : {},
+      headers: tuyauAuthHeaders(token),
+    })
   )
-  return res.data
+  return readItem(res as unknown as { data: AiWorkflowItem })
 }
 
 export async function listAiWorkflowVersions(token: string | null, id: number) {
-  const res = await apiRequest<{ data: { items: AiWorkflowVersionItem[] } }>(
-    `/api/v1/system/ai-workflows/${id}/versions`,
-    authOptions(token)
+  const res = await unwrapTuyau(
+    tuyau.api.aiWorkflows.versions({ params: { id }, headers: tuyauAuthHeaders(token) })
   )
-  return res.data.items
+  return readItem(res as unknown as { data: { items: AiWorkflowVersionItem[] } }).items
 }
 
 export async function rollbackAiWorkflow(
@@ -197,22 +207,20 @@ export async function rollbackAiWorkflow(
   version: number,
   publish = false
 ) {
-  const res = await apiRequest<{ data: AiWorkflowItem }>(
-    `/api/v1/system/ai-workflows/${id}/rollback`,
-    {
-      ...authOptions(token),
-      method: 'POST',
-      body: JSON.stringify({ version, publish }),
-    }
+  const res = await unwrapTuyau(
+    tuyau.api.aiWorkflows.rollback({
+      params: { id },
+      body: { version, publish },
+      headers: tuyauAuthHeaders(token),
+    })
   )
-  return res.data
+  return readItem(res as unknown as { data: AiWorkflowItem })
 }
 
 export async function deleteAiWorkflow(token: string | null, id: number) {
-  await apiRequest(`/api/v1/system/ai-workflows/${id}`, {
-    ...authOptions(token),
-    method: 'DELETE',
-  })
+  await unwrapTuyau(
+    tuyau.api.aiWorkflows.destroy({ params: { id }, headers: tuyauAuthHeaders(token) })
+  )
 }
 
 export async function runAiWorkflow(
@@ -220,15 +228,14 @@ export async function runAiWorkflow(
   id: number,
   input: Record<string, unknown> = {}
 ) {
-  const res = await apiRequest<{ data: AiWorkflowRunItem }>(
-    `/api/v1/system/ai-workflows/${id}/run`,
-    {
-      ...authOptions(token),
-      method: 'POST',
-      body: JSON.stringify({ input }),
-    }
+  const res = await unwrapTuyau(
+    tuyau.api.aiWorkflows.run({
+      params: { id },
+      body: { input },
+      headers: tuyauAuthHeaders(token),
+    })
   )
-  return res.data
+  return readItem(res as unknown as { data: AiWorkflowRunItem })
 }
 
 export type WorkflowStreamEvent =
@@ -266,6 +273,9 @@ export async function runAiWorkflowStream(
   })
 
   if (!response.ok || !response.body) {
+    if (response.status === 401) {
+      notifyUnauthorized(path, token)
+    }
     const payload = (await response.json().catch(() => null)) as {
       message?: string
       errors?: Array<{ message?: string }>
@@ -312,18 +322,16 @@ export async function runAiWorkflowStream(
 }
 
 export async function cancelAiWorkflowRun(token: string | null, runId: number) {
-  await apiRequest(`/api/v1/system/ai-workflows/runs/${runId}/cancel`, {
-    ...authOptions(token),
-    method: 'POST',
-  })
+  await unwrapTuyau(
+    tuyau.api.aiWorkflows.cancelRun({ params: { runId }, headers: tuyauAuthHeaders(token) })
+  )
 }
 
 export async function listAiWorkflowRuns(token: string | null, id: number) {
-  const res = await apiRequest<{ data: { items: AiWorkflowRunItem[] } }>(
-    `/api/v1/system/ai-workflows/${id}/runs`,
-    authOptions(token)
+  const res = await unwrapTuyau(
+    tuyau.api.aiWorkflows.runs({ params: { id }, headers: tuyauAuthHeaders(token) })
   )
-  return res.data.items
+  return readItem(res as unknown as { data: { items: AiWorkflowRunItem[] } }).items
 }
 
 export interface WorkflowToolOption {
@@ -334,11 +342,8 @@ export interface WorkflowToolOption {
 }
 
 export async function listWorkflowTools(token: string | null) {
-  const res = await apiRequest<{ data: { items: WorkflowToolOption[] } }>(
-    '/api/v1/system/ai-workflows/tools',
-    authOptions(token)
-  )
-  return res.data.items
+  const res = await unwrapTuyau(tuyau.api.aiWorkflows.tools({ headers: tuyauAuthHeaders(token) }))
+  return readItem(res as unknown as { data: { items: WorkflowToolOption[] } }).items
 }
 
 export async function resumeAiWorkflowRun(
@@ -348,19 +353,18 @@ export async function resumeAiWorkflowRun(
   comment?: string,
   overrideVariables?: Record<string, unknown>
 ) {
-  const res = await apiRequest<{ data: AiWorkflowRunItem }>(
-    `/api/v1/system/ai-workflows/runs/${runId}/resume`,
-    {
-      ...authOptions(token),
-      method: 'POST',
-      body: JSON.stringify({
+  const res = await unwrapTuyau(
+    tuyau.api.aiWorkflows.resumeRun({
+      params: { runId },
+      body: {
         approved,
         ...(comment?.trim() ? { comment: comment.trim() } : {}),
         ...(overrideVariables && Object.keys(overrideVariables).length > 0
           ? { overrideVariables }
           : {}),
-      }),
-    }
+      },
+      headers: tuyauAuthHeaders(token),
+    })
   )
-  return res.data
+  return readItem(res as unknown as { data: AiWorkflowRunItem })
 }

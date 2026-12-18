@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   backend:
     name: Backend (format, typecheck, lint, test, build)
@@ -175,7 +179,7 @@ jobs:
         run: pnpm --filter . build
 
   assistant-extension:
-    name: Chrome Extension (format, typecheck, lint, build)
+    name: Chrome Extension (format, typecheck, lint, test, build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -206,6 +210,9 @@ jobs:
 
       - name: Lint
         run: pnpm --filter . lint:check
+
+      - name: Test
+        run: pnpm --filter . test
 
       - name: Build
         run: pnpm --filter . build
@@ -261,6 +268,87 @@ jobs:
 
       - name: Build
         run: pnpm --filter ./apps/assistant-desktop build
+
+  mobile-apps:
+    name: Mobile Apps (typecheck, test, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6.0.10
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Assistant Mobile (typecheck & build)
+        run: pnpm --filter ./apps/assistant-mobile build
+
+      - name: Authenticator Mobile (typecheck, test & build)
+        run: |
+          pnpm --filter ./apps/authenticator-mobile test
+          pnpm --filter ./apps/authenticator-mobile build
+
+  frontend-e2e:
+    name: Frontend E2E (Playwright smoke)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6.0.10
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Install Playwright Chromium
+        run: pnpm --dir apps/frontend exec playwright install --with-deps chromium
+
+      - name: Build frontend
+        run: |
+          cp apps/frontend/.env.example apps/frontend/.env
+          pnpm --filter ./apps/frontend build
+
+      - name: Run Playwright smoke tests
+        run: pnpm --dir apps/frontend test:e2e
+
+  docker-validate:
+    name: Docker (compose config & image builds)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate Compose overlays
+        run: |
+          cp apps/backend/.env.example apps/backend/.env
+          cp docker/.env.example docker/.env
+          docker compose --project-directory . --env-file apps/backend/.env --env-file docker/.env \
+            -f docker/docker-compose.yml -f docker/docker-compose.app.yml \
+            -f docker/docker-compose.assistant-web.yml -f docker/docker-compose.im.yml \
+            config --quiet
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build backend, frontend, and assistant-web images
+        run: |
+          docker buildx build --target backend --build-arg NPM_REGISTRY=https://registry.npmjs.org/ -f docker/Dockerfile .
+          docker buildx build --target frontend --build-arg NPM_REGISTRY=https://registry.npmjs.org/ --build-arg VITE_PUBLIC_URL=https://example.com/ -f docker/Dockerfile .
+          docker buildx build --target assistant-web --build-arg NPM_REGISTRY=https://registry.npmjs.org/ -f docker/Dockerfile .
 
   diff-check:
     name: Git diff --check

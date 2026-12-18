@@ -92,10 +92,7 @@ export function assertAiAgentMcpConfiguration(input: AiAgentMcpProcessConfigurat
       url.password ||
       url.hash ||
       input.url.includes('#') ||
-      url.href
-        .slice(url.protocol.length + 2)
-        .split(/[/?#]/, 1)[0]
-        .includes('@') ||
+      (url.href.slice(url.protocol.length + 2).split(/[/?#]/, 1)[0] ?? '').includes('@') ||
       Object.entries(headers).some(([name, value]) => {
         const normalizedName = name.toLowerCase()
         if (

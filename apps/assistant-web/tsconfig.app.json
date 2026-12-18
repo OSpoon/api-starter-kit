@@ -2,6 +2,8 @@
   "extends": "@vue/tsconfig/tsconfig.dom.json",
   "include": ["env.d.ts", "src/**/*", "src/**/*.vue", "../frontend/src/auto-imports.d.ts"],
   "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "experimentalDecorators": true,
     "noUncheckedIndexedAccess": true,
     "paths": {
       "@/*": ["../frontend/src/*"],

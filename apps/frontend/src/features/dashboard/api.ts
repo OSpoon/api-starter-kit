@@ -1,5 +1,5 @@
-import { apiRequest } from '@/lib/api'
 import { readItem } from '@/lib/api-types'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
 
 export interface DashboardTrendPoint {
   date: string
@@ -20,5 +20,8 @@ export interface DashboardOverview {
 }
 
 export async function getDashboardOverview(token: string | null) {
-  return readItem(await apiRequest<DashboardOverview>('/api/v1/dashboard/overview', { token }))
+  const response = await unwrapTuyau(
+    tuyau.api.dashboard.overview({ headers: tuyauAuthHeaders(token) })
+  )
+  return readItem(response as unknown as DashboardOverview)
 }

@@ -23,7 +23,10 @@ export default await Env.create(new URL('../', import.meta.url), {
   // App
   APP_NAME: Env.schema.string.optional(),
   APP_KEY: Env.schema.secret(),
+  APP_PREVIOUS_KEYS: Env.schema.secret.optional(),
   APP_URL: Env.schema.string({ format: 'url', tld: false }),
+  TRUST_PROXY: Env.schema.string.optional(),
+  ACCESS_TOKEN_EXPIRES_IN: Env.schema.string.optional(),
 
   // Admin
   ADMIN_EMAIL: Env.schema.string.optional(),
@@ -64,7 +67,12 @@ export default await Env.create(new URL('../', import.meta.url), {
   AI_AGENT_CONTEXT_SUMMARY_MAX_OUTPUT_TOKENS: Env.schema.number.optional(),
   PI_AGENT_HOME: Env.schema.string.optional(),
 
+  // Observability
+  METRICS_ENABLED: Env.schema.boolean.optional(),
+  METRICS_BEARER_TOKEN: Env.schema.secret.optional(),
+
   // AI telemetry
+  AI_TELEMETRY_ENABLED: Env.schema.boolean.optional(),
   LANGFUSE_BASE_URL: Env.schema.string.optional({ format: 'url', tld: false }),
   LANGFUSE_PUBLIC_KEY: Env.schema.string.optional(),
   LANGFUSE_SECRET_KEY: Env.schema.secret.optional(),

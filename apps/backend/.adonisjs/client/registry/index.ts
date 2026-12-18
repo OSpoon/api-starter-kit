@@ -18,6 +18,12 @@ const routes = {
     tokens: [{"old":"/api/v1/health/ready","type":0,"val":"api","end":""},{"old":"/api/v1/health/ready","type":0,"val":"v1","end":""},{"old":"/api/v1/health/ready","type":0,"val":"health","end":""},{"old":"/api/v1/health/ready","type":0,"val":"ready","end":""}],
     types: placeholder as Registry['health.ready']['types'],
   },
+  'health.metrics': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/metrics',
+    tokens: [{"old":"/api/v1/metrics","type":0,"val":"api","end":""},{"old":"/api/v1/metrics","type":0,"val":"v1","end":""},{"old":"/api/v1/metrics","type":0,"val":"metrics","end":""}],
+    types: placeholder as Registry['health.metrics']['types'],
+  },
   'openapi.html': {
     methods: ["GET","HEAD"],
     pattern: '/api-docs',
@@ -72,11 +78,11 @@ const routes = {
     tokens: [{"old":"/api/v1/auth/github/complete","type":0,"val":"api","end":""},{"old":"/api/v1/auth/github/complete","type":0,"val":"v1","end":""},{"old":"/api/v1/auth/github/complete","type":0,"val":"auth","end":""},{"old":"/api/v1/auth/github/complete","type":0,"val":"github","end":""},{"old":"/api/v1/auth/github/complete","type":0,"val":"complete","end":""}],
     types: placeholder as Registry['auth.github.complete']['types'],
   },
-  'auth.2fa.verify': {
+  'auth.two_factor.verify': {
     methods: ["POST"],
     pattern: '/api/v1/auth/2fa/verify',
     tokens: [{"old":"/api/v1/auth/2fa/verify","type":0,"val":"api","end":""},{"old":"/api/v1/auth/2fa/verify","type":0,"val":"v1","end":""},{"old":"/api/v1/auth/2fa/verify","type":0,"val":"auth","end":""},{"old":"/api/v1/auth/2fa/verify","type":0,"val":"2fa","end":""},{"old":"/api/v1/auth/2fa/verify","type":0,"val":"verify","end":""}],
-    types: placeholder as Registry['auth.2fa.verify']['types'],
+    types: placeholder as Registry['auth.two_factor.verify']['types'],
   },
   'profile.profile.show': {
     methods: ["GET","HEAD"],
@@ -96,17 +102,17 @@ const routes = {
     tokens: [{"old":"/api/v1/account/github/unlink","type":0,"val":"api","end":""},{"old":"/api/v1/account/github/unlink","type":0,"val":"v1","end":""},{"old":"/api/v1/account/github/unlink","type":0,"val":"account","end":""},{"old":"/api/v1/account/github/unlink","type":0,"val":"github","end":""},{"old":"/api/v1/account/github/unlink","type":0,"val":"unlink","end":""}],
     types: placeholder as Registry['profile.github.unlink']['types'],
   },
-  'profile.2fa.generate': {
+  'profile.two_factor.generate': {
     methods: ["POST"],
     pattern: '/api/v1/account/2fa/generate',
     tokens: [{"old":"/api/v1/account/2fa/generate","type":0,"val":"api","end":""},{"old":"/api/v1/account/2fa/generate","type":0,"val":"v1","end":""},{"old":"/api/v1/account/2fa/generate","type":0,"val":"account","end":""},{"old":"/api/v1/account/2fa/generate","type":0,"val":"2fa","end":""},{"old":"/api/v1/account/2fa/generate","type":0,"val":"generate","end":""}],
-    types: placeholder as Registry['profile.2fa.generate']['types'],
+    types: placeholder as Registry['profile.two_factor.generate']['types'],
   },
-  'profile.2fa.enable': {
+  'profile.two_factor.enable': {
     methods: ["POST"],
     pattern: '/api/v1/account/2fa/enable',
     tokens: [{"old":"/api/v1/account/2fa/enable","type":0,"val":"api","end":""},{"old":"/api/v1/account/2fa/enable","type":0,"val":"v1","end":""},{"old":"/api/v1/account/2fa/enable","type":0,"val":"account","end":""},{"old":"/api/v1/account/2fa/enable","type":0,"val":"2fa","end":""},{"old":"/api/v1/account/2fa/enable","type":0,"val":"enable","end":""}],
-    types: placeholder as Registry['profile.2fa.enable']['types'],
+    types: placeholder as Registry['profile.two_factor.enable']['types'],
   },
   'profile.profile.disable_two_factor': {
     methods: ["POST"],

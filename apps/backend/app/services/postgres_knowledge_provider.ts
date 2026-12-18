@@ -120,7 +120,7 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
         await trx.rawQuery(
           `INSERT INTO knowledge_chunks (document_id, chunk_index, content, embedding, embedding_model)
            VALUES (?, ?, ?, ?::vector, ?)`,
-          [input.documentId, chunkIndex, content, embeddings[chunkIndex], embeddingModel]
+          [input.documentId, chunkIndex, content, embeddings[chunkIndex]!, embeddingModel]
         )
       }
     })

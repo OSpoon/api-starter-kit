@@ -1,6 +1,7 @@
 import { apiRequest } from '@/lib/api'
 import type { ApiEnvelope } from '@/lib/api-types'
 import { readItem } from '@/lib/api-types'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
 
 export type ImBotChannel = 'wecom' | 'feishu' | 'dingtalk'
 
@@ -39,22 +40,23 @@ export async function listImBots(
   limit = 20,
   channels?: ImBotChannel[]
 ) {
-  const query = new URLSearchParams({ page: String(page), limit: String(limit) })
-  if (search) query.set('search', search)
-  if (channels?.length) query.set('channels', channels.join(','))
-  return readItem(
-    await apiRequest<ApiEnvelope<ImBotPage>>(`/api/v1/system/im-config?${query}`, { token })
+  const query: Record<string, string | number> = { page, limit }
+  if (search) query.search = search
+  if (channels?.length) query.channels = channels.join(',')
+  const response = await unwrapTuyau(
+    tuyau.api.imConfigurations.index({ query, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as ApiEnvelope<ImBotPage>)
 }
 
 export async function createImBot(token: string | null, payload: ImBotInput) {
-  return readItem(
-    await apiRequest<ApiEnvelope<ImBot>>('/api/v1/system/im-config', {
-      method: 'POST',
-      token,
-      body: JSON.stringify(payload),
+  const response = await unwrapTuyau(
+    tuyau.api.imConfigurations.store({
+      body: payload as Parameters<typeof tuyau.api.imConfigurations.store>[0]['body'],
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as ApiEnvelope<ImBot>)
 }
 
 export async function updateImBot(
@@ -63,7 +65,7 @@ export async function updateImBot(
   payload: Partial<ImBotInput> & { enabled?: boolean }
 ) {
   return readItem(
-    await apiRequest<ApiEnvelope<ImBot>>(`/api/v1/system/im-config/${id}`, {
+    await apiRequest<ApiEnvelope<ImBot>>(tuyau.urlFor('im_configurations.update', { id }), {
       method: 'PUT',
       token,
       body: JSON.stringify(payload),

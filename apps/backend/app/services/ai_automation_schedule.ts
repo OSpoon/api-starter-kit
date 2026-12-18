@@ -53,7 +53,9 @@ export function getNextAiAutomationRunAt(input: AiAutomationScheduleInput, after
   }
 
   if (input.scheduleKind === 'cron') {
-    return getNextAiAutomationRunTimes(input.scheduleCron ?? '', zone, after)[0].toUTC()
+    const nextRun = getNextAiAutomationRunTimes(input.scheduleCron ?? '', zone, after)[0]
+    if (!nextRun) throw new Error('Cron 表达式无有效触发时间')
+    return nextRun.toUTC()
   }
 
   if (!input.scheduleTime || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.scheduleTime)) {

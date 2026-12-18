@@ -5,7 +5,8 @@
 ## 认证与凭据
 
 - 注册关闭；首个管理员由 backend 初始化配置创建。
-- 系统登录密码、2FA 和恢复码、API Key 与外部服务凭据由 backend 管理；独立移动身份验证器的 TOTP 账户保存在设备安全存储中。
+- 登录颁发的访问 token 默认 7 天过期（可通过 `ACCESS_TOKEN_EXPIRES_IN` 调整），会话失效时前端自动清理登录态并跳转登录页。
+- 系统登录密码、2FA 和恢复码、API Key 与外部服务凭据由 backend 管理；`APP_KEY` 支持通过 `APP_PREVIOUS_KEYS` 配置旧密钥列表实现平滑轮换；独立移动身份验证器的 TOTP 账户保存在设备安全存储中。
 - API Key、临时密码等敏感凭据只在明确的创建或重置流程中展示一次；不得写入日志、普通读取响应或浏览器持久化。
 - 安全敏感或不可逆操作默认逐次确认。用户可在 Web 中明确为当前会话启用自动批准；首次受控操作仍需确认，首次成功后才自动批准该会话后续操作，且可随时撤销。
 
@@ -34,5 +35,5 @@
 - Backend 是认证、校验、授权、数据和 API 契约的唯一权威。
 - 生产错误响应不暴露堆栈或内部异常；登录、2FA 和用户级操作按系统策略限流。
 - 桌面端、移动端和 Chrome 扩展不内置服务端密钥；扩展不读取网页内容，桌面端和移动端只申请实际所需的原生权限。
-- 生产环境使用 HTTPS，限制 CORS、CSP 和数据库网络暴露，并按组织策略备份和保护数据库凭据。
-- GitHub 仓库的 Secret Scanning 和 Push Protection 需由仓库管理员在设置中启用。
+- 生产环境使用 HTTPS，限制 CORS、CSP（`/embed` 默认仅允许同源嵌入，可通过 `EMBED_FRAME_ANCESTORS` 配置白名单）、`TRUST_PROXY` 代理信任范围和数据库网络暴露，并按组织策略备份和保护数据库凭据。
+- CI 通过 `.github/workflows/security.yml` 与 `.github/dependabot.yml` 执行 Secret 扫描、PR 依赖漏洞审查与周期性审计；GitHub 仓库原生的 Secret Scanning 和 Push Protection 仍建议由仓库管理员在设置中启用。

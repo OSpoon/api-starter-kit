@@ -45,7 +45,7 @@ const validMcpHttpUrl = vine.createRule((value: unknown, _options, field) => {
   if (typeof value !== 'string') return
   try {
     const url = new URL(value)
-    const authority = url.href.slice(url.protocol.length + 2).split(/[/?#]/, 1)[0]
+    const authority = url.href.slice(url.protocol.length + 2).split(/[/?#]/, 1)[0] ?? ''
     if (
       !['http:', 'https:'].includes(url.protocol) ||
       !url.hostname ||

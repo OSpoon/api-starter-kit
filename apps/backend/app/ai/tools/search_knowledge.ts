@@ -47,7 +47,7 @@ export function createSearchKnowledgeTool(input: AiAgentToolContext, support: Ai
         return {
           sources: serializedSources.map((source, index) => ({
             ...source,
-            similarity: sources[index].similarity,
+            similarity: sources[index]?.similarity ?? 0,
           })),
         }
       } catch (error) {

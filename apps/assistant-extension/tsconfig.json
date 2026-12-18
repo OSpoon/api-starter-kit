@@ -10,6 +10,8 @@
   ],
   "exclude": ["node_modules", "dist", "coverage"],
   "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "experimentalDecorators": true,
     "allowImportingTsExtensions": true,
     "allowJs": true,
     "noEmit": true,

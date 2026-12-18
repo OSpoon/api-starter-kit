@@ -1,6 +1,7 @@
 import { apiRequest } from '@/lib/api'
 import type { ApiEnvelope } from '@/lib/api-types'
 import { readItem } from '@/lib/api-types'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
 
 export interface ApiUser {
   id: number
@@ -54,35 +55,31 @@ function toLoginResult(data: AuthResponse | LoginChallengeResponse): LoginResult
   }
 }
 
-function authOptions(token: string | null) {
-  return { token }
-}
-
 export async function login(
   email: string,
   password: string,
   turnstileToken?: string
 ): Promise<LoginResult> {
-  const response = await apiRequest<ApiEnvelope<AuthResponse | LoginChallengeResponse>>(
-    '/api/v1/auth/login',
-    {
-      method: 'POST',
-      body: JSON.stringify({ email, password, turnstileToken }),
-    }
+  const response = await unwrapTuyau(
+    tuyau.api.auth.login({
+      body: { email, password, ...(turnstileToken ? { turnstileToken } : {}) },
+    })
   )
 
-  return toLoginResult(response.data)
+  return toLoginResult(
+    readItem(response as unknown as ApiEnvelope<AuthResponse | LoginChallengeResponse>)
+  )
 }
 
 export async function exchangeGithubLogin(code?: string): Promise<LoginResult> {
   const response = await apiRequest<ApiEnvelope<AuthResponse | LoginChallengeResponse>>(
-    '/api/v1/auth/github/exchange',
+    tuyau.urlFor('auth.github.exchange'),
     {
       method: 'POST',
       body: JSON.stringify(code ? { code } : {}),
     }
   )
-  return toLoginResult(response.data)
+  return toLoginResult(readItem(response))
 }
 
 export async function completeGithubLogin(
@@ -91,47 +88,52 @@ export async function completeGithubLogin(
   password: string,
   turnstileToken?: string
 ): Promise<LoginResult> {
-  const response = await apiRequest<ApiEnvelope<AuthResponse | LoginChallengeResponse>>(
-    '/api/v1/auth/github/complete',
-    {
-      method: 'POST',
-      body: JSON.stringify({ code, email, password, turnstileToken }),
-    }
+  const response = await unwrapTuyau(
+    tuyau.api.auth.github.complete({
+      body: {
+        code: code ?? '',
+        email,
+        password,
+        ...(turnstileToken ? { turnstileToken } : {}),
+      },
+    })
   )
-  return toLoginResult(response.data)
+  return toLoginResult(
+    readItem(response as unknown as ApiEnvelope<AuthResponse | LoginChallengeResponse>)
+  )
 }
 
 export async function beginGithubLink(token: string | null) {
-  const response = await apiRequest<ApiEnvelope<{ url: string }>>('/api/v1/account/github/link', {
-    ...authOptions(token),
-    method: 'POST',
-  })
-  return response.data.url
+  const response = await unwrapTuyau(
+    tuyau.api.profile.github.link({ headers: tuyauAuthHeaders(token) })
+  )
+  return readItem(response as unknown as ApiEnvelope<{ url: string }>).url
 }
 
 export async function unlinkGithub(token: string | null, password: string) {
-  const response = await apiRequest<ApiEnvelope<ApiUser>>('/api/v1/account/github/unlink', {
-    ...authOptions(token),
-    method: 'POST',
-    body: JSON.stringify({ password }),
-  })
-  return readItem(response)
+  const response = await unwrapTuyau(
+    tuyau.api.profile.github.unlink({
+      body: { password },
+      headers: tuyauAuthHeaders(token),
+    })
+  )
+  return readItem(response as unknown as ApiEnvelope<ApiUser>)
 }
 
 export async function verify2fa(tempToken: string, code: string) {
-  const response = await apiRequest<ApiEnvelope<AuthResponse>>('/api/v1/auth/2fa/verify', {
-    method: 'POST',
-    body: JSON.stringify({ tempToken, code }),
-  })
-  return response.data
+  const response = await unwrapTuyau(
+    tuyau.api.auth.twoFactor.verify({
+      body: { tempToken, code },
+    })
+  )
+  return readItem(response as unknown as ApiEnvelope<AuthResponse>)
 }
 
 export async function fetchProfile(token: string | null) {
-  const response = await apiRequest<ApiEnvelope<ApiUser>>(
-    '/api/v1/account/profile',
-    authOptions(token)
+  const response = await unwrapTuyau(
+    tuyau.api.profile.profile.show({ headers: tuyauAuthHeaders(token) })
   )
-  return readItem(response)
+  return readItem(response as unknown as ApiEnvelope<ApiUser>)
 }
 
 export async function changePassword(
@@ -139,16 +141,17 @@ export async function changePassword(
   currentPassword: string,
   password: string
 ) {
-  const response = await apiRequest<ApiEnvelope<ApiUser>>('/api/v1/account/password', {
-    ...authOptions(token),
-    method: 'PUT',
-    body: JSON.stringify({
-      currentPassword,
-      password,
-      passwordConfirmation: password,
-    }),
-  })
-  return readItem(response)
+  const response = await unwrapTuyau(
+    tuyau.api.profile.profile.changePassword({
+      body: {
+        currentPassword,
+        password,
+        passwordConfirmation: password,
+      },
+      headers: tuyauAuthHeaders(token),
+    })
+  )
+  return readItem(response as unknown as ApiEnvelope<ApiUser>)
 }
 
 export async function logout(token: string | null) {
@@ -156,66 +159,61 @@ export async function logout(token: string | null) {
     return
   }
 
-  await apiRequest('/api/v1/account/logout', {
-    method: 'POST',
-    token,
-  }).catch(() => null)
+  await unwrapTuyau(
+    tuyau.api.profile.accessTokens.destroy({ headers: tuyauAuthHeaders(token) })
+  ).catch(() => null)
 }
 
 export async function generate2fa(token: string | null) {
-  const response = await apiRequest<ApiEnvelope<{ secret: string; qrCode: string }>>(
-    '/api/v1/account/2fa/generate',
-    {
-      method: 'POST',
-      ...authOptions(token),
-    }
+  const response = await unwrapTuyau(
+    tuyau.api.profile.twoFactor.generate({ headers: tuyauAuthHeaders(token) })
   )
-  return readItem(response)
+  return readItem(response as unknown as ApiEnvelope<{ secret: string; qrCode: string }>)
 }
 
 export async function enable2fa(token: string | null, secret: string, otp: string) {
-  const response = await apiRequest<ApiEnvelope<{ user: ApiUser; recoveryCodes: string[] }>>(
-    '/api/v1/account/2fa/enable',
-    {
-      method: 'POST',
-      ...authOptions(token),
-      body: JSON.stringify({ secret, token: otp }),
-    }
+  const response = await unwrapTuyau(
+    tuyau.api.profile.twoFactor.enable({
+      body: { secret, token: otp },
+      headers: tuyauAuthHeaders(token),
+    })
   )
-  return readItem(response)
+  return readItem(response as unknown as ApiEnvelope<{ user: ApiUser; recoveryCodes: string[] }>)
 }
 
 export async function disable2fa(token: string | null, password: string) {
-  const response = await apiRequest<ApiEnvelope<ApiUser>>('/api/v1/account/2fa/disable', {
-    method: 'POST',
-    ...authOptions(token),
-    body: JSON.stringify({ password }),
-  })
-  return readItem(response)
+  const response = await unwrapTuyau(
+    tuyau.api.profile.profile.disableTwoFactor({
+      body: { password },
+      headers: tuyauAuthHeaders(token),
+    })
+  )
+  return readItem(response as unknown as ApiEnvelope<ApiUser>)
 }
 
 export async function bindChannelIdentity(token: string | null, code: string) {
-  const response = await apiRequest<
-    ApiEnvelope<{
+  const response = await unwrapTuyau(
+    tuyau.api.profile.channelIdentities.bind({
+      body: { code },
+      headers: tuyauAuthHeaders(token),
+    })
+  )
+  return readItem(
+    response as unknown as ApiEnvelope<{
       bound: boolean
       channel: 'wecom' | 'feishu' | 'dingtalk'
       externalTenantId: string
       externalUserId: string
     }>
-  >('/api/v1/account/channel-identities/bind', {
-    ...authOptions(token),
-    method: 'POST',
-    body: JSON.stringify({ code }),
-  })
-  return readItem(response)
+  )
 }
 
 export async function unbindWecomChannelIdentity(token: string | null, password: string) {
   const response = await apiRequest<ApiEnvelope<{ unbound: boolean; channel: 'wecom' }>>(
-    '/api/v1/account/channel-identities/wecom/unbind',
+    tuyau.urlFor('profile.channel_identities.unbind_wecom'),
     {
-      ...authOptions(token),
       method: 'POST',
+      token,
       body: JSON.stringify({ password }),
     }
   )
@@ -224,10 +222,10 @@ export async function unbindWecomChannelIdentity(token: string | null, password:
 
 export async function unbindFeishuChannelIdentity(token: string | null, password: string) {
   const response = await apiRequest<ApiEnvelope<{ unbound: boolean; channel: 'feishu' }>>(
-    '/api/v1/account/channel-identities/feishu/unbind',
+    tuyau.urlFor('profile.channel_identities.unbind_feishu'),
     {
-      ...authOptions(token),
       method: 'POST',
+      token,
       body: JSON.stringify({ password }),
     }
   )
@@ -235,10 +233,13 @@ export async function unbindFeishuChannelIdentity(token: string | null, password
 }
 
 export async function unbindDingtalkChannelIdentity(token: string | null, password: string) {
-  return readItem(
-    await apiRequest<ApiEnvelope<{ unbound: boolean; channel: 'dingtalk' }>>(
-      '/api/v1/account/channel-identities/dingtalk/unbind',
-      { method: 'POST', token, body: JSON.stringify({ password }) }
-    )
+  const response = await apiRequest<ApiEnvelope<{ unbound: boolean; channel: 'dingtalk' }>>(
+    tuyau.urlFor('profile.channel_identities.unbind_dingtalk'),
+    {
+      method: 'POST',
+      token,
+      body: JSON.stringify({ password }),
+    }
   )
+  return readItem(response)
 }

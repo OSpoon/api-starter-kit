@@ -2,11 +2,7 @@ root /usr/share/nginx/html;
 index index.html;
 client_max_body_size 10m;
 
-add_header X-Content-Type-Options "nosniff" always;
-add_header X-Frame-Options "DENY" always;
-add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-add_header X-XSS-Protection "1; mode=block" always;
-add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" always;
+include /etc/nginx/conf.d/security-headers.inc;
 
 gzip on;
 gzip_vary on;
@@ -31,18 +27,21 @@ location /api/ {
 
 location /assets/ {
   expires 1y;
+  include /etc/nginx/conf.d/security-headers.inc;
   add_header Cache-Control "public, immutable";
   access_log off;
 }
 
 location ~* \.(?:ico|png|jpg|jpeg|gif|webp|svg|css|js|woff2?)$ {
   expires 30d;
+  include /etc/nginx/conf.d/security-headers.inc;
   add_header Cache-Control "public";
   access_log off;
 }
 
 location = /index.html {
   expires -1;
+  include /etc/nginx/conf.d/security-headers.inc;
   add_header Cache-Control "no-store, no-cache, must-revalidate, proxy-revalidate";
   add_header Pragma "no-cache";
 }

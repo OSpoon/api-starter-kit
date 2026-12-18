@@ -181,7 +181,7 @@ export default class AiChatMessageSendingController {
         .count('* as total')
       const isFirstMessage =
         !payload.regenerateAssistantMessageId &&
-        Number(messageCount[0].$extras.total) === 1 &&
+        Number(messageCount[0]?.$extras.total ?? 0) === 1 &&
         conversation.title === 'New chat'
       const shouldGenerateImageTitle = isFirstMessage && Boolean(imageData && imageMimeType)
       if (isFirstMessage && !shouldGenerateImageTitle) {

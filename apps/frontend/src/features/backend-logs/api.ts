@@ -1,7 +1,8 @@
-import { ApiError, apiRequestCredentials, apiRequestHeaders } from '@/lib/api'
+import { ApiError, apiRequestCredentials, apiRequestHeaders, notifyUnauthorized } from '@/lib/api'
 import { readSseEvents } from '@/lib/sse'
+import { tuyau } from '@/lib/tuyau'
 
-const streamPath = '/api/v1/system/logs/live'
+const streamPath = tuyau.urlFor('backend_logs.live')
 
 export async function streamBackendLogs(
   token: string | null,
@@ -19,6 +20,9 @@ export async function streamBackendLogs(
   })
 
   if (!response.ok || !response.body) {
+    if (response.status === 401) {
+      notifyUnauthorized(streamPath, token)
+    }
     const payload = await response.json().catch(() => null)
     throw new ApiError(payload?.message ?? 'Log stream request failed', response.status)
   }

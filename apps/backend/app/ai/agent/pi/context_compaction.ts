@@ -64,6 +64,7 @@ export function trimPiContextToTokenBudget(messages: AgentMessage[], tokenBudget
   let firstRetainedIndex = recentMessages.length
   while (firstRetainedIndex > 0) {
     const message = recentMessages[firstRetainedIndex - 1]
+    if (!message) break
     const piMessage = convertPiMessages([message])[0]
     const messageTokens = piMessage ? estimateMessageTokens(piMessage) : 0
     if (tokens + messageTokens > tokenBudget) break
@@ -175,6 +176,7 @@ export async function compactPiContext(input: {
   let retainedTokens = 0
   while (firstRetainedIndex > 0 && retainedTokens < keepRecentTokens) {
     const message = conversationalMessages[firstRetainedIndex - 1]
+    if (!message) break
     const piMessage = convertPiMessages([message])[0]
     retainedTokens += piMessage ? estimateMessageTokens(piMessage) : 0
     firstRetainedIndex -= 1

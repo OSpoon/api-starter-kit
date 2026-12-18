@@ -1,6 +1,6 @@
-import { ApiError, apiRequest } from '@/lib/api'
+import { ApiError } from '@/lib/api'
 import { readItem } from '@/lib/api-types'
-import { buildListQuery } from '@/lib/list-query'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
 
 export type AiAutomationScheduleKind = 'once' | 'daily' | 'weekdays' | 'weekly' | 'cron'
 export type AiAutomationWebhookType = 'generic' | 'wecom'
@@ -63,44 +63,38 @@ type AutomationDetails = {
   runs: Page<AiAutomationRun>
 }
 
-function authOptions(token: string | null) {
-  return { token }
-}
-
 export async function listAiAutomations(
   token: string | null,
   page = 1,
   filters: AiAutomationFilters = {}
 ) {
-  const extra: Record<string, string> = {}
-  if (filters.name?.trim()) extra.name = filters.name.trim()
-  if (filters.schedule?.trim()) extra.schedule = filters.schedule.trim()
-  return readItem(
-    await apiRequest<Page<AutomationListItem>>(
-      `/api/v1/system/ai-automations?${buildListQuery(page, extra)}`,
-      authOptions(token)
-    )
+  const query: Record<string, string | number> = { page, limit: 20 }
+  if (filters.name?.trim()) query.name = filters.name.trim()
+  if (filters.schedule?.trim()) query.schedule = filters.schedule.trim()
+  const response = await unwrapTuyau(
+    tuyau.api.aiAutomations.index({ query, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as Page<AutomationListItem>)
 }
 
 export async function createAiAutomation(token: string | null, input: AiAutomationInput) {
-  return readItem(
-    await apiRequest<AiAutomation>('/api/v1/system/ai-automations', {
-      ...authOptions(token),
-      method: 'POST',
-      body: JSON.stringify(input),
+  const response = await unwrapTuyau(
+    tuyau.api.aiAutomationManagement.store({
+      body: input as Parameters<typeof tuyau.api.aiAutomationManagement.store>[0]['body'],
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as AiAutomation)
 }
 
 export async function previewAiAutomationSchedule(token: string | null, cron: string) {
-  return readItem(
-    await apiRequest<{ times: string[] }>('/api/v1/system/ai-automations/preview', {
-      ...authOptions(token),
-      method: 'POST',
-      body: JSON.stringify({ cron }),
+  const response = await unwrapTuyau(
+    tuyau.api.aiAutomations.preview({
+      body: { cron },
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as { times: string[] })
 }
 
 export async function updateAiAutomation(
@@ -108,50 +102,56 @@ export async function updateAiAutomation(
   id: number,
   input: AiAutomationInput & { enabled: boolean }
 ) {
-  return readItem(
-    await apiRequest<AiAutomation>(`/api/v1/system/ai-automations/${id}`, {
-      ...authOptions(token),
-      method: 'PUT',
-      body: JSON.stringify(input),
+  const response = await unwrapTuyau(
+    tuyau.api.aiAutomationManagement.update({
+      params: { id },
+      body: input as Parameters<typeof tuyau.api.aiAutomationManagement.update>[0]['body'],
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as AiAutomation)
 }
 
 export async function setAiAutomationEnabled(token: string | null, id: number, enabled: boolean) {
-  return readItem(
-    await apiRequest<AiAutomation>(`/api/v1/system/ai-automations/${id}/enabled`, {
-      ...authOptions(token),
-      method: 'PATCH',
-      body: JSON.stringify({ enabled }),
+  const response = await unwrapTuyau(
+    tuyau.api.aiAutomationManagement.setEnabled({
+      params: { id },
+      body: { enabled },
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as AiAutomation)
 }
 
 export async function deleteAiAutomation(token: string | null, id: number) {
-  return readItem(
-    await apiRequest<{ id: number; deleted: boolean }>(`/api/v1/system/ai-automations/${id}`, {
-      ...authOptions(token),
-      method: 'DELETE',
+  const response = await unwrapTuyau(
+    tuyau.api.aiAutomationManagement.destroy({
+      params: { id },
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as { id: number; deleted: boolean })
 }
 
 export async function runAiAutomationNow(token: string | null, id: number) {
-  return readItem(
-    await apiRequest<AiAutomationRun>(`/api/v1/system/ai-automations/${id}/run`, {
-      ...authOptions(token),
-      method: 'POST',
+  const response = await unwrapTuyau(
+    tuyau.api.aiAutomationRuns.runNow({
+      params: { id },
+      headers: tuyauAuthHeaders(token),
     })
   )
+  return readItem(response as unknown as AiAutomationRun)
 }
 
 export async function getAiAutomation(token: string | null, id: number, page = 1) {
-  return readItem(
-    await apiRequest<AutomationDetails>(
-      `/api/v1/system/ai-automations/${id}?${buildListQuery(page)}`,
-      authOptions(token)
-    )
+  const response = await unwrapTuyau(
+    tuyau.api.aiAutomationRuns.show({
+      params: { id },
+      query: { page, limit: 20 },
+      headers: tuyauAuthHeaders(token),
+    })
   )
+  return readItem(response as unknown as AutomationDetails)
 }
 
 export function isAiAutomationConflict(error: unknown) {

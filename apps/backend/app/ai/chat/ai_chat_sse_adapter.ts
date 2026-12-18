@@ -599,7 +599,7 @@ export async function* streamAiAgentTurnEvents(
         },
       }
       if (confirmation) {
-        if (plan[2].state !== 'running') startPlanStep(2)
+        if (plan[2]?.state !== 'running') startPlanStep(2)
         yield { source: 'frame', value: planFrame() }
       } else if (!event.isError) {
         if (isActionPreparationTool(event.toolName)) {

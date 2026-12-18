@@ -5,6 +5,7 @@ export interface ApiDefinition {
   health: {
     show: typeof routes['health.show']
     ready: typeof routes['health.ready']
+    metrics: typeof routes['health.metrics']
   }
   openapi: {
     html: typeof routes['openapi.html']
@@ -20,8 +21,8 @@ export interface ApiDefinition {
       exchange: typeof routes['auth.github.exchange']
       complete: typeof routes['auth.github.complete']
     }
-    2Fa: {
-      verify: typeof routes['auth.2fa.verify']
+    twoFactor: {
+      verify: typeof routes['auth.two_factor.verify']
     }
   }
   profile: {
@@ -34,9 +35,9 @@ export interface ApiDefinition {
       unlink: typeof routes['profile.github.unlink']
       link: typeof routes['profile.github.link']
     }
-    2Fa: {
-      generate: typeof routes['profile.2fa.generate']
-      enable: typeof routes['profile.2fa.enable']
+    twoFactor: {
+      generate: typeof routes['profile.two_factor.generate']
+      enable: typeof routes['profile.two_factor.enable']
     }
     channelIdentities: {
       bind: typeof routes['profile.channel_identities.bind']

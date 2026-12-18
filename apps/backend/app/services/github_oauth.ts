@@ -169,7 +169,7 @@ export async function createGithubLoginChallenge(identity: {
 }
 
 export async function readGithubLoginChallenge(code: string) {
-  const normalizedCode = code.split('?')[0]
+  const normalizedCode = code.split('?')[0] ?? ''
   const now = DateTime.now()
   const challenge = await GithubLoginChallenge.query()
     .where('code_hash', codeHash(normalizedCode))

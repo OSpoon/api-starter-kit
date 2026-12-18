@@ -1,6 +1,5 @@
-import { apiRequest } from '@/lib/api'
 import { readItem } from '@/lib/api-types'
-import { buildListQuery } from '@/lib/list-query'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
 
 export interface SystemRole {
   id: number
@@ -74,8 +73,6 @@ export interface SystemPage<T> {
 export type SystemRoleOption = Pick<SystemRole, 'id' | 'code' | 'name'>
 export type SystemPermissionOption = Pick<SystemPermission, 'id' | 'code' | 'name' | 'groupName'>
 
-const authOptions = (token: string | null) => ({ token })
-
 export type SystemUserListFilters = {
   fullName?: string
   email?: string
@@ -88,17 +85,15 @@ export async function listSystemUsers(
   page = 1,
   filters: SystemUserListFilters = {}
 ) {
-  const extra: Record<string, string> = {}
-  if (filters.fullName?.trim()) extra.fullName = filters.fullName.trim()
-  if (filters.email?.trim()) extra.email = filters.email.trim()
-  if (filters.roleIds?.length) extra.roleIds = filters.roleIds.join(',')
-  if (filters.channels?.length) extra.channels = filters.channels.join(',')
-  return readItem(
-    await apiRequest<SystemPage<SystemUser>>(
-      `/api/v1/system/users?${buildListQuery(page, extra)}`,
-      authOptions(token)
-    )
+  const query: Record<string, string | number> = { page, limit: 20 }
+  if (filters.fullName?.trim()) query.fullName = filters.fullName.trim()
+  if (filters.email?.trim()) query.email = filters.email.trim()
+  if (filters.roleIds?.length) query.roleIds = filters.roleIds.join(',')
+  if (filters.channels?.length) query.channels = filters.channels.join(',')
+  const response = await unwrapTuyau(
+    tuyau.api.users.index({ query, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as SystemPage<SystemUser>)
 }
 
 export type SystemUserPayload = {
@@ -110,13 +105,10 @@ export type SystemUserPayload = {
 export type CreatedSystemUser = { user: SystemUser; initialPassword: string }
 
 export async function createSystemUser(token: string | null, payload: SystemUserPayload) {
-  return readItem(
-    await apiRequest<CreatedSystemUser>('/api/v1/system/users', {
-      ...authOptions(token),
-      method: 'POST',
-      body: JSON.stringify(payload),
-    })
+  const response = await unwrapTuyau(
+    tuyau.api.users.store({ body: payload, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as CreatedSystemUser)
 }
 
 export async function updateSystemUser(
@@ -124,31 +116,24 @@ export async function updateSystemUser(
   id: number,
   payload: SystemUserPayload
 ) {
-  return readItem(
-    await apiRequest<SystemUser>(`/api/v1/system/users/${id}`, {
-      ...authOptions(token),
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    })
+  const response = await unwrapTuyau(
+    tuyau.api.users.update({ params: { id }, body: payload, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as SystemUser)
 }
 
 export async function deleteSystemUser(token: string | null, id: number) {
-  return readItem(
-    await apiRequest<{ id: number; deleted: boolean }>(`/api/v1/system/users/${id}`, {
-      ...authOptions(token),
-      method: 'DELETE',
-    })
+  const response = await unwrapTuyau(
+    tuyau.api.userSecurity.destroy({ params: { id }, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as { id: number; deleted: boolean })
 }
 
 export async function resetSystemUserPassword(token: string | null, id: number) {
-  return readItem(
-    await apiRequest<{ id: number; initialPassword: string }>(
-      `/api/v1/system/users/${id}/reset-password`,
-      { ...authOptions(token), method: 'POST' }
-    )
+  const response = await unwrapTuyau(
+    tuyau.api.userSecurity.resetPassword({ params: { id }, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as { id: number; initialPassword: string })
 }
 
 export type SystemRoleListFilters = { code?: string; name?: string; description?: string }
@@ -158,35 +143,29 @@ export async function listSystemRoles(
   page = 1,
   filters: SystemRoleListFilters = {}
 ) {
-  const extra: Record<string, string> = {}
-  if (filters.code?.trim()) extra.code = filters.code.trim()
-  if (filters.name?.trim()) extra.name = filters.name.trim()
-  if (filters.description?.trim()) extra.description = filters.description.trim()
-  return readItem(
-    await apiRequest<SystemPage<SystemRole>>(
-      `/api/v1/system/roles?${buildListQuery(page, extra)}`,
-      authOptions(token)
-    )
+  const query: Record<string, string | number> = { page, limit: 20 }
+  if (filters.code?.trim()) query.code = filters.code.trim()
+  if (filters.name?.trim()) query.name = filters.name.trim()
+  if (filters.description?.trim()) query.description = filters.description.trim()
+  const response = await unwrapTuyau(
+    tuyau.api.roles.index({ query, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as SystemPage<SystemRole>)
 }
 
 export async function listSystemRoleCatalog(token: string | null) {
-  return readItem(
-    await apiRequest<SystemRoleOption[]>('/api/v1/system/roles/catalog', authOptions(token))
-  )
+  const response = await unwrapTuyau(tuyau.api.roles.catalog({ headers: tuyauAuthHeaders(token) }))
+  return readItem(response as unknown as SystemRoleOption[])
 }
 
 export async function createSystemRole(
   token: string | null,
   payload: { code: string; name: string; description: string; permissionIds: number[] }
 ) {
-  return readItem(
-    await apiRequest<SystemRole>('/api/v1/system/roles', {
-      ...authOptions(token),
-      method: 'POST',
-      body: JSON.stringify(payload),
-    })
+  const response = await unwrapTuyau(
+    tuyau.api.roles.store({ body: payload, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as SystemRole)
 }
 
 export async function updateSystemRole(
@@ -194,22 +173,17 @@ export async function updateSystemRole(
   id: number,
   payload: { name: string; description: string; permissionIds: number[] }
 ) {
-  return readItem(
-    await apiRequest<SystemRole>(`/api/v1/system/roles/${id}`, {
-      ...authOptions(token),
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    })
+  const response = await unwrapTuyau(
+    tuyau.api.roles.update({ params: { id }, body: payload, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as SystemRole)
 }
 
 export async function deleteSystemRole(token: string | null, id: number) {
-  return readItem(
-    await apiRequest<{ id: number; deleted: boolean }>(`/api/v1/system/roles/${id}`, {
-      ...authOptions(token),
-      method: 'DELETE',
-    })
+  const response = await unwrapTuyau(
+    tuyau.api.roles.destroy({ params: { id }, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as { id: number; deleted: boolean })
 }
 
 export type SystemPermissionListFilters = {
@@ -225,43 +199,37 @@ export async function listSystemPermissions(
   page = 1,
   filters: SystemPermissionListFilters = {}
 ) {
-  const extra: Record<string, string> = {}
-  if (filters.code?.trim()) extra.code = filters.code.trim()
-  if (filters.name?.trim()) extra.name = filters.name.trim()
-  if (filters.description?.trim()) extra.description = filters.description.trim()
-  if (filters.groupNames?.length) extra.groupNames = filters.groupNames.join(',')
-  else if (filters.groupName?.trim()) extra.groupName = filters.groupName.trim()
-  return readItem(
-    await apiRequest<SystemPage<SystemPermission>>(
-      `/api/v1/system/permissions?${buildListQuery(page, extra)}`,
-      authOptions(token)
-    )
+  const query: Record<string, string | number> = { page, limit: 20 }
+  if (filters.code?.trim()) query.code = filters.code.trim()
+  if (filters.name?.trim()) query.name = filters.name.trim()
+  if (filters.description?.trim()) query.description = filters.description.trim()
+  if (filters.groupNames?.length) query.groupNames = filters.groupNames.join(',')
+  else if (filters.groupName?.trim()) query.groupName = filters.groupName.trim()
+  const response = await unwrapTuyau(
+    tuyau.api.permissions.index({ query, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as SystemPage<SystemPermission>)
 }
 
 export async function listSystemPermissionCatalog(token: string | null) {
-  return readItem(
-    await apiRequest<SystemPermissionOption[]>(
-      '/api/v1/system/permissions/catalog',
-      authOptions(token)
-    )
+  const response = await unwrapTuyau(
+    tuyau.api.permissions.catalog({ headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as SystemPermissionOption[])
 }
 
 export async function listAuditLogs(token: string | null, page = 1, filters: AuditLogFilters = {}) {
-  const extra: Record<string, string> = {}
-  if (filters.action?.trim()) extra.action = filters.action.trim()
-  if (filters.targetType?.trim()) extra.targetType = filters.targetType.trim()
-  if (filters.targetId?.trim()) extra.targetId = filters.targetId.trim()
-  if (filters.actorName?.trim()) extra.actorName = filters.actorName.trim()
-  if (filters.actorEmail?.trim()) extra.actorEmail = filters.actorEmail.trim()
-  if (filters.source?.length) extra.source = filters.source.join(',')
-  if (filters.outcome?.length) extra.outcome = filters.outcome.join(',')
-  if (filters.actorType?.length) extra.actorType = filters.actorType.join(',')
-  return readItem(
-    await apiRequest<AuditLogPage>(
-      `/api/v1/system/audit-logs?${buildListQuery(page, extra)}`,
-      authOptions(token)
-    )
+  const query: Record<string, string | number> = { page, limit: 20 }
+  if (filters.action?.trim()) query.action = filters.action.trim()
+  if (filters.targetType?.trim()) query.targetType = filters.targetType.trim()
+  if (filters.targetId?.trim()) query.targetId = filters.targetId.trim()
+  if (filters.actorName?.trim()) query.actorName = filters.actorName.trim()
+  if (filters.actorEmail?.trim()) query.actorEmail = filters.actorEmail.trim()
+  if (filters.source?.length) query.source = filters.source.join(',')
+  if (filters.outcome?.length) query.outcome = filters.outcome.join(',')
+  if (filters.actorType?.length) query.actorType = filters.actorType.join(',')
+  const response = await unwrapTuyau(
+    tuyau.api.auditLogs.index({ query, headers: tuyauAuthHeaders(token) })
   )
+  return readItem(response as unknown as AuditLogPage)
 }

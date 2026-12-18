@@ -5,10 +5,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import App from './App.vue'
 import { permissionDirective } from './directives/permission'
 import i18n, { loadLocaleMessages } from './i18n'
+import { installUnauthorizedSessionHandler } from './lib/auth-session'
+import { installGlobalErrorMonitoring } from './lib/error-monitoring'
 import router from './router'
+import { useAuthStore } from './stores/auth'
 import { useSettingsStore } from './stores/settings'
 
 const app = createApp(App)
+installGlobalErrorMonitoring(app)
 
 // Create and explicitly activate Pinia before installing the router.
 // The router's beforeEach guard calls useAuthStore() during initial
@@ -16,6 +20,7 @@ const app = createApp(App)
 // even across the top-level await boundary below.
 const pinia = createPinia()
 setActivePinia(pinia)
+installUnauthorizedSessionHandler(router, useAuthStore())
 app.use(pinia)
 app.use(i18n)
 app.use(router)
