@@ -22,7 +22,7 @@
   "dependencies": {
     "@api-starter-kit/ai-chat-contract": "workspace:*",
     "@api-starter-kit/backend": "workspace:*",
-    "@codemirror/autocomplete": "^6.20.3",
+    "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.10.4",
     "@codemirror/lang-json": "^6.0.2",
     "@codemirror/lang-markdown": "^6.5.2",
