@@ -16,7 +16,7 @@
     "@api-starter-kit/backend": "workspace:*",
     "@capacitor/android": "^8.5.3",
     "@capacitor/camera": "^8.1.0",
-    "@capacitor/core": "^8.5.3",
+    "@capacitor/core": "^9.2.0",
     "@capacitor/ios": "^8.5.3",
     "@comark/vue": "^0.9.1",
     "@lucide/vue": "^1.21.0",
