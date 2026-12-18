@@ -36,7 +36,7 @@
     "vue-input-otp": "^0.3.2",
     "vue-router": "^5.1.0",
     "vue-sonner": "^2.0.9",
-    "zod": "3.25.76"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@plugin-web-update-notification/vite": "^2.1.3",
