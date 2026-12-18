@@ -119,7 +119,7 @@
     "typebox": "1.3.27",
     "yaml": "^2.9.0",
     "yauzl": "^3.4.0",
-    "zod": "3.25.76",
+    "zod": "4.6.6",
     "zod-to-json-schema": "3.25.2"
   },
   "hotHook": {
