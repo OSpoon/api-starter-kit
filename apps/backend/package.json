@@ -95,7 +95,7 @@
     "@earendil-works/pi-mcp": "1.7.0",
     "@earendil-works/pi-telemetry": "1.7.0",
     "@foadonis/openapi": "^1.0.1",
-    "@langchain/core": "^1.5.3",
+    "@langchain/core": "^1.5.5",
     "@langchain/langgraph": "^1.8.1",
     "@langchain/textsplitters": "^1.0.2",
     "@larksuiteoapi/node-sdk": "^1.73.0",
