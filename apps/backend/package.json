@@ -79,7 +79,7 @@
     "youch": "^4.1.1"
   },
   "dependencies": {
-    "@adonisjs/auth": "^10.1.0",
+    "@adonisjs/auth": "^10.1.1",
     "@adonisjs/bouncer": "^4.0.0",
     "@adonisjs/core": "^7.3.3",
     "@adonisjs/cors": "^3.0.0",
