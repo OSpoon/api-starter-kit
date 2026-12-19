@@ -43,7 +43,7 @@ overrides:
   semver: '>=7.8.6 <8'
   shell-quote: '>=1.11.0 <2'
   source-map-js: '>=1.2.2 <2'
-  tar: '>=7.5.24 <8'
+  tar: '>=8.0.2 <9'
   terser: '>=5.51.3 <6'
   vite: '>=8.1.7 <9'
   ws: '>=8.23.0 <9'
