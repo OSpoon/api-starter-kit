@@ -30,7 +30,7 @@
     "tailwind-merge": "^3.6.0",
     "vee-validate": "^4.15.1",
     "vue": "^3.5.45",
-    "vue-i18n": "^11.4.6",
+    "vue-i18n": "^11.4.22",
     "vue-input-otp": "^0.3.2",
     "vue-router": "^5.1.0",
     "vue-sonner": "^2.0.9"
@@ -41,7 +41,7 @@
     "@tsconfig/node24": "^24.0.4",
     "@vue/tsconfig": "^0.9.1",
     "typescript": "~6.0.3",
-    "vite": "^8.0.16",
+    "vite": "^8.1.7",
     "vue-tsc": "^3.3.5"
   },
   "engines": {
