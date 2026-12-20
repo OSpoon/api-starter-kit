@@ -1,14 +1,17 @@
 <script setup lang="ts" generic="TData, TValue">
-import { Badge } from '@api-starter-kit/ui/badge'
-import { Button } from '@api-starter-kit/ui/button'
-import { Checkbox } from '@api-starter-kit/ui/checkbox'
+import { usePreferredReducedMotion } from '@vueuse/core'
+import { computed, inject, ref, useSlots, useTemplateRef, watch, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Badge } from '../ui/badge'
+import { Button } from '../ui/button'
+import { Checkbox } from '../ui/checkbox'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from '@api-starter-kit/ui/dropdown-menu'
-import { useTablePreferences } from '@api-starter-kit/ui/lib/browser-preferences'
+} from '../ui/dropdown-menu'
+import { useTablePreferences } from '../../lib/browser-preferences'
 import {
   Pagination,
   PaginationContent,
@@ -16,22 +19,10 @@ import {
   PaginationItem,
   PaginationNext,
   PaginationPrevious,
-} from '@api-starter-kit/ui/pagination'
-import { Separator } from '@api-starter-kit/ui/separator'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@api-starter-kit/ui/table'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@api-starter-kit/ui/tooltip'
+} from '../ui/pagination'
+import { Separator } from '../ui/separator'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip'
 import { Check, Minus, Plus, RotateCcw, Search, SlidersHorizontal, X } from '@lucide/vue'
 import type {
   Column,
@@ -53,7 +44,7 @@ import {
 } from '@tanstack/vue-table'
 import type { Ref } from 'vue'
 
-import { listPageHeaderKey } from '@/components/common/list-page-context'
+import { listPageHeaderKey } from './list-page-context'
 
 type ServerPagination = {
   page: number

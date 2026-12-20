@@ -24,6 +24,7 @@
     "@api-starter-kit/ai-chat-contract": "workspace:*",
     "@api-starter-kit/api-client": "workspace:*",
     "@api-starter-kit/backend": "workspace:*",
+    "@api-starter-kit/nl2sql": "workspace:*",
     "@api-starter-kit/ui": "workspace:*",
     "@api-starter-kit/workbench-examples": "workspace:*",
     "@codemirror/autocomplete": "^6.20.3",

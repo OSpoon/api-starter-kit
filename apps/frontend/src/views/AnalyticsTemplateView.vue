@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { Button } from '@api-starter-kit/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
+import DataTable from '@api-starter-kit/ui/common/DataTable.vue'
 import { Progress } from '@api-starter-kit/ui/progress'
 import { Skeleton } from '@api-starter-kit/ui/skeleton'
 import { Download, RefreshCw } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { toast } from 'vue-sonner'
 
-import DataTable from '@/components/common/DataTable.vue'
 import AnalyticsPageTemplate from '@/components/templates/AnalyticsPageTemplate.vue'
 
 type EndpointMetric = { endpoint: string; requests: string; successRate: string; usage: number }

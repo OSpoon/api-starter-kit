@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import DataTable from '@api-starter-kit/ui/common/DataTable.vue'
+import DataTableFacetFilter from '@api-starter-kit/ui/common/DataTableFacetFilter.vue'
+import DataTableTextFilter from '@api-starter-kit/ui/common/DataTableTextFilter.vue'
 import {
   Dialog,
   DialogContent,
@@ -18,9 +21,6 @@ import type { ColumnDef } from '@tanstack/vue-table'
 import { h } from 'vue'
 import { toast } from 'vue-sonner'
 
-import DataTable from '@/components/common/DataTable.vue'
-import DataTableFacetFilter from '@/components/common/DataTableFacetFilter.vue'
-import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
 import {
   type AgentMcpCapabilities,
   type AgentMcpServer,

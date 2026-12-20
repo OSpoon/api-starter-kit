@@ -159,7 +159,8 @@
     "schema_builder": "Schema 构建器",
     "sql_editor": "SQL 编辑器",
     "markdown_editor": "Markdown 编辑器",
-    "sql_workspace": "SQL 工作区"
+    "sql_workspace": "SQL 工作区",
+    "nl2sql_data_sources": "数据连接"
   },
   "llm_config": {
     "chat_title": "对话模型",
@@ -802,6 +803,7 @@
         "search_knowledge": "检索文档内容",
         "search_knowledge_catalog": "查找知识文档",
         "run_ai_workflow": "执行工作流",
+        "query_nl2sql_datasource": "查询外部数据",
         "diagnose_my_access": "检查权限",
         "revoke_api_key": "吊销 API Key",
         "delete_api_key": "删除 API Key",
@@ -820,6 +822,9 @@
     },
     "permissions": {
       "dashboard:view": "查看仪表盘",
+      "nl2sql:read": "查看数据连接",
+      "nl2sql:manage": "管理数据连接",
+      "nl2sql:query": "查询外部数据",
       "api-keys:read": "查看 API Key",
       "api-keys:create": "创建 API Key",
       "api-keys:update": "修改 API Key",
@@ -1557,6 +1562,23 @@
         "catalog_searched": "查找知识文档",
         "searched": "检索文档内容"
       },
+      "nl2sql_data_source": {
+        "created": "创建数据连接",
+        "updated": "更新数据连接",
+        "deleted": "删除数据连接",
+        "tested": "测试数据连接",
+        "metadata_imported": "导入表结构与字段说明"
+      },
+      "ai_workflow": {
+        "created": "创建工作流",
+        "updated": "更新工作流",
+        "published": "发布工作流",
+        "rolled_back": "回滚工作流版本",
+        "deleted": "删除工作流"
+      },
+      "ai_workflow_run": {
+        "cancelled": "取消工作流运行"
+      },
       "agent": {
         "access_diagnosed": "AI 权限诊断",
         "pdf_attachment_read": "读取 PDF 附件",
@@ -1569,6 +1591,9 @@
         "query_executed": "AI 查询已执行",
         "query_rejected": "AI 查询已拒绝",
         "query_failed": "AI 查询失败",
+        "nl2sql_query_executed": "AI 外部数据查询已执行",
+        "nl2sql_query_rejected": "AI 外部数据查询已拒绝",
+        "nl2sql_query_failed": "AI 外部数据查询失败",
         "proposal_failed": "AI 操作失败",
         "proposal_expired": "AI 操作确认已过期",
         "proposal_cancelled": "AI 操作确认已取消",
@@ -1635,6 +1660,9 @@
       "knowledge_document": "知识文档",
       "knowledge_catalog": "知识目录",
       "knowledge_search": "知识文档检索",
+      "nl2sql_data_source": "数据连接",
+      "ai_workflow": "工作流",
+      "ai_workflow_run": "工作流运行",
       "authentication": "身份验证"
     }
   },
@@ -2587,5 +2615,73 @@
       "name_max": "工作流名称不能超过 120 个字符",
       "description_max": "描述不能超过 1000 个字符"
     }
+  },
+  "nl2sql": {
+    "title": "数据连接",
+    "description": "管理供 AI 助手只读问数的外部 PostgreSQL / MySQL 数据源（禁止连接主应用业务库）。",
+    "create_data_source": "新增数据源",
+    "edit_data_source": "编辑数据源",
+    "form_description": "配置外部只读数据库连接信息、表白名单与业务口径规则，凭据将加密存储。",
+    "name": "名称",
+    "name_placeholder": "例如：经营分析只读库",
+    "dialect": "数据库类型",
+    "host": "主机地址",
+    "port": "端口",
+    "database": "数据库名",
+    "schema": "Schema",
+    "username": "只读用户名",
+    "password": "密码",
+    "password_placeholder": "请输入数据库密码",
+    "password_keep_placeholder": "留空则保持原密码不变",
+    "table_allowlist": "表白名单（可选）",
+    "table_allowlist_placeholder": "逗号或换行分隔，例如：orders, customers（留空允许全部业务表）",
+    "domain_rules": "业务口径与规则（可选）",
+    "domain_rules_placeholder": "补充口径定义、枚举含义或常用筛选规则，将注入到 NL2SQL 提示词中",
+    "connection": "连接目标",
+    "status": "状态",
+    "status_active": "正常",
+    "status_error": "异常",
+    "last_tested_at": "最近测试",
+    "allowlist_count": "白名单 {count} 张表",
+    "empty": "暂未配置外部数据源，点击右上角新增后即可在 AI 助手中使用只读问数。",
+    "test_connection": "测试连接",
+    "inspect_schema": "刷新并查看表结构",
+    "test_success": "连接成功，发现 {count} 张表/视图",
+    "test_failed": "连接测试失败",
+    "schema_title": "{name} — 表结构概览",
+    "schema_count": "共发现 {count} 张可查询表/视图",
+    "schema_empty": "未发现可查询的表或视图",
+    "schema_failed": "刷新表结构失败",
+    "metadata_io_title": "表结构与字段说明（导出 / 导入）",
+    "metadata_io_desc": "导出当前数据源已配置的表与字段说明（.xlsx），修改后重新导入即可更新并生效。",
+    "metadata_file_label": "选择要导入的配置文件（.xlsx / .csv）",
+    "metadata_export_button": "导出",
+    "metadata_import_button": "导入",
+    "metadata_file_required": "请先选择要导入的 .xlsx 或 .csv 文件",
+    "metadata_export_ok": "表结构与字段说明已导出",
+    "metadata_export_failed": "导出表结构说明失败",
+    "metadata_import_ok": "已更新 {tables} 张表、{columns} 个字段说明",
+    "metadata_import_failed": "导入表结构说明失败",
+    "fetch_failed": "加载数据源列表失败",
+    "created_success": "数据源创建成功",
+    "updated_success": "数据源更新成功",
+    "save_failed": "保存数据源失败",
+    "delete_title": "删除数据源",
+    "delete_confirm": "确定要删除外部数据源「{name}」吗？删除后 AI 助手将无法再查询该数据源。",
+    "deleted_success": "数据源已删除",
+    "delete_failed": "删除数据源失败",
+    "validation": {
+      "name_required": "请输入数据源名称",
+      "host_required": "请输入主机地址",
+      "database_required": "请输入数据库名",
+      "username_required": "请输入只读用户名",
+      "name_too_long": "名称最多 120 个字符",
+      "host_too_long": "主机地址最多 255 个字符",
+      "port_invalid": "端口必须为 1–65535 之间的整数",
+      "database_too_long": "数据库名最多 255 个字符",
+      "username_too_long": "用户名最多 255 个字符"
+    },
+    "search_placeholder": "按名称、主机或库名筛选",
+    "schema_mysql_placeholder": "留空默认同数据库名"
   }
 }

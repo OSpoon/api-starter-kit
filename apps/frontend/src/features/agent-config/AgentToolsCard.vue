@@ -4,6 +4,7 @@ import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { Badge } from '@api-starter-kit/ui/badge'
 import { Button } from '@api-starter-kit/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
+import DataTable from '@api-starter-kit/ui/common/DataTable.vue'
 import FormDialogContent from '@api-starter-kit/ui/common/FormDialogContent.vue'
 import FormDialogFooter from '@api-starter-kit/ui/common/FormDialogFooter.vue'
 import { Dialog } from '@api-starter-kit/ui/dialog'
@@ -32,7 +33,6 @@ import { useForm } from 'vee-validate'
 import { toast } from 'vue-sonner'
 import { z } from 'zod'
 
-import DataTable from '@/components/common/DataTable.vue'
 import {
   type AgentOpenApiMethod,
   type AgentOpenApiToolConfiguration,

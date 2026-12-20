@@ -165,6 +165,14 @@ export type ScannedRoutes = {
     'ai_evaluations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_evaluations.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_evaluation_runs.run': { paramsTuple?: []; params?: {} }
+    'data_sources.index': { paramsTuple?: []; params?: {} }
+    'data_sources.store': { paramsTuple?: []; params?: {} }
+    'data_sources.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'data_sources.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'data_sources.test': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'data_sources.refresh_schema': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'data_sources.export_metadata': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'data_sources.import_metadata': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   GET: {
     'health.show': { paramsTuple?: []; params?: {} }
@@ -224,6 +232,8 @@ export type ScannedRoutes = {
     'ai_evaluation_runs.runs_index': { paramsTuple?: []; params?: {} }
     'ai_evaluation_runs.case_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_evaluation_runs.show_run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'data_sources.index': { paramsTuple?: []; params?: {} }
+    'data_sources.export_metadata': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   HEAD: {
     'health.show': { paramsTuple?: []; params?: {} }
@@ -283,6 +293,8 @@ export type ScannedRoutes = {
     'ai_evaluation_runs.runs_index': { paramsTuple?: []; params?: {} }
     'ai_evaluation_runs.case_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_evaluation_runs.show_run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'data_sources.index': { paramsTuple?: []; params?: {} }
+    'data_sources.export_metadata': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   POST: {
     'auth.signup': { paramsTuple?: []; params?: {} }
@@ -357,6 +369,10 @@ export type ScannedRoutes = {
     'ai_evaluations.import_conversation': { paramsTuple?: []; params?: {} }
     'ai_evaluations.store': { paramsTuple?: []; params?: {} }
     'ai_evaluation_runs.run': { paramsTuple?: []; params?: {} }
+    'data_sources.store': { paramsTuple?: []; params?: {} }
+    'data_sources.test': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'data_sources.refresh_schema': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'data_sources.import_metadata': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PUT: {
     'profile.profile.change_password': { paramsTuple?: []; params?: {} }
@@ -377,6 +393,7 @@ export type ScannedRoutes = {
     'ai_automation_management.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_workflows.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_evaluations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'data_sources.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   DELETE: {
     'api_keys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -391,6 +408,7 @@ export type ScannedRoutes = {
     'ai_automation_management.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_workflows.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_evaluations.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'data_sources.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PATCH: {
     'ai_chat.update_approval_mode': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

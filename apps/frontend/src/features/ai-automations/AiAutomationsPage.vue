@@ -4,6 +4,9 @@ import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { Badge, badgeToneClass } from '@api-starter-kit/ui/badge'
 import { Button } from '@api-starter-kit/ui/button'
 import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
+import DataTable from '@api-starter-kit/ui/common/DataTable.vue'
+import DataTableTextFilter from '@api-starter-kit/ui/common/DataTableTextFilter.vue'
+import ListPage from '@api-starter-kit/ui/common/ListPage.vue'
 import {
   Dialog,
   DialogContent,
@@ -24,9 +27,6 @@ import { useIntervalFn } from '@vueuse/core'
 import { h } from 'vue'
 import { toast } from 'vue-sonner'
 
-import DataTable from '@/components/common/DataTable.vue'
-import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
-import ListPage from '@/components/common/ListPage.vue'
 import { useRemoteList } from '@/composables/useRemoteList'
 import type {
   AiAutomation,

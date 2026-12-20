@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Input } from '@api-starter-kit/ui/input'
-import { Label } from '@api-starter-kit/ui/label'
+import { Input } from '../ui/input'
+import { Label } from '../ui/label'
 
 defineProps<{ id: string; label: string; placeholder: string }>()
 const value = defineModel<string>({ default: '' })

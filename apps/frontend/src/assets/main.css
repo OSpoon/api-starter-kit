@@ -2,8 +2,8 @@
 @import 'tw-animate-css';
 @import '@api-starter-kit/ui/styles.css';
 @import '@api-starter-kit/ai-chat/styles.css';
+@import '@api-starter-kit/nl2sql/styles.css';
 @import '@api-starter-kit/workbench-examples/styles.css';
-@import './data-table.css';
 
 @custom-variant dark (&:is(.dark *));
 

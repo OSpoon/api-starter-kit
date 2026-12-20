@@ -279,4 +279,14 @@ export interface ApiDefinition {
     showRun: typeof routes['ai_evaluation_runs.show_run']
     run: typeof routes['ai_evaluation_runs.run']
   }
+  dataSources: {
+    index: typeof routes['data_sources.index']
+    store: typeof routes['data_sources.store']
+    update: typeof routes['data_sources.update']
+    destroy: typeof routes['data_sources.destroy']
+    test: typeof routes['data_sources.test']
+    refreshSchema: typeof routes['data_sources.refresh_schema']
+    exportMetadata: typeof routes['data_sources.export_metadata']
+    importMetadata: typeof routes['data_sources.import_metadata']
+  }
 }

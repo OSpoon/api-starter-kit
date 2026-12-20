@@ -4,6 +4,9 @@ import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { Badge } from '@api-starter-kit/ui/badge'
 import { Button } from '@api-starter-kit/ui/button'
 import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
+import DataTable from '@api-starter-kit/ui/common/DataTable.vue'
+import DataTableTextFilter from '@api-starter-kit/ui/common/DataTableTextFilter.vue'
+import ListPage from '@api-starter-kit/ui/common/ListPage.vue'
 import { Label } from '@api-starter-kit/ui/label'
 import { formatDateTime } from '@api-starter-kit/ui/lib/format'
 import {
@@ -20,9 +23,6 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
-import DataTable from '@/components/common/DataTable.vue'
-import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
-import ListPage from '@/components/common/ListPage.vue'
 import AiWorkflowFormDialog from '@/features/ai-workflows/components/AiWorkflowFormDialog.vue'
 
 import {
