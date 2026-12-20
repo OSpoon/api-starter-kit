@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Check for newly introduced high/critical vulnerabilities
-        uses: actions/dependency-review-action@v4
+        uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
 
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6.0.10
+        uses: pnpm/action-setup@v6.1.1
 
       - name: Setup Node
         uses: actions/setup-node@v7
