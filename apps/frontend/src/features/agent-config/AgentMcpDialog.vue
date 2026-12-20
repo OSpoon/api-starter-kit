@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { Eye, EyeOff, Plus, Trash2 } from '@lucide/vue'
-
-import FormDialogContent from '@/components/common/FormDialogContent.vue'
-import FormDialogFooter from '@/components/common/FormDialogFooter.vue'
-import { Button } from '@/components/ui/button'
-import { Dialog } from '@/components/ui/dialog'
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
+import { Button } from '@api-starter-kit/ui/button'
+import FormDialogContent from '@api-starter-kit/ui/common/FormDialogContent.vue'
+import FormDialogFooter from '@api-starter-kit/ui/common/FormDialogFooter.vue'
+import { Dialog } from '@api-starter-kit/ui/dialog'
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@api-starter-kit/ui/form'
+import { Input } from '@api-starter-kit/ui/input'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
+} from '@api-starter-kit/ui/select'
+import { Eye, EyeOff, Plus, Trash2 } from '@lucide/vue'
+
 import {
   type AgentMcpDialogEmit,
   type AgentMcpDialogProps,

@@ -4,7 +4,10 @@ import { defineComponent, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import ErrorBoundary from '@/components/common/ErrorBoundary.vue'
-import { type ClientErrorReport, setClientErrorReporter } from '@/lib/error-monitoring'
+import {
+  type ClientErrorReport,
+  setClientErrorReporter,
+} from '@api-starter-kit/api-client/error-monitoring'
 
 const i18n = createI18n({
   legacy: false,

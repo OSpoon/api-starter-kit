@@ -1,3 +1,4 @@
+import { firstFormError } from '@api-starter-kit/ui/lib/form-validation'
 import { toTypedSchema } from '@vee-validate/zod'
 import { useFieldArray, useForm } from 'vee-validate'
 import { computed, ref } from 'vue'
@@ -12,7 +13,6 @@ import {
   keyValueRows,
   parseServerInput,
 } from '@/features/agent-config/mcpDialogFormConfig'
-import { firstFormError } from '@/lib/form-validation'
 
 export type AgentMcpDialogProps = {
   open: boolean

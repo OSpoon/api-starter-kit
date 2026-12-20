@@ -1,30 +1,4 @@
 <script setup lang="ts">
-import { Copy } from '@lucide/vue'
-import { toTypedSchema } from '@vee-validate/zod'
-import { useForm } from 'vee-validate'
-import { toast } from 'vue-sonner'
-import { z } from 'zod'
-
-import DescriptionActionRow from '@/components/common/DescriptionActionRow.vue'
-import FormDialogContent from '@/components/common/FormDialogContent.vue'
-import FormDialogFooter from '@/components/common/FormDialogFooter.vue'
-import SegmentedCodeInput from '@/components/common/SegmentedCodeInput.vue'
-import SettingsPageTemplate from '@/components/templates/SettingsPageTemplate.vue'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
 import {
   beginGithubLink,
   bindChannelIdentity,
@@ -35,15 +9,41 @@ import {
   unbindFeishuChannelIdentity,
   unbindWecomChannelIdentity,
   unlinkGithub,
-} from '@/features/account/api'
+} from '@api-starter-kit/api-client/account'
+import { PASSWORD_EXPIRY_DAYS, passwordDaysRemaining } from '@api-starter-kit/api-client/password'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Badge } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
+import FormDialogContent from '@api-starter-kit/ui/common/FormDialogContent.vue'
+import FormDialogFooter from '@api-starter-kit/ui/common/FormDialogFooter.vue'
+import SegmentedCodeInput from '@api-starter-kit/ui/common/SegmentedCodeInput.vue'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@api-starter-kit/ui/dialog'
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@api-starter-kit/ui/form'
+import { Input } from '@api-starter-kit/ui/input'
+import { Label } from '@api-starter-kit/ui/label'
+import { useCopyText } from '@api-starter-kit/ui/lib/clipboard'
+import { firstFormError } from '@api-starter-kit/ui/lib/form-validation'
+import { cn } from '@api-starter-kit/ui/lib/utils'
+import { Separator } from '@api-starter-kit/ui/separator'
+import { Copy } from '@lucide/vue'
+import { toTypedSchema } from '@vee-validate/zod'
+import { useForm } from 'vee-validate'
+import { toast } from 'vue-sonner'
+import { z } from 'zod'
+
+import DescriptionActionRow from '@/components/common/DescriptionActionRow.vue'
+import SettingsPageTemplate from '@/components/templates/SettingsPageTemplate.vue'
 import DingtalkIcon from '@/features/agent-config/components/DingtalkIcon.vue'
 import FeishuIcon from '@/features/agent-config/components/FeishuIcon.vue'
 import WecomIcon from '@/features/agent-config/components/WecomIcon.vue'
-import { useCopyText } from '@/lib/clipboard'
-import { firstFormError } from '@/lib/form-validation'
-import { PASSWORD_EXPIRY_DAYS, passwordDaysRemaining } from '@/lib/password'
-import { cn } from '@/lib/utils'
-import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const { copy: copyText } = useCopyText()

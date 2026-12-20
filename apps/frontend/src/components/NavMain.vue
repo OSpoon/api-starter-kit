@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import type { Component } from 'vue'
-
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -8,7 +6,8 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from '@/components/ui/sidebar'
+} from '@api-starter-kit/ui/sidebar'
+import type { Component } from 'vue'
 
 interface NavItem {
   title: string

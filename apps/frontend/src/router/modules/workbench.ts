@@ -1,3 +1,4 @@
+import { workbenchExampleHelpRoutes } from '@api-starter-kit/workbench-examples/routes'
 import {
   BookOpen,
   BrainCircuit,
@@ -243,12 +244,7 @@ const workbenchRootRoute = {
         permission: 'ai-workflows:read',
       },
     },
-    {
-      path: 'help/todo-board',
-      name: 'todo-board',
-      component: () => import('@/features/todo-board/TodoBoardPage.vue'),
-      meta: { title: 'todo_board.title', pageKind: 'utility' },
-    },
+    ...workbenchExampleHelpRoutes,
     {
       path: 'profile',
       name: 'profile',

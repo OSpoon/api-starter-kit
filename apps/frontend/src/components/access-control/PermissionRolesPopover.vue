@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { ShieldCheck } from '@lucide/vue'
-
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@api-starter-kit/ui/badge'
 import {
   Popover,
   PopoverContent,
@@ -9,7 +7,9 @@ import {
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
-} from '@/components/ui/popover'
+} from '@api-starter-kit/ui/popover'
+import { ShieldCheck } from '@lucide/vue'
+
 import type { SystemPermission } from '@/features/access-control/api'
 
 defineProps<{ permission: SystemPermission }>()

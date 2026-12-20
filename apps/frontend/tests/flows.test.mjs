@@ -21,21 +21,19 @@ const { validatePasswordChange } = await jiti.import(
   `${root}/src/features/account/change-password-form.ts`
 )
 const { streamAiAgentActionConfirmation, streamAiChatMessage } = await jiti.import(
-  `${root}/src/features/ai/api.ts`
+  '@api-starter-kit/ai-chat/api'
 )
 const { applyAiChatStreamEvent } = await jiti.import(
-  `${root}/src/features/ai/stream/ai_chat_stream_event_reducer.ts`
+  '@api-starter-kit/ai-chat/stream/ai_chat_stream_event_reducer'
 )
-const { useAiChatStream } = await jiti.import(
-  `${root}/src/features/ai/composables/useAiChatStream.ts`
-)
+const { useAiChatStream } = await jiti.import('@api-starter-kit/ai-chat/composables/useAiChatStream')
 const { computed, ref } = await jiti.import('vue')
-const { formatAiChatMessagesAsMarkdown } = await jiti.import(`${root}/src/features/ai/markdown.ts`)
+const { formatAiChatMessagesAsMarkdown } = await jiti.import('@api-starter-kit/ai-chat/markdown')
 const { hasAiChatAssistantFailure, hasAiChatConversationContent } = await jiti.import(
-  `${root}/src/features/ai/conversation-state.ts`
+  '@api-starter-kit/ai-chat/conversation-state'
 )
 const { didReachMessageScrollerStart } = await jiti.import(
-  `${root}/src/components/ui/message-scroller/useMessageScroller.ts`
+  '@api-starter-kit/ui/message-scroller/useMessageScroller'
 )
 const { buildListQuery } = await jiti.import(`${root}/src/lib/list-query.ts`)
 const { formatBackendLogLine } = await jiti.import(`${root}/src/features/backend-logs/format.ts`)

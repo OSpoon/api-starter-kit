@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import '@api-starter-kit/ui/styles.css';
 
 @source './';
-@source '../../frontend/src/components/ui';
 
 @theme inline {
   --color-background: var(--background);

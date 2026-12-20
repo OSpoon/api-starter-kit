@@ -1,29 +1,32 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, History, MoreHorizontal, Play } from '@lucide/vue'
-import type { ColumnDef } from '@tanstack/vue-table'
-import { useIntervalFn } from '@vueuse/core'
-import { h } from 'vue'
-import { toast } from 'vue-sonner'
-
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import DataTable from '@/components/common/DataTable.vue'
-import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
-import ListPage from '@/components/common/ListPage.vue'
-import { Badge, badgeToneClass } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { usePermission } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Badge, badgeToneClass } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@api-starter-kit/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@api-starter-kit/ui/dropdown-menu'
+import { formatDateTime } from '@api-starter-kit/ui/lib/format'
+import { ChevronLeft, ChevronRight, History, MoreHorizontal, Play } from '@lucide/vue'
+import type { ColumnDef } from '@tanstack/vue-table'
+import { useIntervalFn } from '@vueuse/core'
+import { h } from 'vue'
+import { toast } from 'vue-sonner'
+
+import DataTable from '@/components/common/DataTable.vue'
+import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
+import ListPage from '@/components/common/ListPage.vue'
 import { useRemoteList } from '@/composables/useRemoteList'
 import type {
   AiAutomation,
@@ -42,9 +45,6 @@ import {
   updateAiAutomation,
 } from '@/features/ai-automations/api'
 import AiAutomationFormDialog from '@/features/ai-automations/components/AiAutomationFormDialog.vue'
-import { formatDateTime } from '@/lib/format'
-import { usePermission } from '@/lib/permission'
-import { useAuthStore } from '@/stores/auth'
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()

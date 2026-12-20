@@ -1,7 +1,6 @@
+import { hasPermission, type PermissionRequirement } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import type { Directive } from 'vue'
-
-import { hasPermission, type PermissionRequirement } from '@/lib/permission'
-import { useAuthStore } from '@/stores/auth'
 
 function applyPermission(el: HTMLElement, binding: { value: PermissionRequirement; arg?: string }) {
   const allowed = hasPermission(useAuthStore().user?.permissions, binding.value)

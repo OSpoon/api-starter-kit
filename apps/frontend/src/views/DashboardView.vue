@@ -1,15 +1,15 @@
 <script setup lang="ts">
+import { usePermission } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Button } from '@api-starter-kit/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
+import PageShell from '@api-starter-kit/ui/common/PageShell.vue'
+import { Skeleton } from '@api-starter-kit/ui/skeleton'
 import { BookOpen, BrainCircuit, RefreshCw, UsersRound } from '@lucide/vue'
 import type { Component } from 'vue'
 
-import PageShell from '@/components/common/PageShell.vue'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
 import { type DashboardOverview, getDashboardOverview } from '@/features/dashboard/api'
 import DashboardTrendChart from '@/features/dashboard/components/DashboardTrendChart.vue'
-import { usePermission } from '@/lib/permission'
-import { useAuthStore } from '@/stores/auth'
 
 const { t, locale } = useI18n()
 const { can } = usePermission()

@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import type { Component } from 'vue'
-import type { RouteRecordNormalized } from 'vue-router'
-
-import AiChatLogo from '@/components/ai-chat/AiChatLogo.vue'
-import NavMain from '@/components/NavMain.vue'
-import NavUser from '@/components/NavUser.vue'
+import AiChatLogo from '@api-starter-kit/ai-chat/components/AiChatLogo.vue'
+import { hasPermission } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { useSettingsStore } from '@api-starter-kit/api-client/stores/settings'
 import {
   Sidebar,
   SidebarContent,
@@ -13,10 +11,12 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from '@/components/ui/sidebar'
-import { hasPermission } from '@/lib/permission'
-import { useAuthStore } from '@/stores/auth'
-import { useSettingsStore } from '@/stores/settings'
+} from '@api-starter-kit/ui/sidebar'
+import type { Component } from 'vue'
+import type { RouteRecordNormalized } from 'vue-router'
+
+import NavMain from '@/components/NavMain.vue'
+import NavUser from '@/components/NavUser.vue'
 
 withDefaults(
   defineProps<{

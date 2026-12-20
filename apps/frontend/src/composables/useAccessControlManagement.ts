@@ -1,3 +1,5 @@
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { useCopyText } from '@api-starter-kit/ui/lib/clipboard'
 import type { Ref } from 'vue'
 import { toast } from 'vue-sonner'
 
@@ -20,8 +22,6 @@ import {
   updateSystemRole,
   updateSystemUser,
 } from '@/features/access-control/api'
-import { useCopyText } from '@/lib/clipboard'
-import { useAuthStore } from '@/stores/auth'
 
 export type AccessControlMode = 'users' | 'roles' | 'permissions'
 export type ManagedUserPayload = { fullName: string; email: string; roleIds: number[] }

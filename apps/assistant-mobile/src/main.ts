@@ -1,7 +1,12 @@
+import '../../assistant-web/src/assets/main.css'
+
+import { registerAiChatNativeMediaBridge } from '@api-starter-kit/ai-chat/native-media'
+import { mountAssistantApp } from '@api-starter-kit/assistant-shell/mount'
 import { Camera, EncodingType } from '@capacitor/camera'
 import { Capacitor } from '@capacitor/core'
 
-import { registerAiChatNativeMediaBridge } from '@/features/ai/native-media'
+import App from '@/App.vue'
+import i18n, { loadLocaleMessages } from '@/i18n'
 
 function getPluginErrorCode(error: unknown) {
   return typeof error === 'object' && error !== null && 'code' in error ? error.code : null
@@ -54,4 +59,13 @@ if (Capacitor.isNativePlatform()) {
   })
 }
 
-await import('@assistant/main')
+await mountAssistantApp({
+  rootComponent: App,
+  i18n,
+  loadLocaleMessages,
+  accountViews: {
+    login: () => import('@/views/LoginView.vue'),
+    changePassword: () => import('@/views/ChangePasswordView.vue'),
+    profile: () => import('@/views/ProfileView.vue'),
+  },
+})

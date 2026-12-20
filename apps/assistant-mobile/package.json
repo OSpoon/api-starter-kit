@@ -12,8 +12,12 @@
     "cap:sync": "pnpm build && cap sync"
   },
   "dependencies": {
+    "@api-starter-kit/ai-chat": "workspace:*",
     "@api-starter-kit/ai-chat-contract": "workspace:*",
+    "@api-starter-kit/api-client": "workspace:*",
+    "@api-starter-kit/assistant-shell": "workspace:*",
     "@api-starter-kit/backend": "workspace:*",
+    "@api-starter-kit/ui": "workspace:*",
     "@capacitor/android": "^8.5.3",
     "@capacitor/camera": "^8.1.0",
     "@capacitor/core": "^8.5.3",

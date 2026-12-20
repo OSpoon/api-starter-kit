@@ -1,19 +1,19 @@
 <script setup lang="ts">
+import assistantLogo from '@api-starter-kit/ai-chat/assets/assistant-logo.svg'
+import { ApiError, apiUrl } from '@api-starter-kit/api-client/api'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { useSettingsStore } from '@api-starter-kit/api-client/stores/settings'
+import { Button } from '@api-starter-kit/ui/button'
+import { Checkbox } from '@api-starter-kit/ui/checkbox'
+import CardPageShell from '@api-starter-kit/ui/common/CardPageShell.vue'
+import SegmentedCodeInput from '@api-starter-kit/ui/common/SegmentedCodeInput.vue'
+import { Field, FieldGroup } from '@api-starter-kit/ui/field'
+import { Input } from '@api-starter-kit/ui/input'
+import { Separator } from '@api-starter-kit/ui/separator'
 import { BookOpen, Eye, EyeOff, Server, ShieldCheck, UsersRound } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 
-import assistantLogo from '@/assets/assistant-logo.svg'
-import CardPageShell from '@/components/common/CardPageShell.vue'
-import SegmentedCodeInput from '@/components/common/SegmentedCodeInput.vue'
 import TurnstileWidget from '@/components/common/TurnstileWidget.vue'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldGroup } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Separator } from '@/components/ui/separator'
-import { ApiError, apiUrl } from '@/lib/api'
-import { useAuthStore } from '@/stores/auth'
-import { useSettingsStore } from '@/stores/settings'
 
 const router = useRouter()
 const route = useRoute()

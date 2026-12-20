@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import CardPageShell from '@/components/common/CardPageShell.vue'
-import { Button } from '@/components/ui/button'
+import { Button } from '@api-starter-kit/ui/button'
+import CardPageShell from '@api-starter-kit/ui/common/CardPageShell.vue'
 
 const { t } = useI18n()
 </script>

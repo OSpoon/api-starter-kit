@@ -1,12 +1,6 @@
 <script setup lang="ts">
-import { toTypedSchema } from '@vee-validate/zod'
-import { useForm } from 'vee-validate'
-import type { Composer } from 'vue-i18n'
-import { toast } from 'vue-sonner'
-import { z } from 'zod'
-
-import FormDialogFooter from '@/components/common/FormDialogFooter.vue'
-import { Button } from '@/components/ui/button'
+import { Button } from '@api-starter-kit/ui/button'
+import FormDialogFooter from '@api-starter-kit/ui/common/FormDialogFooter.vue'
 import {
   FormControl,
   FormDescription,
@@ -14,16 +8,21 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
+} from '@api-starter-kit/ui/form'
+import { Input } from '@api-starter-kit/ui/input'
+import { firstFormError } from '@api-starter-kit/ui/lib/form-validation'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import { firstFormError } from '@/lib/form-validation'
+} from '@api-starter-kit/ui/select'
+import { toTypedSchema } from '@vee-validate/zod'
+import { useForm } from 'vee-validate'
+import type { Composer } from 'vue-i18n'
+import { toast } from 'vue-sonner'
+import { z } from 'zod'
 
 const props = defineProps<{
   open?: boolean

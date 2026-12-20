@@ -47,12 +47,24 @@ importers:
 
   apps/assistant-extension:
     dependencies:
+      '@api-starter-kit/ai-chat':
+        specifier: workspace:*
+        version: link:../../packages/ai-chat
       '@api-starter-kit/ai-chat-contract':
         specifier: workspace:*
         version: link:../../packages/ai-chat-contract
+      '@api-starter-kit/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@api-starter-kit/assistant-shell':
+        specifier: workspace:*
+        version: link:../../packages/assistant-shell
       '@api-starter-kit/backend':
         specifier: workspace:*
         version: link:../backend
+      '@api-starter-kit/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@comark/vue':
         specifier: ^0.9.1
         version: 0.9.1(vue@3.5.45(typescript@6.0.3))
@@ -168,12 +180,24 @@ importers:
 
   apps/assistant-mobile:
     dependencies:
+      '@api-starter-kit/ai-chat':
+        specifier: workspace:*
+        version: link:../../packages/ai-chat
       '@api-starter-kit/ai-chat-contract':
         specifier: workspace:*
         version: link:../../packages/ai-chat-contract
+      '@api-starter-kit/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@api-starter-kit/assistant-shell':
+        specifier: workspace:*
+        version: link:../../packages/assistant-shell
       '@api-starter-kit/backend':
         specifier: workspace:*
         version: link:../backend
+      '@api-starter-kit/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@capacitor/android':
         specifier: ^8.5.3
         version: 8.5.3(@capacitor/core@8.5.3)
@@ -259,12 +283,24 @@ importers:
 
   apps/assistant-web:
     dependencies:
+      '@api-starter-kit/ai-chat':
+        specifier: workspace:*
+        version: link:../../packages/ai-chat
       '@api-starter-kit/ai-chat-contract':
         specifier: workspace:*
         version: link:../../packages/ai-chat-contract
+      '@api-starter-kit/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@api-starter-kit/assistant-shell':
+        specifier: workspace:*
+        version: link:../../packages/assistant-shell
       '@api-starter-kit/backend':
         specifier: workspace:*
         version: link:../backend
+      '@api-starter-kit/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@comark/vue':
         specifier: ^0.9.1
         version: 0.9.1(vue@3.5.45(typescript@6.0.3))
@@ -320,6 +356,9 @@ importers:
         specifier: 3.25.76
         version: 3.25.76
     devDependencies:
+      '@api-starter-kit/local-https':
+        specifier: workspace:*
+        version: link:../../packages/local-https
       '@plugin-web-update-notification/vite':
         specifier: ^2.1.3
         version: 2.1.3(vite@8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.0))
@@ -401,6 +440,9 @@ importers:
       '@aparajita/capacitor-secure-storage':
         specifier: ^8.0.1
         version: 8.0.1
+      '@api-starter-kit/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@capacitor/android':
         specifier: ^8.5.3
         version: 8.5.3(@capacitor/core@8.5.3)
@@ -513,6 +555,9 @@ importers:
       '@api-starter-kit/ai-chat-contract':
         specifier: workspace:*
         version: link:../../packages/ai-chat-contract
+      '@api-starter-kit/local-https':
+        specifier: workspace:*
+        version: link:../../packages/local-https
       '@earendil-works/pi-agent-core':
         specifier: 1.7.0
         version: 1.7.0(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.8)(zod@3.25.76))(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.21.3)(zod@3.25.76)
@@ -676,12 +721,24 @@ importers:
 
   apps/frontend:
     dependencies:
+      '@api-starter-kit/ai-chat':
+        specifier: workspace:*
+        version: link:../../packages/ai-chat
       '@api-starter-kit/ai-chat-contract':
         specifier: workspace:*
         version: link:../../packages/ai-chat-contract
+      '@api-starter-kit/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@api-starter-kit/backend':
         specifier: workspace:*
         version: link:../backend
+      '@api-starter-kit/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@api-starter-kit/workbench-examples':
+        specifier: workspace:*
+        version: link:../../packages/workbench-examples
       '@codemirror/autocomplete':
         specifier: ^6.20.3
         version: 6.20.3
@@ -818,6 +875,9 @@ importers:
         specifier: 3.25.76
         version: 3.25.76
     devDependencies:
+      '@api-starter-kit/local-https':
+        specifier: workspace:*
+        version: link:../../packages/local-https
       '@playwright/test':
         specifier: ^1.66.0
         version: 1.66.0
@@ -903,7 +963,324 @@ importers:
         specifier: ^3.3.5
         version: 3.3.5(typescript@6.0.3)
 
+  packages/ai-chat:
+    dependencies:
+      '@api-starter-kit/ai-chat-contract':
+        specifier: workspace:*
+        version: link:../ai-chat-contract
+      '@api-starter-kit/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@api-starter-kit/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@comark/vue':
+        specifier: ^0.9.1
+        version: 0.9.1(vue@3.5.45(typescript@6.0.3))
+      '@lucide/vue':
+        specifier: ^1.21.0
+        version: 1.21.0(vue@3.5.45(typescript@6.0.3))
+      html-to-image:
+        specifier: ^1.11.13
+        version: 1.11.13
+      vue-sonner:
+        specifier: ^2.0.9
+        version: 2.1.0
+    devDependencies:
+      '@vue/tsconfig':
+        specifier: ^0.9.1
+        version: 0.9.1(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))
+      '@vueuse/core':
+        specifier: ^14.3.0
+        version: 14.3.0(vue@3.5.45(typescript@6.0.3))
+      pinia:
+        specifier: ^3.0.4
+        version: 3.0.4(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.0.16
+        version: 8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1)
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+      vue-i18n:
+        specifier: ^11.4.6
+        version: 11.4.6(vue@3.5.45(typescript@6.0.3))
+      vue-router:
+        specifier: ^5.1.0
+        version: 5.1.0(@rspack/core@2.2.3(@swc/helpers@0.5.23))(@vue/compiler-sfc@3.5.45)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3)))(rolldown@1.3.0)(vite@8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1))(vue@3.5.45(typescript@6.0.3))(webpack@5.111.1)
+      vue-tsc:
+        specifier: ^3.3.5
+        version: 3.3.5(typescript@6.0.3)
+
   packages/ai-chat-contract: {}
+
+  packages/api-client:
+    dependencies:
+      '@api-starter-kit/backend':
+        specifier: workspace:*
+        version: link:../../apps/backend
+      '@tuyau/core':
+        specifier: ^1.2.2
+        version: 1.2.2(@adonisjs/assembler@8.4.0(babel-plugin-macros@3.1.0)(typescript@6.0.3))(@adonisjs/core@7.3.4(@adonisjs/assembler@8.4.0(babel-plugin-macros@3.1.0)(typescript@6.0.3))(@vinejs/vine@4.4.0)(pino-pretty@13.2.0)(youch@4.1.1))
+    devDependencies:
+      '@vue/tsconfig':
+        specifier: ^0.9.1
+        version: 0.9.1(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))
+      pinia:
+        specifier: ^3.0.4
+        version: 3.0.4(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.0.16
+        version: 8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1)
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+      vue-router:
+        specifier: ^5.1.0
+        version: 5.1.0(@rspack/core@2.2.3(@swc/helpers@0.5.23))(@vue/compiler-sfc@3.5.45)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3)))(rolldown@1.3.0)(vite@8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1))(vue@3.5.45(typescript@6.0.3))(webpack@5.111.1)
+
+  packages/assistant-shell:
+    dependencies:
+      '@api-starter-kit/ai-chat':
+        specifier: workspace:*
+        version: link:../ai-chat
+      '@api-starter-kit/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@api-starter-kit/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@lucide/vue':
+        specifier: ^1.21.0
+        version: 1.21.0(vue@3.5.45(typescript@6.0.3))
+      '@tauri-apps/api':
+        specifier: ^2.13.0
+        version: 2.13.0
+      '@vee-validate/zod':
+        specifier: ^4.15.1
+        version: 4.15.1(vue@3.5.45(typescript@6.0.3))(zod@3.25.76)
+      vue-sonner:
+        specifier: ^2.0.9
+        version: 2.1.0
+      zod:
+        specifier: 3.25.76
+        version: 3.25.76
+    devDependencies:
+      '@types/chrome':
+        specifier: ^0.0.287
+        version: 0.0.287
+      '@vue/tsconfig':
+        specifier: ^0.9.1
+        version: 0.9.1(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))
+      '@vueuse/core':
+        specifier: ^14.3.0
+        version: 14.3.0(vue@3.5.45(typescript@6.0.3))
+      pinia:
+        specifier: ^3.0.4
+        version: 3.0.4(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vee-validate:
+        specifier: ^4.15.1
+        version: 4.15.1(vue@3.5.45(typescript@6.0.3))
+      vite:
+        specifier: ^8.0.16
+        version: 8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1)
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+      vue-i18n:
+        specifier: ^11.4.6
+        version: 11.4.6(vue@3.5.45(typescript@6.0.3))
+      vue-router:
+        specifier: ^5.1.0
+        version: 5.1.0(@rspack/core@2.2.3(@swc/helpers@0.5.23))(@vue/compiler-sfc@3.5.45)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3)))(rolldown@1.3.0)(vite@8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1))(vue@3.5.45(typescript@6.0.3))(webpack@5.111.1)
+      vue-tsc:
+        specifier: ^3.3.5
+        version: 3.3.5(typescript@6.0.3)
+
+  packages/local-https:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.13.2
+        version: 24.13.2
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+
+  packages/ui:
+    dependencies:
+      '@codemirror/commands':
+        specifier: ^6.10.4
+        version: 6.10.4
+      '@codemirror/state':
+        specifier: ^6.7.1
+        version: 6.7.1
+      '@codemirror/view':
+        specifier: ^6.43.6
+        version: 6.43.6
+      '@internationalized/date':
+        specifier: ^3.12.2
+        version: 3.12.2
+      '@lucide/vue':
+        specifier: ^1.21.0
+        version: 1.21.0(vue@3.5.45(typescript@6.0.3))
+      '@tanstack/vue-table':
+        specifier: ^8.21.3
+        version: 8.21.3(vue@3.5.45(typescript@6.0.3))
+      class-variance-authority:
+        specifier: ^0.7.1
+        version: 0.7.1
+      clsx:
+        specifier: ^2.1.1
+        version: 2.1.1
+      codemirror:
+        specifier: ^6.0.2
+        version: 6.0.2
+      embla-carousel-vue:
+        specifier: ^8.6.0
+        version: 8.6.0(vue@3.5.45(typescript@6.0.3))
+      reka-ui:
+        specifier: ^2.10.0
+        version: 2.10.0(vue@3.5.45(typescript@6.0.3))
+      tailwind-merge:
+        specifier: ^3.6.0
+        version: 3.6.0
+      vue-input-otp:
+        specifier: ^0.3.2
+        version: 0.3.2(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))
+      vue-sonner:
+        specifier: ^2.0.9
+        version: 2.1.0
+    devDependencies:
+      '@vue/tsconfig':
+        specifier: ^0.9.1
+        version: 0.9.1(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))
+      '@vueuse/core':
+        specifier: ^14.3.0
+        version: 14.3.0(vue@3.5.45(typescript@6.0.3))
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vee-validate:
+        specifier: ^4.15.1
+        version: 4.15.1(vue@3.5.45(typescript@6.0.3))
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+      vue-i18n:
+        specifier: ^11.4.6
+        version: 11.4.6(vue@3.5.45(typescript@6.0.3))
+      vue-tsc:
+        specifier: ^3.3.5
+        version: 3.3.5(typescript@6.0.3)
+
+  packages/workbench-examples:
+    dependencies:
+      '@api-starter-kit/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@codemirror/autocomplete':
+        specifier: ^6.20.3
+        version: 6.20.3
+      '@codemirror/commands':
+        specifier: ^6.10.4
+        version: 6.10.4
+      '@codemirror/lang-json':
+        specifier: ^6.0.2
+        version: 6.0.2
+      '@codemirror/lang-markdown':
+        specifier: ^6.5.2
+        version: 6.5.2
+      '@codemirror/lang-sql':
+        specifier: ^6.10.0
+        version: 6.10.0
+      '@codemirror/language':
+        specifier: ^6.12.4
+        version: 6.12.4
+      '@codemirror/state':
+        specifier: ^6.7.1
+        version: 6.7.1
+      '@codemirror/view':
+        specifier: ^6.43.6
+        version: 6.43.6
+      '@guolao/vue-monaco-editor':
+        specifier: ^1.6.0
+        version: 1.6.0(monaco-editor@0.56.0)(vue@3.5.45(typescript@6.0.3))
+      '@lezer/highlight':
+        specifier: ^1.2.3
+        version: 1.2.5
+      '@lucide/vue':
+        specifier: ^1.21.0
+        version: 1.21.0(vue@3.5.45(typescript@6.0.3))
+      '@vee-validate/zod':
+        specifier: ^4.15.1
+        version: 4.15.1(vue@3.5.45(typescript@6.0.3))(zod@3.25.76)
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: ^3.0.1
+        version: 3.0.1(ajv@8.20.0)
+      codemirror:
+        specifier: ^6.0.2
+        version: 6.0.2
+      dt-sql-parser:
+        specifier: ^4.5.0
+        version: 4.5.0(antlr4ng-cli@1.0.7)
+      jszip:
+        specifier: ^3.10.1
+        version: 3.10.2
+      monaco-editor:
+        specifier: ^0.56.0
+        version: 0.56.0
+      sql-formatter:
+        specifier: ^15.8.2
+        version: 15.8.2
+      vue-sonner:
+        specifier: ^2.0.9
+        version: 2.1.0
+      vuedraggable:
+        specifier: 4.1.0
+        version: 4.1.0(vue@3.5.45(typescript@6.0.3))
+      zod:
+        specifier: 3.25.76
+        version: 3.25.76
+    devDependencies:
+      '@vue/tsconfig':
+        specifier: ^0.9.1
+        version: 0.9.1(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))
+      '@vueuse/core':
+        specifier: ^14.3.0
+        version: 14.3.0(vue@3.5.45(typescript@6.0.3))
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vee-validate:
+        specifier: ^4.15.1
+        version: 4.15.1(vue@3.5.45(typescript@6.0.3))
+      vite:
+        specifier: ^8.0.16
+        version: 8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1)
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+      vue-i18n:
+        specifier: ^11.4.6
+        version: 11.4.6(vue@3.5.45(typescript@6.0.3))
+      vue-router:
+        specifier: ^5.1.0
+        version: 5.1.0(@rspack/core@2.2.3(@swc/helpers@0.5.23))(@vue/compiler-sfc@3.5.45)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3)))(rolldown@1.3.0)(vite@8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1))(vue@3.5.45(typescript@6.0.3))(webpack@5.111.1)
+      vue-tsc:
+        specifier: ^3.3.5
+        version: 3.3.5(typescript@6.0.3)
 
 packages:
 
@@ -17437,6 +17814,17 @@ snapshots:
       vite: 8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1)
       webpack: 5.111.1(postcss@8.5.15)
 
+  unplugin@3.2.0(@rspack/core@2.2.3(@swc/helpers@0.5.23))(rolldown@1.3.0)(vite@8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1))(webpack@5.111.1):
+    dependencies:
+      '@jridgewell/remapping': 2.3.5
+      picomatch: 4.0.4
+      webpack-virtual-modules: 0.6.2
+    optionalDependencies:
+      '@rspack/core': 2.2.3(@swc/helpers@0.5.23)
+      rolldown: 1.3.0
+      vite: 8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1)
+      webpack: 5.111.1
+
   untildify@4.0.0: {}
 
   update-browserslist-db@1.2.3(browserslist@4.28.4):
@@ -17623,7 +18011,6 @@ snapshots:
       less: 4.9.1
       terser: 5.51.2
       yaml: 2.9.1
-    optional: true
 
   vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(happy-dom@21.0.4)(vite@8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.0)):
     dependencies:
@@ -17762,6 +18149,40 @@ snapshots:
       scule: 1.3.0
       tinyglobby: 0.2.17
       unplugin: 3.2.0(@rspack/core@2.2.3(@swc/helpers@0.5.23))(rolldown@1.3.0)(vite@8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1))(webpack@5.111.1(postcss@8.5.15))
+      unplugin-utils: 0.3.2
+      vue: 3.5.45(typescript@6.0.3)
+      yaml: 2.9.0
+    optionalDependencies:
+      '@vue/compiler-sfc': 3.5.45
+      pinia: 3.0.4(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))
+      vite: 8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1)
+    transitivePeerDependencies:
+      - '@farmfe/core'
+      - '@rspack/core'
+      - bun-types-no-globals
+      - esbuild
+      - rolldown
+      - rollup
+      - unloader
+      - webpack
+
+  vue-router@5.1.0(@rspack/core@2.2.3(@swc/helpers@0.5.23))(@vue/compiler-sfc@3.5.45)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3)))(rolldown@1.3.0)(vite@8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1))(vue@3.5.45(typescript@6.0.3))(webpack@5.111.1):
+    dependencies:
+      '@babel/generator': 8.0.0
+      '@vue-macros/common': 3.1.2(vue@3.5.45(typescript@6.0.3))
+      '@vue/devtools-api': 8.1.3
+      ast-walker-scope: 0.9.0
+      chokidar: 5.0.0
+      json5: 2.2.3
+      local-pkg: 1.2.1
+      magic-string: 0.30.21
+      mlly: 1.8.2
+      muggle-string: 0.4.1
+      pathe: 2.0.3
+      picomatch: 4.0.4
+      scule: 1.3.0
+      tinyglobby: 0.2.17
+      unplugin: 3.2.0(@rspack/core@2.2.3(@swc/helpers@0.5.23))(rolldown@1.3.0)(vite@8.1.0(@types/node@24.13.2)(jiti@2.7.0)(less@4.9.1)(terser@5.51.2)(yaml@2.9.1))(webpack@5.111.1)
       unplugin-utils: 0.3.2
       vue: 3.5.45(typescript@6.0.3)
       yaml: 2.9.0

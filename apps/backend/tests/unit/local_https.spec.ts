@@ -3,21 +3,20 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { test } from '@japa/runner'
-
-import { listLanIpv4Addresses } from '#support/local_https/certificates'
+import { listLanIpv4Addresses } from '@api-starter-kit/local-https/certificates'
 import {
   createDevHttpsServerFactory,
   ensureDevHttps,
   listDevServerNetworkUrls,
   resolveDevServerLocalUrl,
-} from '#support/local_https/dev_server'
+} from '@api-starter-kit/local-https/dev-server'
 import {
   isDevHttpsEnabled,
   resolveDevHttpsEnv,
   resolveDevServerProtocol,
-} from '#support/local_https/env'
-import { createViteDevServer } from '#support/local_https/vite'
+} from '@api-starter-kit/local-https/env'
+import { createViteDevServer } from '@api-starter-kit/local-https/vite'
+import { test } from '@japa/runner'
 
 const BACKEND_ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const DEFAULT_KEY_PATH = resolve(BACKEND_ROOT, 'tmp/https/key.pem')

@@ -1,4 +1,4 @@
-import { isStrongPassword } from '@/lib/password'
+import { isStrongPassword } from '@api-starter-kit/api-client/password'
 
 export type ChangePasswordValidationMessage = 'fill_all' | 'password_mismatch' | 'password_weak'
 

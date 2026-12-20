@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import { toast } from 'vue-sonner'
-
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Badge } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@api-starter-kit/ui/dialog'
+import { formatDateTime } from '@api-starter-kit/ui/lib/format'
+import { toast } from 'vue-sonner'
+
 import type { AiEvaluationCase, AiEvaluationCaseHistoryItem } from '@/features/ai-evaluations/api'
 import { listAiEvaluationCaseHistory } from '@/features/ai-evaluations/api'
 import AiEvaluationCaseHistoryChart from '@/features/ai-evaluations/components/AiEvaluationCaseHistoryChart.vue'
-import { formatDateTime } from '@/lib/format'
-import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{
   evaluationCase: AiEvaluationCase | null

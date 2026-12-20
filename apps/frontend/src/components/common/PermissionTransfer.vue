@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { Button } from '@api-starter-kit/ui/button'
+import { Checkbox } from '@api-starter-kit/ui/checkbox'
+import { Input } from '@api-starter-kit/ui/input'
 import {
   ChevronDown,
   ChevronLeft,
@@ -8,10 +11,6 @@ import {
   Search,
   ShieldCheck,
 } from '@lucide/vue'
-
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 
 type PermissionOption = {
   id: number

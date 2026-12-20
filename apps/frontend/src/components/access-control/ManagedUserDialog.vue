@@ -1,12 +1,12 @@
 <script setup lang="ts">
+import { Button } from '@api-starter-kit/ui/button'
+import { Checkbox } from '@api-starter-kit/ui/checkbox'
+import FormDialogContent from '@api-starter-kit/ui/common/FormDialogContent.vue'
+import FormDialogFooter from '@api-starter-kit/ui/common/FormDialogFooter.vue'
+import { Input } from '@api-starter-kit/ui/input'
+import { Label } from '@api-starter-kit/ui/label'
 import { KeyRound } from '@lucide/vue'
 
-import FormDialogContent from '@/components/common/FormDialogContent.vue'
-import FormDialogFooter from '@/components/common/FormDialogFooter.vue'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import type { SystemRoleOption, SystemUser } from '@/features/access-control/api'
 
 const props = defineProps<{

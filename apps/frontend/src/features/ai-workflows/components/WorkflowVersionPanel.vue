@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import { Badge } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import { formatDateTime } from '@api-starter-kit/ui/lib/format'
 import { History, RotateCcw, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { formatDateTime } from '@/lib/format'
 
 import type { AiWorkflowVersionItem } from '../api'
 

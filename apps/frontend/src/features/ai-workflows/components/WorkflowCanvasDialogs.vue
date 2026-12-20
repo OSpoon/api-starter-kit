@@ -1,12 +1,6 @@
 <script setup lang="ts">
-import { Play, Rocket } from '@lucide/vue'
-import type { Node } from '@vue-flow/core'
-import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { toast } from 'vue-sonner'
-
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import { Button } from '@/components/ui/button'
+import { Button } from '@api-starter-kit/ui/button'
+import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
 import {
   Dialog,
   DialogContent,
@@ -14,11 +8,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
+} from '@api-starter-kit/ui/dialog'
+import { Input } from '@api-starter-kit/ui/input'
+import { Label } from '@api-starter-kit/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@api-starter-kit/ui/select'
+import { Textarea } from '@api-starter-kit/ui/textarea'
+import { Play, Rocket } from '@lucide/vue'
+import type { Node } from '@vue-flow/core'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { toast } from 'vue-sonner'
 
 import type { WorkflowInputField } from '../api'
 import type { ExpandableNodeField } from '../composables/workflowGraphUtils'

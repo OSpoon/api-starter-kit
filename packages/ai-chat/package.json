@@ -1,0 +1,54 @@
+{
+  "name": "@api-starter-kit/ai-chat",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css",
+    "./api": "./src/api.ts",
+    "./types": "./src/types.ts",
+    "./native-media": "./src/native-media.ts",
+    "./conversation-state": "./src/conversation-state.ts",
+    "./markdown": "./src/markdown.ts",
+    "./message-image": "./src/message-image.ts",
+    "./speech-text": "./src/speech-text.ts",
+    "./stream/ai_chat_stream_event_reducer": "./src/stream/ai_chat_stream_event_reducer.ts",
+    "./composables/*": "./src/composables/*.ts",
+    "./components/*.vue": "./src/components/*.vue",
+    "./components/*": "./src/components/*.ts",
+    "./assets/*": "./src/assets/*"
+  },
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit",
+    "format": "prettier --write --config ../../prettier.config.cjs --ignore-path ../../.prettierignore .",
+    "format:check": "prettier --check --config ../../prettier.config.cjs --ignore-path ../../.prettierignore ."
+  },
+  "peerDependencies": {
+    "@vueuse/core": "^14.3.0",
+    "pinia": "^3.0.4",
+    "vue": "^3.5.45",
+    "vue-i18n": "^11.4.6",
+    "vue-router": "^5.1.0"
+  },
+  "dependencies": {
+    "@api-starter-kit/ai-chat-contract": "workspace:*",
+    "@api-starter-kit/api-client": "workspace:*",
+    "@api-starter-kit/ui": "workspace:*",
+    "@comark/vue": "^0.9.1",
+    "@lucide/vue": "^1.21.0",
+    "html-to-image": "^1.11.13",
+    "vue-sonner": "^2.0.9"
+  },
+  "devDependencies": {
+    "@vue/tsconfig": "^0.9.1",
+    "@vueuse/core": "^14.3.0",
+    "pinia": "^3.0.4",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16",
+    "vue": "^3.5.45",
+    "vue-i18n": "^11.4.6",
+    "vue-router": "^5.1.0",
+    "vue-tsc": "^3.3.5"
+  }
+}

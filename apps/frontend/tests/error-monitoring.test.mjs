@@ -6,7 +6,7 @@ import { createJiti } from 'jiti'
 const root = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
 const jiti = createJiti(import.meta.url, { alias: { '@': `${root}/src` } })
 const { reportClientError, setClientErrorReporter } = await jiti.import(
-  `${root}/src/lib/error-monitoring.ts`
+  '@api-starter-kit/api-client/error-monitoring'
 )
 
 test('normalizes errors and rate-limits burst reports', () => {

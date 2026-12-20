@@ -1,12 +1,12 @@
+import { isPasswordExpired } from '@api-starter-kit/api-client/password'
+import { hasPermission } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { createRouter, createWebHistory } from 'vue-router'
 
-import { isPasswordExpired } from '@/lib/password'
-import { hasPermission } from '@/lib/permission'
 import { accountRoutes } from '@/router/modules/account'
 import { publicRoutes } from '@/router/modules/public'
 import { workbenchPermissionRoutes, workbenchRoutes } from '@/router/modules/workbench'
 import { findFirstAccessibleRoute } from '@/router/route-access'
-import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),

@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import { Badge } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import { Input } from '@api-starter-kit/ui/input'
+import { Label } from '@api-starter-kit/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@api-starter-kit/ui/select'
+import { Textarea } from '@api-starter-kit/ui/textarea'
 import {
   AlertCircle,
   Braces,
@@ -21,12 +27,6 @@ import { Handle, Position } from '@vue-flow/core'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
 import type {
   WorkflowInputField,
   WorkflowNodeType,

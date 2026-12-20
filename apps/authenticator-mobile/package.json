@@ -14,6 +14,7 @@
     "cap:sync": "pnpm build && cap sync"
   },
   "dependencies": {
+    "@api-starter-kit/ui": "workspace:*",
     "@aparajita/capacitor-biometric-auth": "^10.0.0",
     "@aparajita/capacitor-secure-storage": "^8.0.1",
     "@capacitor/android": "^8.5.3",

@@ -1,4 +1,15 @@
 <script setup lang="ts">
+import assistantLogo from '@api-starter-kit/ai-chat/assets/assistant-logo.svg'
+import { useSettingsStore } from '@api-starter-kit/api-client/stores/settings'
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@api-starter-kit/ui/accordion'
+import { Button } from '@api-starter-kit/ui/button'
+import PageShell from '@api-starter-kit/ui/common/PageShell.vue'
+import { setStoredLocale } from '@api-starter-kit/ui/lib/browser-preferences'
 import {
   ArrowDown,
   ArrowRight,
@@ -25,18 +36,7 @@ import {
 } from '@lucide/vue'
 import { useTitle } from '@vueuse/core'
 
-import assistantLogo from '@/assets/assistant-logo.svg'
-import PageShell from '@/components/common/PageShell.vue'
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion'
-import { Button } from '@/components/ui/button'
 import { loadLocaleMessages } from '@/i18n'
-import { setStoredLocale } from '@/lib/browser-preferences'
-import { useSettingsStore } from '@/stores/settings'
 
 const { t, locale } = useI18n()
 const settings = useSettingsStore()

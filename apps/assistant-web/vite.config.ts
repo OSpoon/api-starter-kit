@@ -9,9 +9,11 @@ import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
-import { createViteDevServer } from '../backend/app/support/local_https/vite'
+import { createViteDevServer } from '@api-starter-kit/local-https/vite'
 
 const frontendSource = fileURLToPath(new URL('../frontend/src', import.meta.url))
+const uiSource = fileURLToPath(new URL('../../packages/ui/src', import.meta.url))
+const aiChatSource = fileURLToPath(new URL('../../packages/ai-chat/src', import.meta.url))
 
 export default defineConfig(({ command }) => ({
   plugins: [
@@ -33,7 +35,7 @@ export default defineConfig(({ command }) => ({
       dts: false,
     }),
     Components({
-      dirs: [`${frontendSource}/components/ai-chat`, `${frontendSource}/components/ui`],
+      dirs: [`${aiChatSource}/components`, `${uiSource}/components/ui`],
       dts: 'src/components.d.ts',
     }),
   ],

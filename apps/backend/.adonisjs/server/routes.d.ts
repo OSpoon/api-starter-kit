@@ -23,10 +23,6 @@ export type ScannedRoutes = {
     'profile.two_factor.generate': { paramsTuple?: []; params?: {} }
     'profile.two_factor.enable': { paramsTuple?: []; params?: {} }
     'profile.profile.disable_two_factor': { paramsTuple?: []; params?: {} }
-    'profile.channel_identities.bind': { paramsTuple?: []; params?: {} }
-    'profile.channel_identities.unbind_wecom': { paramsTuple?: []; params?: {} }
-    'profile.channel_identities.unbind_feishu': { paramsTuple?: []; params?: {} }
-    'profile.channel_identities.unbind_dingtalk': { paramsTuple?: []; params?: {} }
     'profile.access_tokens.destroy': { paramsTuple?: []; params?: {} }
     'profile.github.link': { paramsTuple?: []; params?: {} }
     'dashboard.overview': { paramsTuple?: []; params?: {} }
@@ -34,71 +30,6 @@ export type ScannedRoutes = {
     'api_keys.store': { paramsTuple?: []; params?: {} }
     'api_keys.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api_keys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluations.index': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.runs_index': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.case_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluation_runs.show_run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluations.import_conversation': { paramsTuple?: []; params?: {} }
-    'ai_evaluations.store': { paramsTuple?: []; params?: {} }
-    'ai_evaluations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluations.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluation_runs.run': { paramsTuple?: []; params?: {} }
-    'ai_automations.index': { paramsTuple?: []; params?: {} }
-    'ai_automations.preview': { paramsTuple?: []; params?: {} }
-    'ai_automation_runs.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_automation_management.store': { paramsTuple?: []; params?: {} }
-    'ai_automation_management.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_automation_management.set_enabled': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_automation_management.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_automation_runs.run_now': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.index': { paramsTuple?: []; params?: {} }
-    'ai_workflows.tools': { paramsTuple?: []; params?: {} }
-    'ai_workflows.store': { paramsTuple?: []; params?: {} }
-    'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.publish': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.rollback': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.resume_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
-    'ai_workflows.cancel_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
-    'llm-config.legacy.show': { paramsTuple?: []; params?: {} }
-    'llm-config.legacy.update': { paramsTuple?: []; params?: {} }
-    'llm-config.legacy.test': { paramsTuple?: []; params?: {} }
-    'agent_configurations.show': { paramsTuple?: []; params?: {} }
-    'agent_configurations.update_configuration': { paramsTuple?: []; params?: {} }
-    'agent_configurations.update_mineru_configuration': { paramsTuple?: []; params?: {} }
-    'agent-config.llm.show': { paramsTuple?: []; params?: {} }
-    'agent-config.llm.tts-reference-audio': { paramsTuple?: []; params?: {} }
-    'agent-config.llm.update': { paramsTuple?: []; params?: {} }
-    'agent-config.llm.update-tts': { paramsTuple?: []; params?: {} }
-    'agent-config.llm.test': { paramsTuple?: []; params?: {} }
-    'agent_skills.skills': { paramsTuple?: []; params?: {} }
-    'agent_extensions.extensions': { paramsTuple?: []; params?: {} }
-    'agent_extensions.install_extension': { paramsTuple?: []; params?: {} }
-    'agent_extensions.remove_extension': { paramsTuple?: []; params?: {} }
-    'agent_skills.install_skills': { paramsTuple?: []; params?: {} }
-    'agent_skills.install_skill_zip': { paramsTuple?: []; params?: {} }
-    'agent_skills.update_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
-    'agent_skills.remove_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
-    'agent_mcp_configurations.mcp_servers': { paramsTuple?: []; params?: {} }
-    'agent_mcp_configurations.mcp_configuration': { paramsTuple?: []; params?: {} }
-    'agent_mcp_configurations.update_mcp_configuration': { paramsTuple?: []; params?: {} }
-    'agent_mcp_configurations.update_mcp_server': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'agent_mcp_tools.update_mcp_tool_execution_mode': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'agent_mcp_tools.discover_mcp_tools': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'im_configurations.index': { paramsTuple?: []; params?: {} }
-    'im_configurations.store': { paramsTuple?: []; params?: {} }
-    'im_configurations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'knowledge_documents.index': { paramsTuple?: []; params?: {} }
-    'knowledge_document_ingestion.metadata_preview': { paramsTuple?: []; params?: {} }
-    'knowledge_document_ingestion.store': { paramsTuple?: []; params?: {} }
-    'knowledge_document_ingestion.store_batch': { paramsTuple?: []; params?: {} }
-    'knowledge_documents.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'knowledge_documents.reindex': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'knowledge_documents.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'system_status.show': { paramsTuple?: []; params?: {} }
     'system_status.ai_overview': { paramsTuple?: []; params?: {} }
     'backend_logs.live': { paramsTuple?: []; params?: {} }
@@ -117,6 +48,13 @@ export type ScannedRoutes = {
     'audit_logs.index': { paramsTuple?: []; params?: {} }
     'media_images.upload': { paramsTuple?: []; params?: {} }
     'media_images.show': { paramsTuple: [ParamValue]; params: {'fileName': ParamValue} }
+    'profile.channel_identities.bind': { paramsTuple?: []; params?: {} }
+    'profile.channel_identities.unbind_wecom': { paramsTuple?: []; params?: {} }
+    'profile.channel_identities.unbind_feishu': { paramsTuple?: []; params?: {} }
+    'profile.channel_identities.unbind_dingtalk': { paramsTuple?: []; params?: {} }
+    'im_configurations.index': { paramsTuple?: []; params?: {} }
+    'im_configurations.store': { paramsTuple?: []; params?: {} }
+    'im_configurations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat_support.skills': { paramsTuple?: []; params?: {} }
     'ai_chat.index': { paramsTuple?: []; params?: {} }
     'ai_chat_support.usage': { paramsTuple?: []; params?: {} }
@@ -165,6 +103,68 @@ export type ScannedRoutes = {
     'embed.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'embed.ai_chat.ai_chat_confirmation.cancel_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'embed.ai_chat.ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'llm-config.legacy.show': { paramsTuple?: []; params?: {} }
+    'llm-config.legacy.update': { paramsTuple?: []; params?: {} }
+    'llm-config.legacy.test': { paramsTuple?: []; params?: {} }
+    'agent_configurations.show': { paramsTuple?: []; params?: {} }
+    'agent_configurations.update_configuration': { paramsTuple?: []; params?: {} }
+    'agent_configurations.update_mineru_configuration': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.show': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.tts-reference-audio': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.update': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.update-tts': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.test': { paramsTuple?: []; params?: {} }
+    'agent_skills.skills': { paramsTuple?: []; params?: {} }
+    'agent_extensions.extensions': { paramsTuple?: []; params?: {} }
+    'agent_extensions.install_extension': { paramsTuple?: []; params?: {} }
+    'agent_extensions.remove_extension': { paramsTuple?: []; params?: {} }
+    'agent_skills.install_skills': { paramsTuple?: []; params?: {} }
+    'agent_skills.install_skill_zip': { paramsTuple?: []; params?: {} }
+    'agent_skills.update_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
+    'agent_skills.remove_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
+    'agent_mcp_configurations.mcp_servers': { paramsTuple?: []; params?: {} }
+    'agent_mcp_configurations.mcp_configuration': { paramsTuple?: []; params?: {} }
+    'agent_mcp_configurations.update_mcp_configuration': { paramsTuple?: []; params?: {} }
+    'agent_mcp_configurations.update_mcp_server': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent_mcp_tools.update_mcp_tool_execution_mode': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent_mcp_tools.discover_mcp_tools': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'knowledge_documents.index': { paramsTuple?: []; params?: {} }
+    'knowledge_document_ingestion.metadata_preview': { paramsTuple?: []; params?: {} }
+    'knowledge_document_ingestion.store': { paramsTuple?: []; params?: {} }
+    'knowledge_document_ingestion.store_batch': { paramsTuple?: []; params?: {} }
+    'knowledge_documents.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'knowledge_documents.reindex': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'knowledge_documents.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_automations.index': { paramsTuple?: []; params?: {} }
+    'ai_automations.preview': { paramsTuple?: []; params?: {} }
+    'ai_automation_runs.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_automation_management.store': { paramsTuple?: []; params?: {} }
+    'ai_automation_management.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_automation_management.set_enabled': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_automation_management.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_automation_runs.run_now': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.index': { paramsTuple?: []; params?: {} }
+    'ai_workflows.tools': { paramsTuple?: []; params?: {} }
+    'ai_workflows.store': { paramsTuple?: []; params?: {} }
+    'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.publish': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.rollback': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.resume_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
+    'ai_workflows.cancel_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
+    'ai_evaluations.index': { paramsTuple?: []; params?: {} }
+    'ai_evaluation_runs.runs_index': { paramsTuple?: []; params?: {} }
+    'ai_evaluation_runs.case_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_evaluation_runs.show_run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_evaluations.import_conversation': { paramsTuple?: []; params?: {} }
+    'ai_evaluations.store': { paramsTuple?: []; params?: {} }
+    'ai_evaluations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_evaluations.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_evaluation_runs.run': { paramsTuple?: []; params?: {} }
   }
   GET: {
     'health.show': { paramsTuple?: []; params?: {} }
@@ -178,27 +178,6 @@ export type ScannedRoutes = {
     'profile.profile.show': { paramsTuple?: []; params?: {} }
     'dashboard.overview': { paramsTuple?: []; params?: {} }
     'api_keys.index': { paramsTuple?: []; params?: {} }
-    'ai_evaluations.index': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.runs_index': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.case_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluation_runs.show_run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_automations.index': { paramsTuple?: []; params?: {} }
-    'ai_automation_runs.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.index': { paramsTuple?: []; params?: {} }
-    'ai_workflows.tools': { paramsTuple?: []; params?: {} }
-    'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'llm-config.legacy.show': { paramsTuple?: []; params?: {} }
-    'agent_configurations.show': { paramsTuple?: []; params?: {} }
-    'agent-config.llm.show': { paramsTuple?: []; params?: {} }
-    'agent-config.llm.tts-reference-audio': { paramsTuple?: []; params?: {} }
-    'agent_skills.skills': { paramsTuple?: []; params?: {} }
-    'agent_extensions.extensions': { paramsTuple?: []; params?: {} }
-    'agent_mcp_configurations.mcp_servers': { paramsTuple?: []; params?: {} }
-    'agent_mcp_configurations.mcp_configuration': { paramsTuple?: []; params?: {} }
-    'im_configurations.index': { paramsTuple?: []; params?: {} }
-    'knowledge_documents.index': { paramsTuple?: []; params?: {} }
     'system_status.show': { paramsTuple?: []; params?: {} }
     'system_status.ai_overview': { paramsTuple?: []; params?: {} }
     'backend_logs.live': { paramsTuple?: []; params?: {} }
@@ -209,6 +188,7 @@ export type ScannedRoutes = {
     'permissions.index': { paramsTuple?: []; params?: {} }
     'audit_logs.index': { paramsTuple?: []; params?: {} }
     'media_images.show': { paramsTuple: [ParamValue]; params: {'fileName': ParamValue} }
+    'im_configurations.index': { paramsTuple?: []; params?: {} }
     'ai_chat_support.skills': { paramsTuple?: []; params?: {} }
     'ai_chat.index': { paramsTuple?: []; params?: {} }
     'ai_chat_support.usage': { paramsTuple?: []; params?: {} }
@@ -224,6 +204,26 @@ export type ScannedRoutes = {
     'embed.ai_chat.ai_chat_support.usage': { paramsTuple?: []; params?: {} }
     'embed.ai_chat.ai_chat.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat_messages.show_message_image': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'messageId': ParamValue} }
+    'llm-config.legacy.show': { paramsTuple?: []; params?: {} }
+    'agent_configurations.show': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.show': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.tts-reference-audio': { paramsTuple?: []; params?: {} }
+    'agent_skills.skills': { paramsTuple?: []; params?: {} }
+    'agent_extensions.extensions': { paramsTuple?: []; params?: {} }
+    'agent_mcp_configurations.mcp_servers': { paramsTuple?: []; params?: {} }
+    'agent_mcp_configurations.mcp_configuration': { paramsTuple?: []; params?: {} }
+    'knowledge_documents.index': { paramsTuple?: []; params?: {} }
+    'ai_automations.index': { paramsTuple?: []; params?: {} }
+    'ai_automation_runs.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.index': { paramsTuple?: []; params?: {} }
+    'ai_workflows.tools': { paramsTuple?: []; params?: {} }
+    'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_evaluations.index': { paramsTuple?: []; params?: {} }
+    'ai_evaluation_runs.runs_index': { paramsTuple?: []; params?: {} }
+    'ai_evaluation_runs.case_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_evaluation_runs.show_run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   HEAD: {
     'health.show': { paramsTuple?: []; params?: {} }
@@ -237,27 +237,6 @@ export type ScannedRoutes = {
     'profile.profile.show': { paramsTuple?: []; params?: {} }
     'dashboard.overview': { paramsTuple?: []; params?: {} }
     'api_keys.index': { paramsTuple?: []; params?: {} }
-    'ai_evaluations.index': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.runs_index': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.case_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluation_runs.show_run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_automations.index': { paramsTuple?: []; params?: {} }
-    'ai_automation_runs.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.index': { paramsTuple?: []; params?: {} }
-    'ai_workflows.tools': { paramsTuple?: []; params?: {} }
-    'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'llm-config.legacy.show': { paramsTuple?: []; params?: {} }
-    'agent_configurations.show': { paramsTuple?: []; params?: {} }
-    'agent-config.llm.show': { paramsTuple?: []; params?: {} }
-    'agent-config.llm.tts-reference-audio': { paramsTuple?: []; params?: {} }
-    'agent_skills.skills': { paramsTuple?: []; params?: {} }
-    'agent_extensions.extensions': { paramsTuple?: []; params?: {} }
-    'agent_mcp_configurations.mcp_servers': { paramsTuple?: []; params?: {} }
-    'agent_mcp_configurations.mcp_configuration': { paramsTuple?: []; params?: {} }
-    'im_configurations.index': { paramsTuple?: []; params?: {} }
-    'knowledge_documents.index': { paramsTuple?: []; params?: {} }
     'system_status.show': { paramsTuple?: []; params?: {} }
     'system_status.ai_overview': { paramsTuple?: []; params?: {} }
     'backend_logs.live': { paramsTuple?: []; params?: {} }
@@ -268,6 +247,7 @@ export type ScannedRoutes = {
     'permissions.index': { paramsTuple?: []; params?: {} }
     'audit_logs.index': { paramsTuple?: []; params?: {} }
     'media_images.show': { paramsTuple: [ParamValue]; params: {'fileName': ParamValue} }
+    'im_configurations.index': { paramsTuple?: []; params?: {} }
     'ai_chat_support.skills': { paramsTuple?: []; params?: {} }
     'ai_chat.index': { paramsTuple?: []; params?: {} }
     'ai_chat_support.usage': { paramsTuple?: []; params?: {} }
@@ -283,6 +263,26 @@ export type ScannedRoutes = {
     'embed.ai_chat.ai_chat_support.usage': { paramsTuple?: []; params?: {} }
     'embed.ai_chat.ai_chat.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat_messages.show_message_image': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'messageId': ParamValue} }
+    'llm-config.legacy.show': { paramsTuple?: []; params?: {} }
+    'agent_configurations.show': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.show': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.tts-reference-audio': { paramsTuple?: []; params?: {} }
+    'agent_skills.skills': { paramsTuple?: []; params?: {} }
+    'agent_extensions.extensions': { paramsTuple?: []; params?: {} }
+    'agent_mcp_configurations.mcp_servers': { paramsTuple?: []; params?: {} }
+    'agent_mcp_configurations.mcp_configuration': { paramsTuple?: []; params?: {} }
+    'knowledge_documents.index': { paramsTuple?: []; params?: {} }
+    'ai_automations.index': { paramsTuple?: []; params?: {} }
+    'ai_automation_runs.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.index': { paramsTuple?: []; params?: {} }
+    'ai_workflows.tools': { paramsTuple?: []; params?: {} }
+    'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_evaluations.index': { paramsTuple?: []; params?: {} }
+    'ai_evaluation_runs.runs_index': { paramsTuple?: []; params?: {} }
+    'ai_evaluation_runs.case_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_evaluation_runs.show_run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   POST: {
     'auth.signup': { paramsTuple?: []; params?: {} }
@@ -294,40 +294,18 @@ export type ScannedRoutes = {
     'profile.two_factor.generate': { paramsTuple?: []; params?: {} }
     'profile.two_factor.enable': { paramsTuple?: []; params?: {} }
     'profile.profile.disable_two_factor': { paramsTuple?: []; params?: {} }
-    'profile.channel_identities.bind': { paramsTuple?: []; params?: {} }
-    'profile.channel_identities.unbind_wecom': { paramsTuple?: []; params?: {} }
-    'profile.channel_identities.unbind_feishu': { paramsTuple?: []; params?: {} }
-    'profile.channel_identities.unbind_dingtalk': { paramsTuple?: []; params?: {} }
     'profile.access_tokens.destroy': { paramsTuple?: []; params?: {} }
     'profile.github.link': { paramsTuple?: []; params?: {} }
     'api_keys.store': { paramsTuple?: []; params?: {} }
-    'ai_evaluations.import_conversation': { paramsTuple?: []; params?: {} }
-    'ai_evaluations.store': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.run': { paramsTuple?: []; params?: {} }
-    'ai_automations.preview': { paramsTuple?: []; params?: {} }
-    'ai_automation_management.store': { paramsTuple?: []; params?: {} }
-    'ai_automation_runs.run_now': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.store': { paramsTuple?: []; params?: {} }
-    'ai_workflows.publish': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.rollback': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.resume_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
-    'ai_workflows.cancel_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
-    'llm-config.legacy.test': { paramsTuple?: []; params?: {} }
-    'agent-config.llm.test': { paramsTuple?: []; params?: {} }
-    'agent_extensions.install_extension': { paramsTuple?: []; params?: {} }
-    'agent_skills.install_skills': { paramsTuple?: []; params?: {} }
-    'agent_skills.install_skill_zip': { paramsTuple?: []; params?: {} }
-    'agent_mcp_tools.discover_mcp_tools': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'im_configurations.store': { paramsTuple?: []; params?: {} }
-    'knowledge_document_ingestion.metadata_preview': { paramsTuple?: []; params?: {} }
-    'knowledge_document_ingestion.store': { paramsTuple?: []; params?: {} }
-    'knowledge_document_ingestion.store_batch': { paramsTuple?: []; params?: {} }
-    'knowledge_documents.reindex': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'users.store': { paramsTuple?: []; params?: {} }
     'user_security.reset_password': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'roles.store': { paramsTuple?: []; params?: {} }
     'media_images.upload': { paramsTuple?: []; params?: {} }
+    'profile.channel_identities.bind': { paramsTuple?: []; params?: {} }
+    'profile.channel_identities.unbind_wecom': { paramsTuple?: []; params?: {} }
+    'profile.channel_identities.unbind_feishu': { paramsTuple?: []; params?: {} }
+    'profile.channel_identities.unbind_dingtalk': { paramsTuple?: []; params?: {} }
+    'im_configurations.store': { paramsTuple?: []; params?: {} }
     'ai_chat.store': { paramsTuple?: []; params?: {} }
     'ai_chat_support.transcribe': { paramsTuple?: []; params?: {} }
     'ai_chat_support.speech': { paramsTuple?: []; params?: {} }
@@ -357,13 +335,35 @@ export type ScannedRoutes = {
     'embed.ai_chat.ai_chat_messages.follow_up': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'embed.ai_chat.ai_chat_confirmation.cancel_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
+    'llm-config.legacy.test': { paramsTuple?: []; params?: {} }
+    'agent-config.llm.test': { paramsTuple?: []; params?: {} }
+    'agent_extensions.install_extension': { paramsTuple?: []; params?: {} }
+    'agent_skills.install_skills': { paramsTuple?: []; params?: {} }
+    'agent_skills.install_skill_zip': { paramsTuple?: []; params?: {} }
+    'agent_mcp_tools.discover_mcp_tools': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'knowledge_document_ingestion.metadata_preview': { paramsTuple?: []; params?: {} }
+    'knowledge_document_ingestion.store': { paramsTuple?: []; params?: {} }
+    'knowledge_document_ingestion.store_batch': { paramsTuple?: []; params?: {} }
+    'knowledge_documents.reindex': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_automations.preview': { paramsTuple?: []; params?: {} }
+    'ai_automation_management.store': { paramsTuple?: []; params?: {} }
+    'ai_automation_runs.run_now': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.store': { paramsTuple?: []; params?: {} }
+    'ai_workflows.publish': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.rollback': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.resume_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
+    'ai_workflows.cancel_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
+    'ai_evaluations.import_conversation': { paramsTuple?: []; params?: {} }
+    'ai_evaluations.store': { paramsTuple?: []; params?: {} }
+    'ai_evaluation_runs.run': { paramsTuple?: []; params?: {} }
   }
   PUT: {
     'profile.profile.change_password': { paramsTuple?: []; params?: {} }
     'api_keys.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_automation_management.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'users.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'roles.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'im_configurations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'llm-config.legacy.update': { paramsTuple?: []; params?: {} }
     'agent_configurations.update_configuration': { paramsTuple?: []; params?: {} }
     'agent_configurations.update_mineru_configuration': { paramsTuple?: []; params?: {} }
@@ -373,28 +373,28 @@ export type ScannedRoutes = {
     'agent_mcp_configurations.update_mcp_configuration': { paramsTuple?: []; params?: {} }
     'agent_mcp_configurations.update_mcp_server': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent_mcp_tools.update_mcp_tool_execution_mode': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'im_configurations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'knowledge_documents.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'users.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'roles.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_automation_management.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_evaluations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   DELETE: {
     'api_keys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluations.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_automation_management.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'agent_extensions.remove_extension': { paramsTuple?: []; params?: {} }
-    'agent_skills.remove_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
-    'knowledge_documents.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'user_security.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'roles.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'integrations.ai_chat.ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent_extensions.remove_extension': { paramsTuple?: []; params?: {} }
+    'agent_skills.remove_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
+    'knowledge_documents.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_automation_management.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_workflows.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_evaluations.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PATCH: {
-    'ai_automation_management.set_enabled': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat.update_approval_mode': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_automation_management.set_enabled': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

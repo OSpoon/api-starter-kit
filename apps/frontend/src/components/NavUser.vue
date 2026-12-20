@@ -1,4 +1,27 @@
 <script setup lang="ts">
+import { Avatar, AvatarFallback, AvatarImage } from '@api-starter-kit/ui/avatar'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@api-starter-kit/ui/dropdown-menu'
+import { setStoredLocale } from '@api-starter-kit/ui/lib/browser-preferences'
+import { modalLayerVersion } from '@api-starter-kit/ui/lib/focus'
+import {
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from '@api-starter-kit/ui/sidebar'
 import {
   BadgeCheck,
   BookOpenText,
@@ -19,30 +42,7 @@ import {
 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from '@/components/ui/sidebar'
 import { loadLocaleMessages } from '@/i18n'
-import { setStoredLocale } from '@/lib/browser-preferences'
-import { modalLayerVersion } from '@/lib/focus'
 import { workbenchRoutes } from '@/router/modules/workbench'
 
 defineProps<{

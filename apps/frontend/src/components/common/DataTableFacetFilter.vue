@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { ChevronDown } from '@lucide/vue'
-
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Button } from '@api-starter-kit/ui/button'
+import { Checkbox } from '@api-starter-kit/ui/checkbox'
 import {
   Command,
   CommandEmpty,
@@ -11,9 +9,10 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
-} from '@/components/ui/command'
-import { Label } from '@/components/ui/label'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+} from '@api-starter-kit/ui/command'
+import { Label } from '@api-starter-kit/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@api-starter-kit/ui/popover'
+import { ChevronDown } from '@lucide/vue'
 
 export type DataTableFacetFilterOption = {
   value: string

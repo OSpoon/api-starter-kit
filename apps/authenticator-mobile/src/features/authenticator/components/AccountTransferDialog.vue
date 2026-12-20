@@ -2,7 +2,7 @@
 import { ChevronDown, Download, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@api-starter-kit/ui/button'
 import {
   Dialog,
   DialogClose,
@@ -11,11 +11,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
-import { Spinner } from '@/components/ui/spinner'
+} from '@api-starter-kit/ui/dialog'
+import { Input } from '@api-starter-kit/ui/input'
+import { Label } from '@api-starter-kit/ui/label'
+import { Separator } from '@api-starter-kit/ui/separator'
+import { Spinner } from '@api-starter-kit/ui/spinner'
 import BackupExportForm from './BackupExportForm.vue'
 import BackupRestoreForm from './BackupRestoreForm.vue'
 import type { AccountTransferController } from '../composables/useAccountTransfer'

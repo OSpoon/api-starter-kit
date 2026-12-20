@@ -1,3 +1,4 @@
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import type { Edge, Node } from '@vue-flow/core'
 import { useIntervalFn } from '@vueuse/core'
 import { computed, type Ref, ref, type ShallowRef, watch } from 'vue'
@@ -5,7 +6,6 @@ import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
 import type { WorkflowNodeCardData } from '@/features/ai-workflows/components/WorkflowNodeCard.vue'
-import { useAuthStore } from '@/stores/auth'
 
 import {
   type AiWorkflowItem,

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import 'bytemd/dist/index.css'
 
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import PageShell from '@api-starter-kit/ui/common/PageShell.vue'
 import { Editor as ByteMDEditor } from 'bytemd'
 import zhHans from 'bytemd/locales/zh_Hans.json'
 import { toast } from 'vue-sonner'
 
-import PageShell from '@/components/common/PageShell.vue'
 import { uploadMediaImage } from '@/features/media/api'
-import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const { t, locale } = useI18n()

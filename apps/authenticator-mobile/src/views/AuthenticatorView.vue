@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Toaster } from '@/components/ui/sonner'
+import { Toaster } from '@api-starter-kit/ui/sonner'
 
 import AccountList from '../features/authenticator/components/AccountList.vue'
 import AccountEditorDialog from '../features/authenticator/components/AccountEditorDialog.vue'

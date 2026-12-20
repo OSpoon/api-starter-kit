@@ -2,13 +2,12 @@ import { execFile } from 'node:child_process'
 
 import type { DevServer } from '@adonisjs/assembler'
 import { hooks } from '@adonisjs/core/app'
-
 import {
   ensureDevHttps,
   listDevServerNetworkUrls,
   resolveDevServerLocalUrl,
-} from '../app/support/local_https/dev_server.js'
-import { resolveDevHttpsEnv, resolveDevServerProtocol } from '../app/support/local_https/env.js'
+} from '@api-starter-kit/local-https/dev-server'
+import { resolveDevHttpsEnv, resolveDevServerProtocol } from '@api-starter-kit/local-https/env'
 
 let openShortcutTakenOver = false
 

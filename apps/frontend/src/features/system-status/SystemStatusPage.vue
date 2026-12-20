@@ -1,14 +1,13 @@
 <script setup lang="ts">
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Badge } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
+import PageShell from '@api-starter-kit/ui/common/PageShell.vue'
+import { Progress } from '@api-starter-kit/ui/progress'
+import { Skeleton } from '@api-starter-kit/ui/skeleton'
 import { Activity, Cpu, HardDrive, MemoryStick, RefreshCw, Server, Terminal } from '@lucide/vue'
 import { useIntervalFn } from '@vueuse/core'
-
-import PageShell from '@/components/common/PageShell.vue'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Progress } from '@/components/ui/progress'
-import { Skeleton } from '@/components/ui/skeleton'
-import { useAuthStore } from '@/stores/auth'
 
 import { getSystemStatus, type SystemStatus } from './api'
 

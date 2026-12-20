@@ -1,4 +1,11 @@
 <script setup lang="ts">
+import { Button } from '@api-starter-kit/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@api-starter-kit/ui/dropdown-menu'
 import {
   History,
   LayoutGrid,
@@ -15,14 +22,6 @@ import {
   ZoomOut,
 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-
-import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 
 import type { AiWorkflowItem, WorkflowNodeType } from '../api'
 import type { WorkflowNodeMenuItem } from './WorkflowContextMenu.vue'

@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@api-starter-kit/ui/badge'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@api-starter-kit/ui/dialog'
+import { formatDateTime } from '@api-starter-kit/ui/lib/format'
+
 import type { AiEvaluationRun } from '@/features/ai-evaluations/api'
-import { formatDateTime } from '@/lib/format'
 
 const props = defineProps<{
   loading: boolean

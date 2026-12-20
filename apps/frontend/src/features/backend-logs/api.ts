@@ -1,6 +1,11 @@
-import { ApiError, apiRequestCredentials, apiRequestHeaders, notifyUnauthorized } from '@/lib/api'
-import { readSseEvents } from '@/lib/sse'
-import { tuyau } from '@/lib/tuyau'
+import {
+  ApiError,
+  apiRequestCredentials,
+  apiRequestHeaders,
+  notifyUnauthorized,
+} from '@api-starter-kit/api-client/api'
+import { readSseEvents } from '@api-starter-kit/api-client/sse'
+import { tuyau } from '@api-starter-kit/api-client/tuyau'
 
 const streamPath = tuyau.urlFor('backend_logs.live')
 

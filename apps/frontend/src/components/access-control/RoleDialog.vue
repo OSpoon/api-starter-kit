@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import FormDialogContent from '@/components/common/FormDialogContent.vue'
-import FormDialogFooter from '@/components/common/FormDialogFooter.vue'
+import { Button } from '@api-starter-kit/ui/button'
+import FormDialogContent from '@api-starter-kit/ui/common/FormDialogContent.vue'
+import FormDialogFooter from '@api-starter-kit/ui/common/FormDialogFooter.vue'
+import { Input } from '@api-starter-kit/ui/input'
+import { Label } from '@api-starter-kit/ui/label'
+import { Textarea } from '@api-starter-kit/ui/textarea'
+
 import PermissionTransfer from '@/components/common/PermissionTransfer.vue'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import type { SystemPermissionOption, SystemRole } from '@/features/access-control/api'
 
 const props = defineProps<{

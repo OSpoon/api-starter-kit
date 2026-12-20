@@ -1,7 +1,8 @@
+import { ApiError, apiRequest } from '@api-starter-kit/api-client/api'
+import { readItem } from '@api-starter-kit/api-client/api-types'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
+
 import type { SystemRoleOption } from '@/features/access-control/api'
-import { ApiError, apiRequest } from '@/lib/api'
-import { readItem } from '@/lib/api-types'
-import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
 
 export interface KnowledgeDocument {
   id: number

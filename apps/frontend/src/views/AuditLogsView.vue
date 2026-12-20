@@ -1,4 +1,14 @@
 <script setup lang="ts">
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Badge } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@api-starter-kit/ui/dialog'
 import { Eye } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { toast } from 'vue-sonner'
@@ -7,18 +17,8 @@ import DataTable from '@/components/common/DataTable.vue'
 import DataTableFacetFilter from '@/components/common/DataTableFacetFilter.vue'
 import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
 import ListPage from '@/components/common/ListPage.vue'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { useRemoteList } from '@/composables/useRemoteList'
 import { type AuditLogEntry, listAuditLogs } from '@/features/access-control/api'
-import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const { t, te } = useI18n()

@@ -1,15 +1,18 @@
 <script setup lang="ts">
+import { usePermission } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Badge, badgeToneClass } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
+import { Dialog } from '@api-starter-kit/ui/dialog'
+import { formatDateTime } from '@api-starter-kit/ui/lib/format'
 import { FilePenLine, RotateCw, Trash2 } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { toast } from 'vue-sonner'
 
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
 import ListPage from '@/components/common/ListPage.vue'
-import { Badge, badgeToneClass } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Dialog } from '@/components/ui/dialog'
 import { useRemoteList } from '@/composables/useRemoteList'
 import { listSystemRoleCatalog, type SystemRoleOption } from '@/features/access-control/api'
 import {
@@ -24,10 +27,7 @@ import {
   updateKnowledgeDocument,
 } from '@/features/knowledge/api'
 import KnowledgeDocumentDialog from '@/features/knowledge/components/KnowledgeDocumentDialog.vue'
-import { formatDateTime } from '@/lib/format'
-import { usePermission } from '@/lib/permission'
 import { useDelayedDialog } from '@/lib/use-delayed-dialog'
-import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const { t } = useI18n()

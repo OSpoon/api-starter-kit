@@ -6,9 +6,9 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
-import { Separator } from '@/components/ui/separator'
-import { SidebarTrigger } from '@/components/ui/sidebar'
+} from '@api-starter-kit/ui/breadcrumb'
+import { Separator } from '@api-starter-kit/ui/separator'
+import { SidebarTrigger } from '@api-starter-kit/ui/sidebar'
 
 defineProps<{
   breadcrumbs: Array<{ label: string; to?: string }>
