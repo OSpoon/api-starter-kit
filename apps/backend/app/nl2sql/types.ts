@@ -1,6 +1,6 @@
 export type Dialect = 'postgres' | 'mysql'
 export type DataSourceType = 'external' | 'hosted'
-export type DataSourceStatus = 'active' | 'error'
+export type DataSourceStatus = 'active' | 'disabled' | 'error'
 
 export type ConnectionConfig = {
   host: string

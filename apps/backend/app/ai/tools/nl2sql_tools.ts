@@ -150,6 +150,24 @@ export function createQueryNl2SqlDataSourceTool(context: AiAgentToolContext): Ag
         }
       }
 
+      if (dataSource.status === 'disabled') {
+        await recordAuditEvent(null, {
+          actorUserId: user.id,
+          source: 'ai_agent',
+          outcome: 'denied',
+          action: 'agent.nl2sql_query_rejected',
+          targetType: 'nl2sql_data_source',
+          targetId: dataSource.id,
+          metadata: { dataSourceName: dataSource.name, reason: 'data_source_disabled' },
+        })
+        return {
+          content: [
+            { type: 'text', text: `数据源「${dataSource.name}」当前已禁用，无法执行查询。` },
+          ],
+          details: { error: 'disabled', dataSourceId: dataSource.id },
+        }
+      }
+
       try {
         const result = await runNl2SqlQuery({
           dataSource,

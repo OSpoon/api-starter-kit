@@ -165,17 +165,40 @@ export default class DataSourcesController {
     if (payload.businessSchema !== undefined) ds.businessSchema = payload.businessSchema
     if (payload.tableAllowlist !== undefined) ds.tableAllowlist = payload.tableAllowlist
     if (payload.domainRules !== undefined) ds.domainRules = payload.domainRules
+    if (payload.status !== undefined) {
+      ds.status = payload.status
+      if (payload.status === 'active') {
+        ds.lastError = null
+      }
+    }
+
+    const connectionChanged =
+      payload.dialect !== undefined ||
+      payload.host !== undefined ||
+      payload.port !== undefined ||
+      payload.database !== undefined ||
+      payload.username !== undefined ||
+      (payload.password !== undefined && payload.password !== '') ||
+      payload.sslMode !== undefined ||
+      payload.businessSchema !== undefined
 
     await ds.save()
     invalidateRuntime(ds.id)
-    await probeAndPersistConnection(ds)
+    if (ds.status !== 'disabled' && (connectionChanged || payload.status === 'active')) {
+      await probeAndPersistConnection(ds)
+    }
 
     await recordAuditEvent(ctx, {
       actorUserId: auth.user?.id ?? null,
       action: 'nl2sql_data_source.updated',
       targetType: 'nl2sql_data_source',
       targetId: ds.id,
-      metadata: { name: ds.name, dialect: ds.dialect, database: ds.database },
+      metadata: {
+        name: ds.name,
+        dialect: ds.dialect,
+        database: ds.database,
+        status: ds.status,
+      },
     })
 
     return { data: ds.toDto() }
@@ -220,12 +243,13 @@ export default class DataSourcesController {
     const executor = getOrCreateExecutor(executorKey, ds.dialect, connection)
     try {
       const result = await executor.testConnection()
+      const wasDisabled = ds.status === 'disabled'
       ds.lastTestedAt = DateTime.utc()
       if (result.ok) {
-        ds.status = 'active'
+        if (!wasDisabled) ds.status = 'active'
         ds.lastError = null
       } else {
-        ds.status = 'error'
+        if (!wasDisabled) ds.status = 'error'
         ds.lastError = result.error
       }
       await ds.save()

@@ -145,5 +145,17 @@ test.group('nl2sql external data sources & AI tool', (group) => {
     assert.include(text, 'businessRulesSummary')
     assert.include(text, '排除测试账号')
     assert.notInclude(text, 'top-secret')
+
+    ds.status = 'disabled'
+    await ds.save()
+
+    const disabledListResult = await allowedTool.execute('call-3', {})
+    assert.notInclude((disabledListResult.content[0] as { text: string }).text, 'BI Warehouse')
+
+    const disabledDirectResult = await allowedTool.execute('call-4', {
+      dataSourceId: ds.id,
+      question: '查询订单总数',
+    })
+    assert.equal((disabledDirectResult.details as { error?: string }).error, 'disabled')
   })
 })

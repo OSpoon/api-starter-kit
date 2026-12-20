@@ -22,7 +22,7 @@ export interface Nl2SqlDataSource {
   businessSchema: string | null
   tableAllowlist: string[] | null
   domainRules: string | null
-  status: 'active' | 'error'
+  status: 'active' | 'disabled' | 'error'
   lastTestedAt: string | null
   lastError: string | null
   createdAt: string | null
@@ -55,6 +55,7 @@ export interface UpdateNl2SqlDataSourceInput {
   businessSchema?: string | null
   tableAllowlist?: string[] | null
   domainRules?: string | null
+  status?: 'active' | 'disabled'
 }
 
 export interface SchemaTableOverview {

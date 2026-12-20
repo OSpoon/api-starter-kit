@@ -32,5 +32,6 @@ export const updateDataSourceValidator = vine.compile(
       .nullable()
       .optional(),
     domainRules: vine.string().trim().maxLength(20000).nullable().optional(),
+    status: vine.enum(['active', 'disabled'] as const).optional(),
   })
 )

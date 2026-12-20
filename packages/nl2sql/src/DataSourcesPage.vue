@@ -9,6 +9,7 @@ import DataTableFacetFilter from '@api-starter-kit/ui/common/DataTableFacetFilte
 import DataTableTextFilter from '@api-starter-kit/ui/common/DataTableTextFilter.vue'
 import ListPage from '@api-starter-kit/ui/common/ListPage.vue'
 import { formatDateTime } from '@api-starter-kit/ui/lib/format'
+import { Switch } from '@api-starter-kit/ui/switch'
 import { FileSpreadsheet, Pencil, PlugZap, Trash2 } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { computed, h, onMounted, ref } from 'vue'
@@ -37,6 +38,7 @@ const loading = ref(false)
 const saving = ref(false)
 const deleting = ref(false)
 const testingId = ref<number | null>(null)
+const togglingId = ref<number | null>(null)
 
 const search = ref('')
 const dialectFilter = ref<string[]>([])
@@ -144,6 +146,20 @@ async function handleTest(item: Nl2SqlDataSource) {
   }
 }
 
+async function handleToggleStatus(item: Nl2SqlDataSource, enabled: boolean) {
+  togglingId.value = item.id
+  try {
+    const nextStatus = enabled ? 'active' : 'disabled'
+    await updateNl2SqlDataSource(auth.token, item.id, { status: nextStatus })
+    toast.success(enabled ? t('nl2sql.enabled_success') : t('nl2sql.disabled_success'))
+    await loadDataSources()
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : t('nl2sql.save_failed'))
+  } finally {
+    togglingId.value = null
+  }
+}
+
 async function handleDelete() {
   if (!deleteTarget.value) return
   deleting.value = true
@@ -220,14 +236,22 @@ const columns = computed<ColumnDef<Nl2SqlDataSource>[]>(() => [
     meta: { label: t('nl2sql.status') },
     cell: ({ row }) => {
       const item = row.original
+      const tone =
+        item.status === 'active' ? 'success' : item.status === 'disabled' ? 'muted' : 'danger'
+      const label =
+        item.status === 'active'
+          ? t('nl2sql.status_active')
+          : item.status === 'disabled'
+            ? t('nl2sql.status_disabled')
+            : t('nl2sql.status_error')
       return h('div', { class: 'min-w-0' }, [
         h(
           Badge,
           {
             variant: 'outline',
-            class: badgeToneClass(item.status === 'active' ? 'success' : 'danger'),
+            class: badgeToneClass(tone),
           },
-          () => (item.status === 'active' ? t('nl2sql.status_active') : t('nl2sql.status_error'))
+          () => label
         ),
         item.lastError
           ? h(
@@ -252,6 +276,21 @@ const columns = computed<ColumnDef<Nl2SqlDataSource>[]>(() => [
         { class: 'text-xs text-muted-foreground' },
         formatDateTime(row.original.lastTestedAt)
       ),
+  },
+  {
+    id: 'enabled',
+    header: t('nl2sql.enabled'),
+    meta: { label: t('nl2sql.enabled') },
+    cell: ({ row }) => {
+      const item = row.original
+      return h(Switch, {
+        modelValue: item.status !== 'disabled',
+        disabled: !can('nl2sql:manage') || togglingId.value === item.id,
+        'aria-label': t('nl2sql.toggle_status', { name: item.name }),
+        title: t('nl2sql.toggle_status', { name: item.name }),
+        'onUpdate:modelValue': (value: boolean) => void handleToggleStatus(item, value),
+      })
+    },
   },
   {
     id: 'actions',
