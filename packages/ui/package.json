@@ -8,6 +8,7 @@
     "./lib/*": "./src/lib/*.ts",
     "./common": "./src/components/common/index.ts",
     "./common/*.vue": "./src/components/common/*.vue",
+    "./common/*": "./src/components/common/*.ts",
     "./message-scroller/useMessageScroller": "./src/components/ui/message-scroller/useMessageScroller.ts",
     "./*": "./src/components/ui/*/index.ts"
   },
@@ -29,6 +30,7 @@
     "@internationalized/date": "^3.12.2",
     "@lucide/vue": "^1.21.0",
     "@tanstack/vue-table": "^8.21.3",
+    "bytemd": "^1.22.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "codemirror": "^6.0.2",

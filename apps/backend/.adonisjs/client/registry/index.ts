@@ -972,6 +972,54 @@ const routes = {
     tokens: [{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"api","end":""},{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"v1","end":""},{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"system","end":""},{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"ai-evaluations","end":""},{"old":"/api/v1/system/ai-evaluations/runs","type":0,"val":"runs","end":""}],
     types: placeholder as Registry['ai_evaluation_runs.run']['types'],
   },
+  'data_sources.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/system/nl2sql/data-sources',
+    tokens: [{"old":"/api/v1/system/nl2sql/data-sources","type":0,"val":"api","end":""},{"old":"/api/v1/system/nl2sql/data-sources","type":0,"val":"v1","end":""},{"old":"/api/v1/system/nl2sql/data-sources","type":0,"val":"system","end":""},{"old":"/api/v1/system/nl2sql/data-sources","type":0,"val":"nl2sql","end":""},{"old":"/api/v1/system/nl2sql/data-sources","type":0,"val":"data-sources","end":""}],
+    types: placeholder as Registry['data_sources.index']['types'],
+  },
+  'data_sources.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/system/nl2sql/data-sources',
+    tokens: [{"old":"/api/v1/system/nl2sql/data-sources","type":0,"val":"api","end":""},{"old":"/api/v1/system/nl2sql/data-sources","type":0,"val":"v1","end":""},{"old":"/api/v1/system/nl2sql/data-sources","type":0,"val":"system","end":""},{"old":"/api/v1/system/nl2sql/data-sources","type":0,"val":"nl2sql","end":""},{"old":"/api/v1/system/nl2sql/data-sources","type":0,"val":"data-sources","end":""}],
+    types: placeholder as Registry['data_sources.store']['types'],
+  },
+  'data_sources.update': {
+    methods: ["PUT"],
+    pattern: '/api/v1/system/nl2sql/data-sources/:id',
+    tokens: [{"old":"/api/v1/system/nl2sql/data-sources/:id","type":0,"val":"api","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id","type":0,"val":"system","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id","type":0,"val":"nl2sql","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id","type":0,"val":"data-sources","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['data_sources.update']['types'],
+  },
+  'data_sources.destroy': {
+    methods: ["DELETE"],
+    pattern: '/api/v1/system/nl2sql/data-sources/:id',
+    tokens: [{"old":"/api/v1/system/nl2sql/data-sources/:id","type":0,"val":"api","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id","type":0,"val":"system","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id","type":0,"val":"nl2sql","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id","type":0,"val":"data-sources","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['data_sources.destroy']['types'],
+  },
+  'data_sources.test': {
+    methods: ["POST"],
+    pattern: '/api/v1/system/nl2sql/data-sources/:id/test',
+    tokens: [{"old":"/api/v1/system/nl2sql/data-sources/:id/test","type":0,"val":"api","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/test","type":0,"val":"v1","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/test","type":0,"val":"system","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/test","type":0,"val":"nl2sql","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/test","type":0,"val":"data-sources","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/test","type":1,"val":"id","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/test","type":0,"val":"test","end":""}],
+    types: placeholder as Registry['data_sources.test']['types'],
+  },
+  'data_sources.refresh_schema': {
+    methods: ["POST"],
+    pattern: '/api/v1/system/nl2sql/data-sources/:id/refresh-schema',
+    tokens: [{"old":"/api/v1/system/nl2sql/data-sources/:id/refresh-schema","type":0,"val":"api","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/refresh-schema","type":0,"val":"v1","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/refresh-schema","type":0,"val":"system","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/refresh-schema","type":0,"val":"nl2sql","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/refresh-schema","type":0,"val":"data-sources","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/refresh-schema","type":1,"val":"id","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/refresh-schema","type":0,"val":"refresh-schema","end":""}],
+    types: placeholder as Registry['data_sources.refresh_schema']['types'],
+  },
+  'data_sources.export_metadata': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/system/nl2sql/data-sources/:id/metadata/export',
+    tokens: [{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/export","type":0,"val":"api","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/export","type":0,"val":"v1","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/export","type":0,"val":"system","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/export","type":0,"val":"nl2sql","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/export","type":0,"val":"data-sources","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/export","type":1,"val":"id","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/export","type":0,"val":"metadata","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/export","type":0,"val":"export","end":""}],
+    types: placeholder as Registry['data_sources.export_metadata']['types'],
+  },
+  'data_sources.import_metadata': {
+    methods: ["POST"],
+    pattern: '/api/v1/system/nl2sql/data-sources/:id/metadata/import',
+    tokens: [{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/import","type":0,"val":"api","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/import","type":0,"val":"v1","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/import","type":0,"val":"system","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/import","type":0,"val":"nl2sql","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/import","type":0,"val":"data-sources","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/import","type":1,"val":"id","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/import","type":0,"val":"metadata","end":""},{"old":"/api/v1/system/nl2sql/data-sources/:id/metadata/import","type":0,"val":"import","end":""}],
+    types: placeholder as Registry['data_sources.import_metadata']['types'],
+  },
 } as const satisfies Record<string, AdonisEndpoint>
 
 export { routes }

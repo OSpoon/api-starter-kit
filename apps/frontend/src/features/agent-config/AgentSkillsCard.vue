@@ -4,6 +4,7 @@ import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { Button } from '@api-starter-kit/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
 import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
+import DataTable from '@api-starter-kit/ui/common/DataTable.vue'
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@api-starter-kit/ui/form'
 import { Input } from '@api-starter-kit/ui/input'
 import { firstFormError } from '@api-starter-kit/ui/lib/form-validation'
@@ -15,8 +16,6 @@ import { useForm } from 'vee-validate'
 import { h } from 'vue'
 import { toast } from 'vue-sonner'
 import { z } from 'zod'
-
-import DataTable from '@/components/common/DataTable.vue'
 
 import {
   type AgentSkill,

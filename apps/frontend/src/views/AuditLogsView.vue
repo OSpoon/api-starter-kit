@@ -2,6 +2,10 @@
 import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { Badge } from '@api-starter-kit/ui/badge'
 import { Button } from '@api-starter-kit/ui/button'
+import DataTable from '@api-starter-kit/ui/common/DataTable.vue'
+import DataTableFacetFilter from '@api-starter-kit/ui/common/DataTableFacetFilter.vue'
+import DataTableTextFilter from '@api-starter-kit/ui/common/DataTableTextFilter.vue'
+import ListPage from '@api-starter-kit/ui/common/ListPage.vue'
 import {
   Dialog,
   DialogContent,
@@ -13,10 +17,6 @@ import { Eye } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { toast } from 'vue-sonner'
 
-import DataTable from '@/components/common/DataTable.vue'
-import DataTableFacetFilter from '@/components/common/DataTableFacetFilter.vue'
-import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
-import ListPage from '@/components/common/ListPage.vue'
 import { useRemoteList } from '@/composables/useRemoteList'
 import { type AuditLogEntry, listAuditLogs } from '@/features/access-control/api'
 

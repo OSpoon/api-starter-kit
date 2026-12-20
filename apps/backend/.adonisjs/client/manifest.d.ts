@@ -8,4 +8,5 @@
 /// <reference path="../../config/hash.ts" />
 /// <reference path="../../config/limiter.ts" />
 /// <reference path="../../config/logger.ts" />
+/// <reference path="../../config/nl2sql.ts" />
 /// <reference path="../../config/openapi.ts" />

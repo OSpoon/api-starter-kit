@@ -867,6 +867,72 @@ export class ChannelIdentitySchema extends BaseModel {
   declare userId: number
 }
 
+export class DataSourceSchema extends BaseModel {
+  static $columns = [
+    'businessSchema',
+    'createdAt',
+    'database',
+    'dialect',
+    'domainRules',
+    'host',
+    'id',
+    'lastError',
+    'lastTestedAt',
+    'name',
+    'passwordEncrypted',
+    'port',
+    'schemaMetadataJson',
+    'sslMode',
+    'status',
+    'tableAllowlist',
+    'type',
+    'updatedAt',
+    'userId',
+    'username',
+  ] as const
+  $columns = DataSourceSchema.$columns
+  @column()
+  declare businessSchema: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare database: string | null
+  @column()
+  declare dialect: string
+  @column()
+  declare domainRules: string | null
+  @column()
+  declare host: string | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare lastError: string | null
+  @column.dateTime()
+  declare lastTestedAt: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare passwordEncrypted: string | null
+  @column()
+  declare port: number | null
+  @column()
+  declare schemaMetadataJson: any | null
+  @column()
+  declare sslMode: string | null
+  @column()
+  declare status: string
+  @column()
+  declare tableAllowlist: any | null
+  @column()
+  declare type: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare userId: number
+  @column()
+  declare username: string | null
+}
+
 export class GithubIdentitySchema extends BaseModel {
   static $columns = ['createdAt', 'githubId', 'githubLogin', 'id', 'updatedAt', 'userId'] as const
   $columns = GithubIdentitySchema.$columns

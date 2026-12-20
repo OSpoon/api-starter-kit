@@ -5,6 +5,7 @@ import { Badge, badgeToneClass } from '@api-starter-kit/ui/badge'
 import { Button } from '@api-starter-kit/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
 import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
+import DataTable from '@api-starter-kit/ui/common/DataTable.vue'
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@api-starter-kit/ui/form'
 import { Input } from '@api-starter-kit/ui/input'
 import { firstFormError } from '@api-starter-kit/ui/lib/form-validation'
@@ -16,7 +17,6 @@ import { h } from 'vue'
 import { toast } from 'vue-sonner'
 import { z } from 'zod'
 
-import DataTable from '@/components/common/DataTable.vue'
 import type { AgentPiExtensionPackage } from '@/features/agent-config/api'
 import {
   installAgentPiExtension,

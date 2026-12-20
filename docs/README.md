@@ -23,6 +23,7 @@
 - [AI 助手能力](ai-assistant-capabilities.md)：客户端与渠道的能力边界。
 - [AI 助手架构](ai-assistant-architecture.md)：Agent、工具、提示词维护入口、会话和流式接口。
 - [知识库实现说明](knowledge-base.md)：文档管理、检索、权限和审计。
+- [外部只读数据连接（NL2SQL）](nl2sql.md)：外部数据源管理、表与字段说明导出/导入、AI 自动选库问数与安全边界。
 - [渠道 Bot 指南](reference/ai-channel-bots.md)：接入、配置和排障。
 - [Agent 工具验证](ai-agent-tool-verification.md)：工具、确认和技能管理的端到端验证。
 

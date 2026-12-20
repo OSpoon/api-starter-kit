@@ -21,6 +21,7 @@ COPY packages/ai-chat/package.json packages/ai-chat/package.json
 COPY packages/api-client/package.json packages/api-client/package.json
 COPY packages/assistant-shell/package.json packages/assistant-shell/package.json
 COPY packages/local-https/package.json packages/local-https/package.json
+COPY packages/nl2sql/package.json packages/nl2sql/package.json
 COPY packages/ui/package.json packages/ui/package.json
 COPY packages/workbench-examples/package.json packages/workbench-examples/package.json
 COPY apps/backend/package.json apps/backend/package.json

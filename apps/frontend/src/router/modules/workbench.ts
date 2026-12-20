@@ -1,3 +1,4 @@
+import { nl2sqlRoutes } from '@api-starter-kit/nl2sql/routes'
 import { workbenchExampleHelpRoutes } from '@api-starter-kit/workbench-examples/routes'
 import {
   BookOpen,
@@ -244,6 +245,7 @@ const workbenchRootRoute = {
         permission: 'ai-workflows:read',
       },
     },
+    ...nl2sqlRoutes,
     ...workbenchExampleHelpRoutes,
     {
       path: 'profile',

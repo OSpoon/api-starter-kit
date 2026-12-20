@@ -1939,4 +1939,100 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_evaluations/runs_controller').default['run']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'data_sources.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/system/nl2sql/data-sources'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['index']>>>
+    }
+  }
+  'data_sources.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/system/nl2sql/data-sources'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/data_source').createExternalDataSourceValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/data_source').createExternalDataSourceValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'data_sources.update': {
+    methods: ["PUT"]
+    pattern: '/api/v1/system/nl2sql/data-sources/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/data_source').updateDataSourceValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/data_source').updateDataSourceValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'data_sources.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/system/nl2sql/data-sources/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['destroy']>>>
+    }
+  }
+  'data_sources.test': {
+    methods: ["POST"]
+    pattern: '/api/v1/system/nl2sql/data-sources/:id/test'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['test']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['test']>>>
+    }
+  }
+  'data_sources.refresh_schema': {
+    methods: ["POST"]
+    pattern: '/api/v1/system/nl2sql/data-sources/:id/refresh-schema'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['refreshSchema']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['refreshSchema']>>>
+    }
+  }
+  'data_sources.export_metadata': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/system/nl2sql/data-sources/:id/metadata/export'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['exportMetadata']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['exportMetadata']>>>
+    }
+  }
+  'data_sources.import_metadata': {
+    methods: ["POST"]
+    pattern: '/api/v1/system/nl2sql/data-sources/:id/metadata/import'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['importMetadata']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/nl2sql/data_sources_controller').default['importMetadata']>>>
+    }
+  }
 }

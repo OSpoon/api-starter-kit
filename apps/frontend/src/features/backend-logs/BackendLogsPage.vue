@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { Button } from '@api-starter-kit/ui/button'
+import DataTableFacetFilter from '@api-starter-kit/ui/common/DataTableFacetFilter.vue'
+import DataTableTextFilter from '@api-starter-kit/ui/common/DataTableTextFilter.vue'
 import PageShell from '@api-starter-kit/ui/common/PageShell.vue'
 import {
   Tooltip,
@@ -11,8 +13,6 @@ import {
 import { Play, RotateCcw, Search, Square, Terminal, Trash2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 
-import DataTableFacetFilter from '@/components/common/DataTableFacetFilter.vue'
-import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
 import { streamBackendLogs } from '@/features/backend-logs/api'
 import { type BackendLogLevel, formatBackendLogLine } from '@/features/backend-logs/format'
 

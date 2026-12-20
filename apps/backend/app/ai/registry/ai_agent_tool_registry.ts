@@ -12,6 +12,7 @@ import {
   createListAgentSkillsTool,
   createLoadAgentSkillTool,
 } from '#ai/tools/agent_skills'
+import { createQueryNl2SqlDataSourceTool } from '#ai/tools/nl2sql_tools'
 import { createReadPdfAttachmentTool } from '#ai/tools/read_pdf_attachment'
 import { createRunAiWorkflowTool } from '#ai/tools/run_ai_workflow'
 import { createSearchKnowledgeTool } from '#ai/tools/search_knowledge'
@@ -91,11 +92,13 @@ export async function createConfiguredAiAgentTools(
       ? await createConfiguredMcpAgentTools(await listEnabledAiAgentMcpServers(), configuredInput)
       : []
   const workflowTool = createRunAiWorkflowTool(configuredInput)
+  const nl2sqlTool = createQueryNl2SqlDataSourceTool(configuredInput)
   return [
     ...configuredTools,
     ...openApiTools,
     taskPlanTool,
     workflowTool,
+    nl2sqlTool,
     ...skillTools,
     ...mcpTools,
   ]
