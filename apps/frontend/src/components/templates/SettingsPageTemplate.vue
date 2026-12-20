@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PageShell from '@/components/common/PageShell.vue'
+import PageShell from '@api-starter-kit/ui/common/PageShell.vue'
 
 const props = withDefaults(
   defineProps<{

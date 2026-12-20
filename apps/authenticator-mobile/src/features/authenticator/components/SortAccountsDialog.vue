@@ -2,7 +2,7 @@
 import { Check, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@api-starter-kit/ui/button'
 import {
   Dialog,
   DialogClose,
@@ -10,7 +10,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@api-starter-kit/ui/dialog'
 import type { AccountSortMode } from '../services/account-order'
 
 defineProps<{ busy: boolean; sortMode: AccountSortMode }>()
@@ -21,10 +21,7 @@ const { t } = useI18n()
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent
-      :show-close-button="false"
-      class="w-[calc(100%-3rem)] max-w-[20rem]"
-    >
+    <DialogContent :show-close-button="false" class="w-[calc(100%-3rem)] max-w-[20rem]">
       <DialogHeader class="flex-row items-start justify-between gap-4 space-y-0 text-left">
         <div>
           <p

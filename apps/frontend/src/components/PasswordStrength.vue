@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { hasPasswordContextToken, passwordComposition } from '@/lib/password'
-import { cn } from '@/lib/utils'
+import { hasPasswordContextToken, passwordComposition } from '@api-starter-kit/api-client/password'
+import { cn } from '@api-starter-kit/ui/lib/utils'
 
 const props = defineProps<{
   password: string

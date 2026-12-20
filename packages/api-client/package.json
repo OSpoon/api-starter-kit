@@ -1,0 +1,42 @@
+{
+  "name": "@api-starter-kit/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./api": "./src/api.ts",
+    "./api-types": "./src/api-types.ts",
+    "./tuyau": "./src/tuyau.ts",
+    "./sse": "./src/sse.ts",
+    "./auth-session": "./src/auth-session.ts",
+    "./permission": "./src/permission.ts",
+    "./password": "./src/password.ts",
+    "./error-monitoring": "./src/error-monitoring.ts",
+    "./account": "./src/account.ts",
+    "./stores/auth": "./src/stores/auth.ts",
+    "./stores/settings": "./src/stores/settings.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write --config ../../prettier.config.cjs --ignore-path ../../.prettierignore .",
+    "format:check": "prettier --check --config ../../prettier.config.cjs --ignore-path ../../.prettierignore ."
+  },
+  "peerDependencies": {
+    "pinia": "^3.0.4",
+    "vue": "^3.5.45",
+    "vue-router": "^5.1.0"
+  },
+  "dependencies": {
+    "@api-starter-kit/backend": "workspace:*",
+    "@tuyau/core": "^1.2.2"
+  },
+  "devDependencies": {
+    "@vue/tsconfig": "^0.9.1",
+    "pinia": "^3.0.4",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16",
+    "vue": "^3.5.45",
+    "vue-router": "^5.1.0"
+  }
+}

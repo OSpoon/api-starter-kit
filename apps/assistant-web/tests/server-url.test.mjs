@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { normalizeServerOrigin, ServerUrlError } from '../src/lib/server-url.ts'
+import { createJiti } from 'jiti'
+
+const jiti = createJiti(import.meta.url)
+const { normalizeServerOrigin, ServerUrlError } = await jiti.import(
+  '@api-starter-kit/assistant-shell/lib/server-url'
+)
 
 test('normalizes a secure server origin', () => {
   assert.equal(normalizeServerOrigin('  https://api.example.com/  '), 'https://api.example.com')

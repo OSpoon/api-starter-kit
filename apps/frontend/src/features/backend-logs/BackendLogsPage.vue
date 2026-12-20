@@ -1,15 +1,20 @@
 <script setup lang="ts">
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Button } from '@api-starter-kit/ui/button'
+import PageShell from '@api-starter-kit/ui/common/PageShell.vue'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@api-starter-kit/ui/tooltip'
 import { Play, RotateCcw, Search, Square, Terminal, Trash2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 
 import DataTableFacetFilter from '@/components/common/DataTableFacetFilter.vue'
 import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
-import PageShell from '@/components/common/PageShell.vue'
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { streamBackendLogs } from '@/features/backend-logs/api'
 import { type BackendLogLevel, formatBackendLogLine } from '@/features/backend-logs/format'
-import { useAuthStore } from '@/stores/auth'
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()

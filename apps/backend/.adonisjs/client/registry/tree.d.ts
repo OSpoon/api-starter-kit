@@ -39,14 +39,14 @@ export interface ApiDefinition {
       generate: typeof routes['profile.two_factor.generate']
       enable: typeof routes['profile.two_factor.enable']
     }
+    accessTokens: {
+      destroy: typeof routes['profile.access_tokens.destroy']
+    }
     channelIdentities: {
       bind: typeof routes['profile.channel_identities.bind']
       unbindWecom: typeof routes['profile.channel_identities.unbind_wecom']
       unbindFeishu: typeof routes['profile.channel_identities.unbind_feishu']
       unbindDingtalk: typeof routes['profile.channel_identities.unbind_dingtalk']
-    }
-    accessTokens: {
-      destroy: typeof routes['profile.access_tokens.destroy']
     }
   }
   dashboard: {
@@ -57,107 +57,6 @@ export interface ApiDefinition {
     store: typeof routes['api_keys.store']
     update: typeof routes['api_keys.update']
     destroy: typeof routes['api_keys.destroy']
-  }
-  aiEvaluations: {
-    index: typeof routes['ai_evaluations.index']
-    importConversation: typeof routes['ai_evaluations.import_conversation']
-    store: typeof routes['ai_evaluations.store']
-    update: typeof routes['ai_evaluations.update']
-    destroy: typeof routes['ai_evaluations.destroy']
-  }
-  aiEvaluationRuns: {
-    runsIndex: typeof routes['ai_evaluation_runs.runs_index']
-    caseHistory: typeof routes['ai_evaluation_runs.case_history']
-    showRun: typeof routes['ai_evaluation_runs.show_run']
-    run: typeof routes['ai_evaluation_runs.run']
-  }
-  aiAutomations: {
-    index: typeof routes['ai_automations.index']
-    preview: typeof routes['ai_automations.preview']
-  }
-  aiAutomationRuns: {
-    show: typeof routes['ai_automation_runs.show']
-    runNow: typeof routes['ai_automation_runs.run_now']
-  }
-  aiAutomationManagement: {
-    store: typeof routes['ai_automation_management.store']
-    update: typeof routes['ai_automation_management.update']
-    setEnabled: typeof routes['ai_automation_management.set_enabled']
-    destroy: typeof routes['ai_automation_management.destroy']
-  }
-  aiWorkflows: {
-    index: typeof routes['ai_workflows.index']
-    tools: typeof routes['ai_workflows.tools']
-    store: typeof routes['ai_workflows.store']
-    show: typeof routes['ai_workflows.show']
-    update: typeof routes['ai_workflows.update']
-    destroy: typeof routes['ai_workflows.destroy']
-    publish: typeof routes['ai_workflows.publish']
-    versions: typeof routes['ai_workflows.versions']
-    rollback: typeof routes['ai_workflows.rollback']
-    run: typeof routes['ai_workflows.run']
-    runs: typeof routes['ai_workflows.runs']
-    resumeRun: typeof routes['ai_workflows.resume_run']
-    cancelRun: typeof routes['ai_workflows.cancel_run']
-  }
-  llmConfig: {
-    legacy: {
-      show: typeof routes['llm-config.legacy.show']
-      update: typeof routes['llm-config.legacy.update']
-      test: typeof routes['llm-config.legacy.test']
-    }
-  }
-  agentConfigurations: {
-    show: typeof routes['agent_configurations.show']
-    updateConfiguration: typeof routes['agent_configurations.update_configuration']
-    updateMineruConfiguration: typeof routes['agent_configurations.update_mineru_configuration']
-  }
-  agentConfig: {
-    llm: {
-      show: typeof routes['agent-config.llm.show']
-      ttsReferenceAudio: typeof routes['agent-config.llm.tts-reference-audio']
-      update: typeof routes['agent-config.llm.update']
-      updateTts: typeof routes['agent-config.llm.update-tts']
-      test: typeof routes['agent-config.llm.test']
-    }
-  }
-  agentSkills: {
-    skills: typeof routes['agent_skills.skills']
-    installSkills: typeof routes['agent_skills.install_skills']
-    installSkillZip: typeof routes['agent_skills.install_skill_zip']
-    updateSkill: typeof routes['agent_skills.update_skill']
-    removeSkill: typeof routes['agent_skills.remove_skill']
-  }
-  agentExtensions: {
-    extensions: typeof routes['agent_extensions.extensions']
-    installExtension: typeof routes['agent_extensions.install_extension']
-    removeExtension: typeof routes['agent_extensions.remove_extension']
-  }
-  agentMcpConfigurations: {
-    mcpServers: typeof routes['agent_mcp_configurations.mcp_servers']
-    mcpConfiguration: typeof routes['agent_mcp_configurations.mcp_configuration']
-    updateMcpConfiguration: typeof routes['agent_mcp_configurations.update_mcp_configuration']
-    updateMcpServer: typeof routes['agent_mcp_configurations.update_mcp_server']
-  }
-  agentMcpTools: {
-    updateMcpToolExecutionMode: typeof routes['agent_mcp_tools.update_mcp_tool_execution_mode']
-    discoverMcpTools: typeof routes['agent_mcp_tools.discover_mcp_tools']
-  }
-  imConfigurations: {
-    index: typeof routes['im_configurations.index']
-    store: typeof routes['im_configurations.store']
-    update: typeof routes['im_configurations.update']
-  }
-  knowledgeDocuments: {
-    index: typeof routes['knowledge_documents.index']
-    update: typeof routes['knowledge_documents.update']
-    reindex: typeof routes['knowledge_documents.reindex']
-    destroy: typeof routes['knowledge_documents.destroy']
-  }
-  knowledgeDocumentIngestion: {
-    metadataPreview: typeof routes['knowledge_document_ingestion.metadata_preview']
-    store: typeof routes['knowledge_document_ingestion.store']
-    storeBatch: typeof routes['knowledge_document_ingestion.store_batch']
   }
   systemStatus: {
     show: typeof routes['system_status.show']
@@ -192,6 +91,11 @@ export interface ApiDefinition {
   mediaImages: {
     upload: typeof routes['media_images.upload']
     show: typeof routes['media_images.show']
+  }
+  imConfigurations: {
+    index: typeof routes['im_configurations.index']
+    store: typeof routes['im_configurations.store']
+    update: typeof routes['im_configurations.update']
   }
   aiChatSupport: {
     skills: typeof routes['ai_chat_support.skills']
@@ -278,5 +182,101 @@ export interface ApiDefinition {
         cancelAiAgentAction: typeof routes['embed.ai_chat.ai_chat_confirmation.cancel_ai_agent_action']
       }
     }
+  }
+  llmConfig: {
+    legacy: {
+      show: typeof routes['llm-config.legacy.show']
+      update: typeof routes['llm-config.legacy.update']
+      test: typeof routes['llm-config.legacy.test']
+    }
+  }
+  agentConfigurations: {
+    show: typeof routes['agent_configurations.show']
+    updateConfiguration: typeof routes['agent_configurations.update_configuration']
+    updateMineruConfiguration: typeof routes['agent_configurations.update_mineru_configuration']
+  }
+  agentConfig: {
+    llm: {
+      show: typeof routes['agent-config.llm.show']
+      ttsReferenceAudio: typeof routes['agent-config.llm.tts-reference-audio']
+      update: typeof routes['agent-config.llm.update']
+      updateTts: typeof routes['agent-config.llm.update-tts']
+      test: typeof routes['agent-config.llm.test']
+    }
+  }
+  agentSkills: {
+    skills: typeof routes['agent_skills.skills']
+    installSkills: typeof routes['agent_skills.install_skills']
+    installSkillZip: typeof routes['agent_skills.install_skill_zip']
+    updateSkill: typeof routes['agent_skills.update_skill']
+    removeSkill: typeof routes['agent_skills.remove_skill']
+  }
+  agentExtensions: {
+    extensions: typeof routes['agent_extensions.extensions']
+    installExtension: typeof routes['agent_extensions.install_extension']
+    removeExtension: typeof routes['agent_extensions.remove_extension']
+  }
+  agentMcpConfigurations: {
+    mcpServers: typeof routes['agent_mcp_configurations.mcp_servers']
+    mcpConfiguration: typeof routes['agent_mcp_configurations.mcp_configuration']
+    updateMcpConfiguration: typeof routes['agent_mcp_configurations.update_mcp_configuration']
+    updateMcpServer: typeof routes['agent_mcp_configurations.update_mcp_server']
+  }
+  agentMcpTools: {
+    updateMcpToolExecutionMode: typeof routes['agent_mcp_tools.update_mcp_tool_execution_mode']
+    discoverMcpTools: typeof routes['agent_mcp_tools.discover_mcp_tools']
+  }
+  knowledgeDocuments: {
+    index: typeof routes['knowledge_documents.index']
+    update: typeof routes['knowledge_documents.update']
+    reindex: typeof routes['knowledge_documents.reindex']
+    destroy: typeof routes['knowledge_documents.destroy']
+  }
+  knowledgeDocumentIngestion: {
+    metadataPreview: typeof routes['knowledge_document_ingestion.metadata_preview']
+    store: typeof routes['knowledge_document_ingestion.store']
+    storeBatch: typeof routes['knowledge_document_ingestion.store_batch']
+  }
+  aiAutomations: {
+    index: typeof routes['ai_automations.index']
+    preview: typeof routes['ai_automations.preview']
+  }
+  aiAutomationRuns: {
+    show: typeof routes['ai_automation_runs.show']
+    runNow: typeof routes['ai_automation_runs.run_now']
+  }
+  aiAutomationManagement: {
+    store: typeof routes['ai_automation_management.store']
+    update: typeof routes['ai_automation_management.update']
+    setEnabled: typeof routes['ai_automation_management.set_enabled']
+    destroy: typeof routes['ai_automation_management.destroy']
+  }
+  aiWorkflows: {
+    index: typeof routes['ai_workflows.index']
+    tools: typeof routes['ai_workflows.tools']
+    store: typeof routes['ai_workflows.store']
+    show: typeof routes['ai_workflows.show']
+    update: typeof routes['ai_workflows.update']
+    destroy: typeof routes['ai_workflows.destroy']
+    publish: typeof routes['ai_workflows.publish']
+    versions: typeof routes['ai_workflows.versions']
+    rollback: typeof routes['ai_workflows.rollback']
+    run: typeof routes['ai_workflows.run']
+    runs: typeof routes['ai_workflows.runs']
+    resumeRun: typeof routes['ai_workflows.resume_run']
+    cancelRun: typeof routes['ai_workflows.cancel_run']
+  }
+  aiEvaluations: {
+    index: typeof routes['ai_evaluations.index']
+    importConversation: typeof routes['ai_evaluations.import_conversation']
+    store: typeof routes['ai_evaluations.store']
+    update: typeof routes['ai_evaluations.update']
+    destroy: typeof routes['ai_evaluations.destroy']
+  }
+  aiEvaluationRuns: {
+    runsIndex: typeof routes['ai_evaluation_runs.runs_index']
+    caseHistory: typeof routes['ai_evaluation_runs.case_history']
+    showRun: typeof routes['ai_evaluation_runs.show_run']
+    run: typeof routes['ai_evaluation_runs.run']
   }
 }

@@ -1,23 +1,26 @@
 <script setup lang="ts">
-import { History, MoreHorizontal, Play, TrendingUp } from '@lucide/vue'
-import type { ColumnDef } from '@tanstack/vue-table'
-import { useIntervalFn } from '@vueuse/core'
-import { toast } from 'vue-sonner'
-
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import DataTable from '@/components/common/DataTable.vue'
-import DataTableFacetFilter from '@/components/common/DataTableFacetFilter.vue'
-import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
-import ListPage from '@/components/common/ListPage.vue'
-import { Badge, badgeToneClass } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Dialog } from '@/components/ui/dialog'
+import { usePermission } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Badge, badgeToneClass } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
+import { Dialog } from '@api-starter-kit/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@api-starter-kit/ui/dropdown-menu'
+import { formatDateTime } from '@api-starter-kit/ui/lib/format'
+import { History, MoreHorizontal, Play, TrendingUp } from '@lucide/vue'
+import type { ColumnDef } from '@tanstack/vue-table'
+import { useIntervalFn } from '@vueuse/core'
+import { toast } from 'vue-sonner'
+
+import DataTable from '@/components/common/DataTable.vue'
+import DataTableFacetFilter from '@/components/common/DataTableFacetFilter.vue'
+import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
+import ListPage from '@/components/common/ListPage.vue'
 import { useRemoteList } from '@/composables/useRemoteList'
 import type {
   AiEvaluationCase,
@@ -39,9 +42,6 @@ import AiEvaluationCaseFormDialog from '@/features/ai-evaluations/components/AiE
 import AiEvaluationCaseHistoryDialog from '@/features/ai-evaluations/components/AiEvaluationCaseHistoryDialog.vue'
 import AiEvaluationRunHistoryDialog from '@/features/ai-evaluations/components/AiEvaluationRunHistoryDialog.vue'
 import AiEvaluationRunResultDialog from '@/features/ai-evaluations/components/AiEvaluationRunResultDialog.vue'
-import { formatDateTime } from '@/lib/format'
-import { usePermission } from '@/lib/permission'
-import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const { t } = useI18n()

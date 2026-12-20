@@ -5,10 +5,10 @@ import {
   apiRequestHeaders,
   apiUrl,
   notifyUnauthorized,
-} from '@/lib/api'
-import type { ApiEnvelope } from '@/lib/api-types'
-import { readItem } from '@/lib/api-types'
-import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
+} from '@api-starter-kit/api-client/api'
+import type { ApiEnvelope } from '@api-starter-kit/api-client/api-types'
+import { readItem } from '@api-starter-kit/api-client/api-types'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
 
 export interface LlmConfiguration {
   chat: {

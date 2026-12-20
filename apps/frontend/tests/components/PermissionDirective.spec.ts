@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent } from 'vue'
 
 import { permissionDirective } from '@/directives/permission'
-import { useAuthStore } from '@/stores/auth'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 
 const Host = defineComponent({
   template: `

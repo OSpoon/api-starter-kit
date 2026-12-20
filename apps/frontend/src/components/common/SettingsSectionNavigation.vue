@@ -1,7 +1,6 @@
 <script setup lang="ts">
+import { Button } from '@api-starter-kit/ui/button'
 import type { Component } from 'vue'
-
-import { Button } from '@/components/ui/button'
 
 defineProps<{
   items: { value: string; label: string; icon: Component }[]

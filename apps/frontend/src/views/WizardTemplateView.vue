@@ -1,11 +1,7 @@
 <script setup lang="ts">
-import { Check, ChevronLeft, ChevronRight } from '@lucide/vue'
-import { toast } from 'vue-sonner'
-
-import WizardPageTemplate from '@/components/templates/WizardPageTemplate.vue'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Button } from '@api-starter-kit/ui/button'
+import { Input } from '@api-starter-kit/ui/input'
+import { Label } from '@api-starter-kit/ui/label'
 import {
   Stepper,
   StepperIndicator,
@@ -13,9 +9,13 @@ import {
   StepperSeparator,
   StepperTitle,
   StepperTrigger,
-} from '@/components/ui/stepper'
-import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
+} from '@api-starter-kit/ui/stepper'
+import { Switch } from '@api-starter-kit/ui/switch'
+import { Textarea } from '@api-starter-kit/ui/textarea'
+import { Check, ChevronLeft, ChevronRight } from '@lucide/vue'
+import { toast } from 'vue-sonner'
+
+import WizardPageTemplate from '@/components/templates/WizardPageTemplate.vue'
 
 const { t } = useI18n()
 const step = ref(1)

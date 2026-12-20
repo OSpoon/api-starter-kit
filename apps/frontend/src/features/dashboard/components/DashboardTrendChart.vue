@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
 import { computed } from 'vue'
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { DashboardTrendPoint } from '@/features/dashboard/api'
 
 const props = defineProps<{

@@ -1,15 +1,15 @@
 <script setup lang="ts">
+import { Avatar, AvatarFallback } from '@api-starter-kit/ui/avatar'
+import { Badge } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
+import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@api-starter-kit/ui/item'
+import { Label } from '@api-starter-kit/ui/label'
+import { Textarea } from '@api-starter-kit/ui/textarea'
 import { Check, Clock3, MessageSquare, Send, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 
 import WorkflowPageTemplate from '@/components/templates/WorkflowPageTemplate.vue'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 
 const { t } = useI18n()
 const status = ref<'pending' | 'approved' | 'rejected'>('pending')

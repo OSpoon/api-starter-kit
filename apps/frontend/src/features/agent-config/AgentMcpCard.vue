@@ -1,15 +1,17 @@
 <script setup lang="ts">
+import { usePermission } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Badge, badgeToneClass } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
+import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
+import { Switch } from '@api-starter-kit/ui/switch'
 import { Eye, Pencil, Plus, RefreshCw, Trash2 } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { h } from 'vue'
 import { toast } from 'vue-sonner'
 
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
-import { Badge, badgeToneClass } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Switch } from '@/components/ui/switch'
 import AgentMcpDialog from '@/features/agent-config/AgentMcpDialog.vue'
 import AgentMcpToolsDialog from '@/features/agent-config/AgentMcpToolsDialog.vue'
 import {
@@ -24,8 +26,6 @@ import {
   saveAgentMcpConfiguration,
   updateAgentMcpServer,
 } from '@/features/agent-config/api'
-import { usePermission } from '@/lib/permission'
-import { useAuthStore } from '@/stores/auth'
 
 type McpRuntimeStatus = 'checking' | 'healthy' | 'failed'
 type McpRuntime = {

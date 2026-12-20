@@ -10,11 +10,11 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
-import { Spinner } from '@/components/ui/spinner'
+} from '@api-starter-kit/ui/alert-dialog'
+import { Avatar, AvatarFallback } from '@api-starter-kit/ui/avatar'
+import { Button } from '@api-starter-kit/ui/button'
+import { Separator } from '@api-starter-kit/ui/separator'
+import { Spinner } from '@api-starter-kit/ui/spinner'
 import type { TotpAccount } from '../services/totp'
 
 defineProps<{ account: TotpAccount | undefined; busy: boolean }>()

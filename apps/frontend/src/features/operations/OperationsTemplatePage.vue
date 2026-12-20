@@ -1,4 +1,32 @@
 <script setup lang="ts">
+import { Alert, AlertDescription, AlertTitle } from '@api-starter-kit/ui/alert'
+import { Button } from '@api-starter-kit/ui/button'
+import {
+  Combobox,
+  ComboboxAnchor,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxViewport,
+} from '@api-starter-kit/ui/combobox'
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@api-starter-kit/ui/command'
+import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
+import PageShell from '@api-starter-kit/ui/common/PageShell.vue'
+import { Input } from '@api-starter-kit/ui/input'
+import { Label } from '@api-starter-kit/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@api-starter-kit/ui/popover'
+import { Progress } from '@api-starter-kit/ui/progress'
+import { Skeleton } from '@api-starter-kit/ui/skeleton'
+import { Switch } from '@api-starter-kit/ui/switch'
+import { Textarea } from '@api-starter-kit/ui/textarea'
 import {
   Bell,
   Check,
@@ -10,35 +38,6 @@ import {
   Settings2,
 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
-
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import PageShell from '@/components/common/PageShell.vue'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import {
-  Combobox,
-  ComboboxAnchor,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxViewport,
-} from '@/components/ui/combobox'
-import {
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Progress } from '@/components/ui/progress'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 
 import { operationServiceKeys } from './service-options'
 

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { getAiChatSpeechText } from '../src/features/ai/speech-text.ts'
+import { createJiti } from 'jiti'
+
+const jiti = createJiti(import.meta.url)
+const { getAiChatSpeechText } = await jiti.import('@api-starter-kit/ai-chat/speech-text')
 
 test('keeps prose but omits fenced and inline code from speech', async () => {
   assert.equal(

@@ -1,7 +1,6 @@
 <script setup lang="ts">
+import { cn } from '@api-starter-kit/ui/lib/utils'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@/lib/utils'
 
 const props = defineProps<{ class?: HTMLAttributes['class'] }>()
 </script>

@@ -17,8 +17,12 @@
     "lint:check": "eslint . --max-warnings=0"
   },
   "dependencies": {
+    "@api-starter-kit/ai-chat": "workspace:*",
     "@api-starter-kit/ai-chat-contract": "workspace:*",
+    "@api-starter-kit/api-client": "workspace:*",
+    "@api-starter-kit/assistant-shell": "workspace:*",
     "@api-starter-kit/backend": "workspace:*",
+    "@api-starter-kit/ui": "workspace:*",
     "@comark/vue": "^0.9.1",
     "@lucide/vue": "^1.21.0",
     "@tauri-apps/api": "^2.13.0",
@@ -39,6 +43,7 @@
     "zod": "3.25.76"
   },
   "devDependencies": {
+    "@api-starter-kit/local-https": "workspace:*",
     "@plugin-web-update-notification/vite": "^2.1.3",
     "@tailwindcss/vite": "^4.3.1",
     "@tsconfig/node24": "^24.0.4",

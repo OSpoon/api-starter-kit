@@ -1,25 +1,25 @@
 <script setup lang="ts">
+import { usePermission } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Button } from '@api-starter-kit/ui/button'
+import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
+import FormDialogContent from '@api-starter-kit/ui/common/FormDialogContent.vue'
+import FormDialogFooter from '@api-starter-kit/ui/common/FormDialogFooter.vue'
+import { Dialog } from '@api-starter-kit/ui/dialog'
 import { Check, Copy } from '@lucide/vue'
 import { proxyRefs } from 'vue'
 
 import ManagedUserDialog from '@/components/access-control/ManagedUserDialog.vue'
 import RoleDialog from '@/components/access-control/RoleDialog.vue'
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import DataTableFacetFilter from '@/components/common/DataTableFacetFilter.vue'
 import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
-import FormDialogContent from '@/components/common/FormDialogContent.vue'
-import FormDialogFooter from '@/components/common/FormDialogFooter.vue'
 import ListPage from '@/components/common/ListPage.vue'
-import { Button } from '@/components/ui/button'
-import { Dialog } from '@/components/ui/dialog'
 import { useAccessControlColumns } from '@/composables/useAccessControlColumns'
 import {
   type AccessControlMode,
   useAccessControlManagement,
 } from '@/composables/useAccessControlManagement'
-import { usePermission } from '@/lib/permission'
-import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{ mode: AccessControlMode }>()
 const auth = useAuthStore()

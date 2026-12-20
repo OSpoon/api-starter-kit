@@ -10,7 +10,7 @@ import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
-import { createViteDevServer } from '../backend/app/support/local_https/vite.ts'
+import { createViteDevServer } from '@api-starter-kit/local-https/vite'
 
 // Their development exports import Node assert, so prebundle their default browser-safe entries.
 const markdownPackage = /^(?:micromark(?:-|\/|$)|mdast-util-from-markdown(?:\/|$))/

@@ -17,6 +17,12 @@ RUN pnpm config set registry "$NPM_REGISTRY" \
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
 COPY packages/ai-chat-contract/package.json packages/ai-chat-contract/package.json
+COPY packages/ai-chat/package.json packages/ai-chat/package.json
+COPY packages/api-client/package.json packages/api-client/package.json
+COPY packages/assistant-shell/package.json packages/assistant-shell/package.json
+COPY packages/local-https/package.json packages/local-https/package.json
+COPY packages/ui/package.json packages/ui/package.json
+COPY packages/workbench-examples/package.json packages/workbench-examples/package.json
 COPY apps/backend/package.json apps/backend/package.json
 COPY apps/frontend/package.json apps/frontend/package.json
 COPY apps/assistant-web/package.json apps/assistant-web/package.json
@@ -40,6 +46,8 @@ RUN NODE_ENV=production \
   pnpm --filter ./apps/backend exec node ace build --package-manager=pnpm
 
 FROM deps AS backend-deps
+COPY packages/ai-chat-contract packages/ai-chat-contract
+COPY packages/local-https packages/local-https
 RUN pnpm deploy --legacy --filter=./apps/backend --prod --ignore-scripts /tmp/backend-runtime
 
 FROM node:24.15.0-bookworm-slim AS backend

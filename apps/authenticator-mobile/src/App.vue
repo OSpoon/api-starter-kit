@@ -6,9 +6,9 @@ import { Fingerprint } from '@lucide/vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Spinner } from '@/components/ui/spinner'
+import { Button } from '@api-starter-kit/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
+import { Spinner } from '@api-starter-kit/ui/spinner'
 import AuthenticatorView from './views/AuthenticatorView.vue'
 
 const isNative = Capacitor.isNativePlatform()

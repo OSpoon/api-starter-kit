@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import PageShell from '@api-starter-kit/ui/common/PageShell.vue'
+
 import { listPageHeaderKey } from '@/components/common/list-page-context'
-import PageShell from '@/components/common/PageShell.vue'
 
 const props = withDefaults(
   defineProps<{

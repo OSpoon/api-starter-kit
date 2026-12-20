@@ -1,6 +1,5 @@
+import { hasPermission, type PermissionRequirement } from '@api-starter-kit/api-client/permission'
 import type { RouteRecordName } from 'vue-router'
-
-import { hasPermission, type PermissionRequirement } from '@/lib/permission'
 
 type PermissionRoute = {
   name?: RouteRecordName

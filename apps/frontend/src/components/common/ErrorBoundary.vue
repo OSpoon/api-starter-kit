@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import { reportClientError } from '@api-starter-kit/api-client/error-monitoring'
+import { Button } from '@api-starter-kit/ui/button'
 import { AlertTriangle, RefreshCw } from '@lucide/vue'
 import { onErrorCaptured, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { Button } from '@/components/ui/button'
-import { reportClientError } from '@/lib/error-monitoring'
 
 const { t } = useI18n()
 const error = ref<Error | null>(null)

@@ -17,11 +17,16 @@ test.group('permission catalog', (group) => {
       permissionCatalog.map((permission) => permission.code)
     )
 
+    const backendRouteModules = new URL('../../start/routes/', import.meta.url)
+    const backendRouteFiles = await readdir(backendRouteModules, { recursive: true })
     const frontendRouteModules = new URL('../../../frontend/src/router/modules/', import.meta.url)
     const routeModuleFiles = await readdir(frontendRouteModules, { recursive: true })
     const sources = await Promise.all(
       [
         new URL('../../start/routes.ts', import.meta.url),
+        ...backendRouteFiles
+          .filter((file) => file.endsWith('.ts'))
+          .map((file) => new URL(file, backendRouteModules)),
         ...routeModuleFiles
           .filter((file) => file.endsWith('.ts'))
           .map((file) => new URL(file, frontendRouteModules)),

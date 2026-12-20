@@ -3,6 +3,10 @@ import '@vue-flow/core/dist/style.css'
 import '@vue-flow/core/dist/theme-default.css'
 import '@vue-flow/minimap/dist/style.css'
 
+import { usePermission } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Button } from '@api-starter-kit/ui/button'
+import PageShell from '@api-starter-kit/ui/common/PageShell.vue'
 import {
   ArrowLeft,
   Braces,
@@ -28,8 +32,6 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
-import PageShell from '@/components/common/PageShell.vue'
-import { Button } from '@/components/ui/button'
 import WorkflowCanvasDialogs from '@/features/ai-workflows/components/WorkflowCanvasDialogs.vue'
 import WorkflowCanvasDock from '@/features/ai-workflows/components/WorkflowCanvasDock.vue'
 import WorkflowContextMenu, {
@@ -47,8 +49,6 @@ import {
   DEFAULT_EDGE_STYLE,
   type ExpandableNodeField,
 } from '@/features/ai-workflows/composables/workflowGraphUtils'
-import { usePermission } from '@/lib/permission'
-import { useAuthStore } from '@/stores/auth'
 
 import {
   type AiWorkflowItem,

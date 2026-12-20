@@ -3,10 +3,10 @@ import { ArrowLeftRight, Copy, Ellipsis, KeyRound, ListOrdered, Plus, Search, X 
 import { useI18n } from 'vue-i18n'
 
 import authenticatorLogo from '../../../assets/authenticator-logo.svg'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription } from '@api-starter-kit/ui/alert'
+import { Avatar, AvatarFallback } from '@api-starter-kit/ui/avatar'
+import { Badge } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
 import {
   Card,
   CardContent,
@@ -14,24 +14,24 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
+} from '@api-starter-kit/ui/card'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@api-starter-kit/ui/dropdown-menu'
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
-} from '@/components/ui/input-group'
-import { Label } from '@/components/ui/label'
-import { Progress } from '@/components/ui/progress'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Spinner } from '@/components/ui/spinner'
+} from '@api-starter-kit/ui/input-group'
+import { Label } from '@api-starter-kit/ui/label'
+import { Progress } from '@api-starter-kit/ui/progress'
+import { Skeleton } from '@api-starter-kit/ui/skeleton'
+import { Spinner } from '@api-starter-kit/ui/spinner'
 import type { AccountSortMode } from '../services/account-order'
 import type { TotpAccount } from '../services/totp'
 

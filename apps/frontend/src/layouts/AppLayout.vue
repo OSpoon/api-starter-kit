@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import AiChatAssistant from '@/components/ai-chat/AiChatAssistant.vue'
+import AiChatAssistant from '@api-starter-kit/ai-chat/components/AiChatAssistant.vue'
+import { useAiChat } from '@api-starter-kit/ai-chat/composables/useAiChat'
+import { usePermission } from '@api-starter-kit/api-client/permission'
+import { SidebarInset, SidebarProvider } from '@api-starter-kit/ui/sidebar'
+
 import AppSidebar from '@/components/AppSidebar.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
-import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
-import { useAiChat } from '@/composables/useAiChat'
-import { usePermission } from '@/lib/permission'
+import { importAiEvaluationMessages } from '@/features/ai-evaluations/api'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -49,7 +51,7 @@ const {
   loadMoreAiConversations,
   loadOlderAiMessages,
   refreshAiUsage,
-} = useAiChat()
+} = useAiChat({ importEvaluationMessages: importAiEvaluationMessages })
 
 const assistantState = computed(() => ({
   conversation: {

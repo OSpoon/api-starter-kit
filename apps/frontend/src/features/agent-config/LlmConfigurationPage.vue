@@ -1,4 +1,33 @@
 <script setup lang="ts">
+import { usePermission } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Button } from '@api-starter-kit/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@api-starter-kit/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@api-starter-kit/ui/dialog'
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@api-starter-kit/ui/form'
+import { Input } from '@api-starter-kit/ui/input'
+import { firstFormError } from '@api-starter-kit/ui/lib/form-validation'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@api-starter-kit/ui/select'
+import { Textarea } from '@api-starter-kit/ui/textarea'
 import {
   BrainCircuit,
   Calculator,
@@ -18,35 +47,6 @@ import { z } from 'zod'
 
 import SettingsSectionNavigation from '@/components/common/SettingsSectionNavigation.vue'
 import SettingsPageTemplate from '@/components/templates/SettingsPageTemplate.vue'
-import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
-import { firstFormError } from '@/lib/form-validation'
-import { usePermission } from '@/lib/permission'
-import { useAuthStore } from '@/stores/auth'
 
 import AgentMcpCard from './AgentMcpCard.vue'
 import AgentPiExtensionsCard from './AgentPiExtensionsCard.vue'

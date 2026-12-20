@@ -1,15 +1,15 @@
 import './assets/main.css'
 
+import { installUnauthorizedSessionHandler } from '@api-starter-kit/api-client/auth-session'
+import { installGlobalErrorMonitoring } from '@api-starter-kit/api-client/error-monitoring'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { useSettingsStore } from '@api-starter-kit/api-client/stores/settings'
 import { createPinia, setActivePinia } from 'pinia'
 
 import App from './App.vue'
 import { permissionDirective } from './directives/permission'
 import i18n, { loadLocaleMessages } from './i18n'
-import { installUnauthorizedSessionHandler } from './lib/auth-session'
-import { installGlobalErrorMonitoring } from './lib/error-monitoring'
 import router from './router'
-import { useAuthStore } from './stores/auth'
-import { useSettingsStore } from './stores/settings'
 
 const app = createApp(App)
 installGlobalErrorMonitoring(app)

@@ -6,7 +6,7 @@ import { createJiti } from 'jiti'
 const root = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
 const jiti = createJiti(import.meta.url, { alias: { '@': `${root}/src` } })
 const { ApiError, apiRequest, setRuntimeEmbedAuth, setUnauthorizedHandler } = await jiti.import(
-  `${root}/src/lib/api.ts`
+  '@api-starter-kit/api-client/api'
 )
 
 function mockFetchOnce(status, body = { message: 'Unauthorized' }) {

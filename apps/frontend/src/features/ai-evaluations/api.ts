@@ -1,6 +1,6 @@
-import { ApiError } from '@/lib/api'
-import { readItem } from '@/lib/api-types'
-import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
+import { ApiError } from '@api-starter-kit/api-client/api'
+import { readItem } from '@api-starter-kit/api-client/api-types'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
 
 export type AiEvaluationCase = {
   id: number

@@ -2,7 +2,7 @@
 import { KeyRound, ScanLine, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@api-starter-kit/ui/button'
 import {
   Dialog,
   DialogClose,
@@ -10,7 +10,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@api-starter-kit/ui/dialog'
 
 defineProps<{ busy: boolean }>()
 const emit = defineEmits<{ scan: []; manual: [] }>()

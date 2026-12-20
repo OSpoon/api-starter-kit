@@ -1,14 +1,8 @@
 <script setup lang="ts">
-import { FileText, Lightbulb, Upload } from '@lucide/vue'
-import { toTypedSchema } from '@vee-validate/zod'
-import { useForm } from 'vee-validate'
-import { toast } from 'vue-sonner'
-import { z } from 'zod'
-
-import FormDialogContent from '@/components/common/FormDialogContent.vue'
-import FormDialogFooter from '@/components/common/FormDialogFooter.vue'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Button } from '@api-starter-kit/ui/button'
+import { Checkbox } from '@api-starter-kit/ui/checkbox'
+import FormDialogContent from '@api-starter-kit/ui/common/FormDialogContent.vue'
+import FormDialogFooter from '@api-starter-kit/ui/common/FormDialogFooter.vue'
 import {
   FormControl,
   FormDescription,
@@ -16,18 +10,24 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
+} from '@api-starter-kit/ui/form'
+import { Input } from '@api-starter-kit/ui/input'
+import { Label } from '@api-starter-kit/ui/label'
+import { firstFormError } from '@api-starter-kit/ui/lib/form-validation'
+import { Switch } from '@api-starter-kit/ui/switch'
+import { Textarea } from '@api-starter-kit/ui/textarea'
+import { FileText, Lightbulb, Upload } from '@lucide/vue'
+import { toTypedSchema } from '@vee-validate/zod'
+import { useForm } from 'vee-validate'
+import { toast } from 'vue-sonner'
+import { z } from 'zod'
+
 import type { SystemRoleOption } from '@/features/access-control/api'
 import type {
   KnowledgeDocument,
   KnowledgeDocumentInput,
   KnowledgeMetadataSuggestion,
 } from '@/features/knowledge/api'
-import { firstFormError } from '@/lib/form-validation'
 
 const props = defineProps<{
   document: KnowledgeDocument | null

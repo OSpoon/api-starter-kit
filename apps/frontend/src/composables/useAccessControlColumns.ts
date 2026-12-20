@@ -1,18 +1,18 @@
+import { usePermission } from '@api-starter-kit/api-client/permission'
+import { Badge } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
 import { ChevronRight, Copy, Pencil, ShieldCheck, Trash2 } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import type { ComputedRef } from 'vue'
 
 import PermissionRolesPopover from '@/components/access-control/PermissionRolesPopover.vue'
 import RolePermissionsPopover from '@/components/access-control/RolePermissionsPopover.vue'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import type {
   SystemPermission,
   SystemPermissionOption,
   SystemRole,
   SystemUser,
 } from '@/features/access-control/api'
-import { usePermission } from '@/lib/permission'
 
 type AccessControlColumnActions = {
   currentUserId: ComputedRef<number | undefined>

@@ -1,4 +1,19 @@
 <script setup lang="ts">
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@api-starter-kit/ui/dialog'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@api-starter-kit/ui/select'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { h } from 'vue'
 import { toast } from 'vue-sonner'
@@ -7,27 +22,12 @@ import DataTable from '@/components/common/DataTable.vue'
 import DataTableFacetFilter from '@/components/common/DataTableFacetFilter.vue'
 import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
   type AgentMcpCapabilities,
   type AgentMcpServer,
   type AgentMcpTool,
   type AgentMcpToolExecutionMode,
   updateAgentMcpToolExecutionMode,
 } from '@/features/agent-config/api'
-import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{
   open: boolean

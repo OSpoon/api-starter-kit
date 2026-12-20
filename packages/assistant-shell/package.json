@@ -1,0 +1,53 @@
+{
+  "name": "@api-starter-kit/assistant-shell",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css",
+    "./create-app": "./src/create-app.ts",
+    "./mount": "./src/mount.ts",
+    "./router": "./src/router.ts",
+    "./lib/embed": "./src/lib/embed.ts",
+    "./lib/runtime": "./src/lib/runtime.ts",
+    "./lib/server-url": "./src/lib/server-url.ts",
+    "./views/*.vue": "./src/views/*.vue"
+  },
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit",
+    "format": "prettier --write --config ../../prettier.config.cjs --ignore-path ../../.prettierignore .",
+    "format:check": "prettier --check --config ../../prettier.config.cjs --ignore-path ../../.prettierignore ."
+  },
+  "peerDependencies": {
+    "@vueuse/core": "^14.3.0",
+    "pinia": "^3.0.4",
+    "vee-validate": "^4.15.1",
+    "vue": "^3.5.45",
+    "vue-i18n": "^11.4.6",
+    "vue-router": "^5.1.0",
+    "zod": "3.25.76"
+  },
+  "dependencies": {
+    "@api-starter-kit/ai-chat": "workspace:*",
+    "@api-starter-kit/api-client": "workspace:*",
+    "@api-starter-kit/ui": "workspace:*",
+    "@lucide/vue": "^1.21.0",
+    "@tauri-apps/api": "^2.13.0",
+    "@vee-validate/zod": "^4.15.1",
+    "vue-sonner": "^2.0.9"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "@vue/tsconfig": "^0.9.1",
+    "@vueuse/core": "^14.3.0",
+    "pinia": "^3.0.4",
+    "typescript": "~6.0.3",
+    "vee-validate": "^4.15.1",
+    "vite": "^8.0.16",
+    "vue": "^3.5.45",
+    "vue-i18n": "^11.4.6",
+    "vue-router": "^5.1.0",
+    "vue-tsc": "^3.3.5"
+  }
+}

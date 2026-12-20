@@ -1,11 +1,10 @@
 <script setup lang="ts">
+import { Badge } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import { Input } from '@api-starter-kit/ui/input'
 import { Check, Loader2, X } from '@lucide/vue'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 
 import type { AiWorkflowRunItem } from '../api'
 import type { LiveTraceStep } from '../composables/useWorkflowExecution'

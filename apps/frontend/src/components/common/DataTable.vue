@@ -1,4 +1,37 @@
 <script setup lang="ts" generic="TData, TValue">
+import { Badge } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import { Checkbox } from '@api-starter-kit/ui/checkbox'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '@api-starter-kit/ui/dropdown-menu'
+import { useTablePreferences } from '@api-starter-kit/ui/lib/browser-preferences'
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from '@api-starter-kit/ui/pagination'
+import { Separator } from '@api-starter-kit/ui/separator'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@api-starter-kit/ui/table'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@api-starter-kit/ui/tooltip'
 import { Check, Minus, Plus, RotateCcw, Search, SlidersHorizontal, X } from '@lucide/vue'
 import type {
   Column,
@@ -21,34 +54,6 @@ import {
 import type { Ref } from 'vue'
 
 import { listPageHeaderKey } from '@/components/common/list-page-context'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationNext,
-  PaginationPrevious,
-} from '@/components/ui/pagination'
-import { Separator } from '@/components/ui/separator'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { useTablePreferences } from '@/lib/browser-preferences'
 
 type ServerPagination = {
   page: number

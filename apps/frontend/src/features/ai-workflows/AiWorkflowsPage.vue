@@ -1,4 +1,18 @@
 <script setup lang="ts">
+import { usePermission } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Badge } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
+import { Label } from '@api-starter-kit/ui/label'
+import { formatDateTime } from '@api-starter-kit/ui/lib/format'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@api-starter-kit/ui/select'
 import { Pencil, Play, Trash2 } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { computed, h, onMounted, ref } from 'vue'
@@ -6,24 +20,10 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import DataTableTextFilter from '@/components/common/DataTableTextFilter.vue'
 import ListPage from '@/components/common/ListPage.vue'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import AiWorkflowFormDialog from '@/features/ai-workflows/components/AiWorkflowFormDialog.vue'
-import { formatDateTime } from '@/lib/format'
-import { usePermission } from '@/lib/permission'
-import { useAuthStore } from '@/stores/auth'
 
 import {
   type AiWorkflowItem,
@@ -365,8 +365,8 @@ onMounted(() => loadWorkflows(1))
           :placeholder="t('ai_workflows.search_placeholder')"
           @submit="loadWorkflows(1)"
         />
-        <div class="flex min-w-[160px] flex-col gap-1.5">
-          <Label for="ai-workflows-status-filter" class="text-xs font-medium text-muted-foreground">
+        <div class="grid min-w-0 gap-1.5 text-sm font-normal">
+          <Label for="ai-workflows-status-filter" class="font-normal whitespace-nowrap">
             {{ t('ai_workflows.status') }}
           </Label>
           <Select

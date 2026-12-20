@@ -1,5 +1,5 @@
-import { readItem } from '@/lib/api-types'
-import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
+import { readItem } from '@api-starter-kit/api-client/api-types'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
 
 export interface SystemStatus {
   cpu: {

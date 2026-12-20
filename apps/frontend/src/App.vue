@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import 'vue-sonner/style.css'
 
+import { Toaster } from '@api-starter-kit/ui/sonner'
+
 import ErrorBoundary from '@/components/common/ErrorBoundary.vue'
-import { Toaster } from '@/components/ui/sonner'
 import { useWebUpdateNotification } from '@/composables/useWebUpdateNotification'
 
 useWebUpdateNotification()

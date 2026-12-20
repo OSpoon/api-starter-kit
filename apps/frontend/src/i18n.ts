@@ -1,6 +1,5 @@
+import { getStoredLocale } from '@api-starter-kit/ui/lib/browser-preferences'
 import { createI18n } from 'vue-i18n'
-
-import { getStoredLocale } from './lib/browser-preferences'
 
 // Locale messages are loaded lazily so each locale is a separate chunk
 // fetched on demand instead of being inlined into the initial bundle.

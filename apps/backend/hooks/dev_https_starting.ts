@@ -1,6 +1,5 @@
 import { hooks } from '@adonisjs/core/app'
-
-import { ensureDevHttps, trustDevHttpsCa } from '../app/support/local_https/dev_server.js'
+import { ensureDevHttps, trustDevHttpsCa } from '@api-starter-kit/local-https/dev-server'
 
 export default hooks.devServerStarting(() => {
   const state = ensureDevHttps()

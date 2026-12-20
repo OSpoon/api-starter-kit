@@ -1,4 +1,30 @@
 <script setup lang="ts">
+import { usePermission } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Badge } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
+import FormDialogContent from '@api-starter-kit/ui/common/FormDialogContent.vue'
+import FormDialogFooter from '@api-starter-kit/ui/common/FormDialogFooter.vue'
+import { Dialog } from '@api-starter-kit/ui/dialog'
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@api-starter-kit/ui/form'
+import { Input } from '@api-starter-kit/ui/input'
+import { firstFormError } from '@api-starter-kit/ui/lib/form-validation'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@api-starter-kit/ui/select'
+import { Switch } from '@api-starter-kit/ui/switch'
 import { ExternalLink, KeyRound, LoaderCircle, RefreshCw } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { toTypedSchema } from '@vee-validate/zod'
@@ -7,29 +33,6 @@ import { toast } from 'vue-sonner'
 import { z } from 'zod'
 
 import DataTable from '@/components/common/DataTable.vue'
-import FormDialogContent from '@/components/common/FormDialogContent.vue'
-import FormDialogFooter from '@/components/common/FormDialogFooter.vue'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog } from '@/components/ui/dialog'
-import {
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import {
   type AgentOpenApiMethod,
   type AgentOpenApiToolConfiguration,
@@ -39,9 +42,6 @@ import {
   updateAgentTools,
   updateMineruToken,
 } from '@/features/agent-config/api'
-import { firstFormError } from '@/lib/form-validation'
-import { usePermission } from '@/lib/permission'
-import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
 const auth = useAuthStore()

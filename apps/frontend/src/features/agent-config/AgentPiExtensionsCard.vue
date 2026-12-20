@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import { usePermission } from '@api-starter-kit/api-client/permission'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Badge, badgeToneClass } from '@api-starter-kit/ui/badge'
+import { Button } from '@api-starter-kit/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
+import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@api-starter-kit/ui/form'
+import { Input } from '@api-starter-kit/ui/input'
+import { firstFormError } from '@api-starter-kit/ui/lib/form-validation'
 import { Download, RefreshCw, SquarePen, Trash2 } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { toTypedSchema } from '@vee-validate/zod'
@@ -7,22 +16,13 @@ import { h } from 'vue'
 import { toast } from 'vue-sonner'
 import { z } from 'zod'
 
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
-import { Badge, badgeToneClass } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
 import type { AgentPiExtensionPackage } from '@/features/agent-config/api'
 import {
   installAgentPiExtension,
   listAgentPiExtensions,
   removeAgentPiExtension,
 } from '@/features/agent-config/api'
-import { firstFormError } from '@/lib/form-validation'
-import { usePermission } from '@/lib/permission'
-import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{ active: boolean }>()
 const { t } = useI18n()

@@ -1,6 +1,6 @@
-import { apiRequest, apiUrl } from '@/lib/api'
-import { readItem } from '@/lib/api-types'
-import { tuyau } from '@/lib/tuyau'
+import { apiRequest, apiUrl } from '@api-starter-kit/api-client/api'
+import { readItem } from '@api-starter-kit/api-client/api-types'
+import { tuyau } from '@api-starter-kit/api-client/tuyau'
 
 interface MediaImageUpload {
   url: string

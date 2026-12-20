@@ -1,14 +1,14 @@
 <script setup lang="ts">
+import { passwordContext } from '@api-starter-kit/api-client/password'
+import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Button } from '@api-starter-kit/ui/button'
+import CardPageShell from '@api-starter-kit/ui/common/CardPageShell.vue'
+import { Field, FieldGroup, FieldLabel } from '@api-starter-kit/ui/field'
+import { Input } from '@api-starter-kit/ui/input'
 import { toast } from 'vue-sonner'
 
-import CardPageShell from '@/components/common/CardPageShell.vue'
 import PasswordStrength from '@/components/PasswordStrength.vue'
-import { Button } from '@/components/ui/button'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { validatePasswordChange } from '@/features/account/change-password-form'
-import { passwordContext } from '@/lib/password'
-import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
 const route = useRoute()

@@ -5,12 +5,12 @@ import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { z } from 'zod'
 
-import FormDialogFooter from '@/components/common/FormDialogFooter.vue'
-import SegmentedCodeInput from '@/components/common/SegmentedCodeInput.vue'
-import { Button } from '@/components/ui/button'
-import { FormControl, FormField, FormItem, FormLabel } from '@/components/ui/form'
-import { Spinner } from '@/components/ui/spinner'
-import { firstFormError } from '@/lib/form-validation'
+import FormDialogFooter from '@api-starter-kit/ui/common/FormDialogFooter.vue'
+import SegmentedCodeInput from '@api-starter-kit/ui/common/SegmentedCodeInput.vue'
+import { Button } from '@api-starter-kit/ui/button'
+import { FormControl, FormField, FormItem, FormLabel } from '@api-starter-kit/ui/form'
+import { Spinner } from '@api-starter-kit/ui/spinner'
+import { firstFormError } from '@api-starter-kit/ui/lib/form-validation'
 
 const props = defineProps<{ busy: boolean; canExport: boolean }>()
 const emit = defineEmits<{ submit: [password: string]; cancel: [] }>()

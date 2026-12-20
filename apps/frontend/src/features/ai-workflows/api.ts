@@ -4,10 +4,10 @@ import {
   apiRequestHeaders,
   apiUrl,
   notifyUnauthorized,
-} from '@/lib/api'
-import { readItem } from '@/lib/api-types'
-import { readSseEvents } from '@/lib/sse'
-import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@/lib/tuyau'
+} from '@api-starter-kit/api-client/api'
+import { readItem } from '@api-starter-kit/api-client/api-types'
+import { readSseEvents } from '@api-starter-kit/api-client/sse'
+import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
 
 export type WorkflowNodeType =
   | 'start'
