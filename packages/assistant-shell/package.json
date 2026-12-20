@@ -25,7 +25,8 @@
     "vee-validate": "^4.15.1",
     "vue": "^3.5.45",
     "vue-i18n": "^11.4.6",
-    "vue-router": "^5.1.0"
+    "vue-router": "^5.1.0",
+    "zod": "3.25.76"
   },
   "dependencies": {
     "@api-starter-kit/ai-chat": "workspace:*",
@@ -34,8 +35,7 @@
     "@lucide/vue": "^1.21.0",
     "@tauri-apps/api": "^2.13.0",
     "@vee-validate/zod": "^4.15.1",
-    "vue-sonner": "^2.0.9",
-    "zod": "3.25.76"
+    "vue-sonner": "^2.0.9"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.287",

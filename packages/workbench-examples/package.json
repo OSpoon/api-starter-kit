@@ -18,7 +18,8 @@
     "vee-validate": "^4.15.1",
     "vue": "^3.5.45",
     "vue-i18n": "^11.4.6",
-    "vue-router": "^5.1.0"
+    "vue-router": "^5.1.0",
+    "zod": "3.25.76"
   },
   "dependencies": {
     "@api-starter-kit/ui": "workspace:*",
@@ -42,8 +43,7 @@
     "monaco-editor": "^0.56.0",
     "sql-formatter": "^15.8.2",
     "vue-sonner": "^2.0.9",
-    "vuedraggable": "4.1.0",
-    "zod": "3.25.76"
+    "vuedraggable": "4.1.0"
   },
   "devDependencies": {
     "@vue/tsconfig": "^0.9.1",

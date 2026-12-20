@@ -26,7 +26,9 @@ const { streamAiAgentActionConfirmation, streamAiChatMessage } = await jiti.impo
 const { applyAiChatStreamEvent } = await jiti.import(
   '@api-starter-kit/ai-chat/stream/ai_chat_stream_event_reducer'
 )
-const { useAiChatStream } = await jiti.import('@api-starter-kit/ai-chat/composables/useAiChatStream')
+const { useAiChatStream } = await jiti.import(
+  '@api-starter-kit/ai-chat/composables/useAiChatStream'
+)
 const { computed, ref } = await jiti.import('vue')
 const { formatAiChatMessagesAsMarkdown } = await jiti.import('@api-starter-kit/ai-chat/markdown')
 const { hasAiChatAssistantFailure, hasAiChatConversationContent } = await jiti.import(
