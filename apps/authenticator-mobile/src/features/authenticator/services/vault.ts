@@ -3,7 +3,7 @@ import { SecureStorage } from '@aparajita/capacitor-secure-storage'
 
 import type { AccountSortMode } from './account-order'
 import type { TotpAccount } from './totp'
-import { isTotpAccount } from './totp'
+import { parseVault, serializeVault } from './vault-format'
 
 const STORAGE_KEY = 'accounts'
 const SORT_MODE_KEY = 'sort-mode'
@@ -27,10 +27,7 @@ export async function loadAccounts(): Promise<TotpAccount[]> {
   const raw = await SecureStorage.getItem(STORAGE_KEY)
   if (!raw) return []
 
-  const accounts: unknown = JSON.parse(raw)
-  if (!Array.isArray(accounts) || !accounts.every(isTotpAccount))
-    throw new Error('invalid account vault')
-  return accounts
+  return parseVault(raw)
 }
 
 export async function saveAccounts(accounts: TotpAccount[]): Promise<void> {
@@ -45,7 +42,7 @@ export async function saveAccounts(accounts: TotpAccount[]): Promise<void> {
     return
   }
 
-  await SecureStorage.setItem(STORAGE_KEY, JSON.stringify(accounts))
+  await SecureStorage.setItem(STORAGE_KEY, serializeVault(accounts))
 }
 
 export async function loadSortMode(): Promise<AccountSortMode> {

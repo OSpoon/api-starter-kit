@@ -2,7 +2,7 @@
 
 A Capacitor companion app for the project's 2FA accounts. It supports project TOTP setup QR scanning and manual entry, live codes, search, copy, edit/delete, and manual or alphabetical ordering. It can create six-digit-password encrypted offline backups and restore this app's backups by merging accounts.
 
-The H5 app reuses the shared shadcn-vue primitives from `apps/frontend/src/components/ui`, with authenticator-specific theme tokens.
+The app is standalone and offline: it does not call the backend. To protect a backend administrator account, scan the QR code from the backend's 2FA setup page; it is a standard `otpauth://` URI, so no integration is needed. The vault is stored as a versioned envelope; older bare-array vaults are read and rewritten on the next save, and unreadable data keeps the app locked instead of being overwritten. The H5 UI reuses the shared shadcn-vue primitives from `@api-starter-kit/ui`, with authenticator-specific theme tokens.
 
 | Surface         | Storage and access                                                                                                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

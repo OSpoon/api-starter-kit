@@ -9,7 +9,7 @@
     "test": "pnpm check:totp",
     "format:check": "prettier --check --config ../../prettier.config.cjs --ignore-path ../../.prettierignore .",
     "build": "pnpm typecheck && vite build",
-    "check:totp": "node --experimental-strip-types scripts/check-totp.mjs",
+    "check:totp": "node --experimental-strip-types scripts/check-totp.mjs && node --experimental-strip-types scripts/check-backup.mjs && node --experimental-strip-types scripts/check-vault.mjs",
     "cap": "cap",
     "cap:sync": "pnpm build && cap sync"
   },

@@ -1,5 +1,5 @@
-import type { TotpAccount } from './totp'
-import { isTotpAccount } from './totp'
+import type { TotpAccount } from './totp.ts'
+import { isTotpAccount } from './totp.ts'
 
 const FORMAT = 'project-authenticator-backup'
 const VERSION = 1
