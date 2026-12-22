@@ -342,7 +342,7 @@ jobs:
             config --quiet
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build backend, frontend, and assistant-web images
         run: |
