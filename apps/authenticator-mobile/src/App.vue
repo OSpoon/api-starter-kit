@@ -10,6 +10,7 @@ import { Button } from '@api-starter-kit/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
 import { Spinner } from '@api-starter-kit/ui/spinner'
 import AuthenticatorView from './views/AuthenticatorView.vue'
+import { useAppSettings } from './features/authenticator/composables/useAppSettings'
 
 const isNative = Capacitor.isNativePlatform()
 const isUnlocked = ref(!isNative)
@@ -17,6 +18,9 @@ const isAuthenticating = ref(false)
 const isSettingUp = ref(false)
 const authError = ref('')
 const { t } = useI18n()
+const { settings, load: loadAppSettings } = useAppSettings()
+const covered = ref(false)
+let backgroundedAt = 0
 
 let appIsActive = true
 let authenticateOnForeground = false
@@ -60,10 +64,22 @@ async function requestUnlock(): Promise<void> {
     appStateListener ??= await CapacitorApp.addListener('appStateChange', ({ isActive }) => {
       appIsActive = isActive
       if (!isActive) {
+        backgroundedAt = Date.now()
         if (isUnlocked.value) {
+          if (settings.value.lockDelaySeconds === 0) {
+            isUnlocked.value = false
+            authenticateOnForeground = true
+            authError.value = ''
+          } else covered.value = true
+        }
+        return
+      }
+      if (covered.value) {
+        covered.value = false
+        if (Date.now() - backgroundedAt >= settings.value.lockDelaySeconds * 1000) {
           isUnlocked.value = false
-          authenticateOnForeground = true
           authError.value = ''
+          void authenticate()
         }
         return
       }
@@ -85,6 +101,7 @@ async function requestUnlock(): Promise<void> {
 }
 
 onMounted(() => {
+  void loadAppSettings()
   void requestUnlock()
 })
 
@@ -94,7 +111,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <AuthenticatorView v-if="isUnlocked" />
+  <template v-if="isUnlocked">
+    <AuthenticatorView />
+    <div v-if="covered" class="fixed inset-0 z-50 bg-background" aria-hidden="true" />
+  </template>
   <main v-else class="flex min-h-dvh items-center justify-center p-6">
     <Card class="w-full max-w-sm">
       <CardHeader class="items-center text-center">

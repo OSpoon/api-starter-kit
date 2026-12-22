@@ -3,17 +3,43 @@ import {
   CapacitorBarcodeScannerTypeHint,
 } from '@capacitor/barcode-scanner'
 import { Capacitor } from '@capacitor/core'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
 import { useAccountTransfer } from './useAccountTransfer'
+import { useAppSettings } from './useAppSettings'
 import { useTotpCodes } from './useTotpCodes'
-import { moveAccount as moveAccountInList, orderAccounts } from '../services/account-order'
-import type { AccountSortMode } from '../services/account-order'
+import {
+  filterByGroup,
+  listGroups,
+  moveAccount as moveAccountInList,
+  orderAccounts,
+} from '../services/account-order'
+import type { AccountSortMode, GroupFilter } from '../services/account-order'
+import { isMigrationUri } from '../services/import-formats'
+import type { AppSettings } from '../services/settings'
 import { parseOtpAuthUri } from '../services/totp'
 import type { TotpAccount } from '../services/totp'
 import { loadAccounts, loadSortMode, saveAccounts, saveSortMode } from '../services/vault'
+
+const CLIPBOARD_CLEAR_MS = 30_000
+let clipboardTimer: number | undefined
+
+/** Best effort: clears the clipboard unless the user has since copied something else. */
+function scheduleClipboardClear(copied: string): void {
+  window.clearTimeout(clipboardTimer)
+  clipboardTimer = window.setTimeout(() => {
+    void (async () => {
+      try {
+        const current = await navigator.clipboard.readText().catch(() => copied)
+        if (current === copied) await navigator.clipboard.writeText('')
+      } catch {
+        // Clipboard access can be denied while the app is in the background.
+      }
+    })()
+  }, CLIPBOARD_CLEAR_MS)
+}
 
 export function useAuthenticator() {
   const { t, locale } = useI18n()
@@ -41,13 +67,22 @@ export function useAuthenticator() {
   const accountBeingEdited = computed(
     () => accounts.value.find((account) => account.id === editingId.value) ?? null
   )
+  const groupFilter = ref<GroupFilter>({ kind: 'all' })
+  const showSettings = ref(false)
+  const { settings, load: loadAppSettings, update: updateAppSettings } = useAppSettings()
+  const groups = computed(() => listGroups(accounts.value, locale.value))
+  watch(groups, (names) => {
+    const filter = groupFilter.value
+    if (filter.kind === 'group' && !names.includes(filter.name)) groupFilter.value = { kind: 'all' }
+  })
   const orderedAccounts = computed(() =>
     orderAccounts(accounts.value, sortMode.value, locale.value)
   )
   const filteredAccounts = computed(() => {
     const query = search.value.trim().toLocaleLowerCase(locale.value)
-    if (!query) return orderedAccounts.value
-    return orderedAccounts.value.filter((account) =>
+    const grouped = filterByGroup(orderedAccounts.value, groupFilter.value)
+    if (!query) return grouped
+    return grouped.filter((account) =>
       `${account.issuer} ${account.name}`.toLocaleLowerCase(locale.value).includes(query)
     )
   })
@@ -59,7 +94,11 @@ export function useAuthenticator() {
     else toast.info(message)
   }
 
-  const { codes, now, refreshCodes } = useTotpCodes(accounts, () => notify('codeFailed', 'error'))
+  const { codes, now, refreshCodes, updateClock } = useTotpCodes(
+    accounts,
+    () => notify('codeFailed', 'error'),
+    () => settings.value.timeOffsetSeconds * 1000
+  )
 
   async function persist(nextAccounts: TotpAccount[], successKey: string): Promise<boolean> {
     if (!vaultReady.value || busy.value) return false
@@ -82,6 +121,7 @@ export function useAuthenticator() {
 
   async function initialize(): Promise<void> {
     try {
+      await loadAppSettings()
       accounts.value = await loadAccounts()
       sortMode.value = await loadSortMode()
       vaultReady.value = true
@@ -115,6 +155,7 @@ export function useAuthenticator() {
 
   async function saveAccount(account: TotpAccount): Promise<void> {
     const existing = accounts.value.some((item) => item.id === editingId.value)
+    if (!existing && account.group) groupFilter.value = { kind: 'all' }
     const nextAccounts = existing
       ? accounts.value.map((item) => (item.id === editingId.value ? account : item))
       : [account, ...accounts.value]
@@ -174,6 +215,12 @@ export function useAuthenticator() {
       return
     }
 
+    if (isMigrationUri(scanResult)) {
+      busy.value = false
+      transfer.importFromText(scanResult)
+      return
+    }
+
     try {
       const parsed = parseOtpAuthUri(scanResult)
       const account: TotpAccount = {
@@ -221,6 +268,44 @@ export function useAuthenticator() {
       }
     }
     toast.success(t('copied'))
+    scheduleClipboardClear(code)
+  }
+
+  async function toggleFavorite(account: TotpAccount): Promise<void> {
+    const favorite = !account.favorite
+    const nextAccounts = accounts.value.map((item) => {
+      if (item.id !== account.id) return item
+      const { favorite: _previous, ...rest } = item
+      return favorite ? { ...rest, favorite: true } : rest
+    })
+    await persist(nextAccounts, favorite ? 'favorited' : 'unfavorited')
+  }
+
+  async function nextHotpCode(account: TotpAccount): Promise<void> {
+    if (account.type !== 'hotp') return
+    const nextAccounts = accounts.value.map((item) =>
+      item.id === account.id ? { ...item, counter: (item.counter ?? 0) + 1 } : item
+    )
+    await persist(nextAccounts, 'nextCode')
+  }
+
+  function setGroupFilter(filter: GroupFilter): void {
+    groupFilter.value = filter
+  }
+
+  async function saveSettings(next: AppSettings): Promise<void> {
+    if (busy.value) return
+    busy.value = true
+    try {
+      await updateAppSettings(next)
+      updateClock()
+      await refreshCodes(true)
+      notify('settingsSaved', 'success')
+    } catch {
+      notify('storageError', 'error')
+    } finally {
+      busy.value = false
+    }
   }
 
   onMounted(() => void initialize())
@@ -235,6 +320,8 @@ export function useAuthenticator() {
     copyCode,
     deleteAccount,
     filteredAccounts,
+    groupFilter,
+    groups,
     loading,
     moveAccount,
     now,
@@ -244,13 +331,19 @@ export function useAuthenticator() {
     openSortMenu,
     requestDelete,
     saveAccount,
+    saveSettings,
     scanSetupCode,
     search,
+    setGroupFilter,
+    settings,
+    showSettings,
     showAccountForm,
     showAddMenu,
     showDeleteDialog,
     showSortMenu,
     sortMode,
+    nextHotpCode,
+    toggleFavorite,
     transfer,
     vaultReady,
   }

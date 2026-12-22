@@ -8,6 +8,23 @@ export type TotpAccount = {
   algorithm: TotpAlgorithm
   digits: 6 | 8
   period: number
+  /** Defaults to time-based. HOTP accounts advance `counter` instead of using the clock. */
+  type?: 'hotp'
+  counter?: number
+  group?: string
+  favorite?: boolean
+}
+
+const OPTIONAL_KEYS = ['type', 'counter', 'group', 'favorite'] as const
+
+/** Copies only the persisted account fields, omitting unset optional ones. */
+export function pickAccount(account: TotpAccount): TotpAccount {
+  const { id, issuer, name, secret, algorithm, digits, period } = account
+  const picked: TotpAccount = { id, issuer, name, secret, algorithm, digits, period }
+  for (const key of OPTIONAL_KEYS) {
+    if (account[key] !== undefined) Object.assign(picked, { [key]: account[key] })
+  }
+  return picked
 }
 
 export function isTotpAccount(value: unknown): value is TotpAccount {
@@ -25,7 +42,14 @@ export function isTotpAccount(value: unknown): value is TotpAccount {
     (account.digits === 6 || account.digits === 8) &&
     Number.isInteger(account.period) &&
     account.period! > 0 &&
-    account.period! <= 86400
+    account.period! <= 86400 &&
+    (account.type === undefined || account.type === 'hotp') &&
+    (account.counter === undefined ||
+      (Number.isSafeInteger(account.counter) && account.counter >= 0)) &&
+    (account.type !== 'hotp' || account.counter !== undefined) &&
+    (account.group === undefined ||
+      (typeof account.group === 'string' && account.group.length <= 60)) &&
+    (account.favorite === undefined || typeof account.favorite === 'boolean')
   )
 }
 
@@ -65,6 +89,23 @@ export function decodeBase32(value: string): Uint8Array<ArrayBuffer> {
   return new Uint8Array(bytes)
 }
 
+export function encodeBase32(bytes: Uint8Array): string {
+  let output = ''
+  let buffer = 0
+  let bits = 0
+  for (const byte of bytes) {
+    buffer = (buffer << 8) | byte
+    bits += 8
+    while (bits >= 5) {
+      bits -= 5
+      output += BASE32[(buffer >> bits) & 31]
+    }
+    buffer &= (1 << bits) - 1
+  }
+  if (bits > 0) output += BASE32[(buffer << (5 - bits)) & 31]
+  return output
+}
+
 export function isValidSecret(value: string): boolean {
   try {
     decodeBase32(value)
@@ -76,7 +117,8 @@ export function isValidSecret(value: string): boolean {
 
 export function parseOtpAuthUri(uri: string): Omit<TotpAccount, 'id'> {
   const parsed = new URL(uri.trim())
-  if (parsed.protocol !== 'otpauth:' || parsed.hostname.toLowerCase() !== 'totp') {
+  const kind = parsed.hostname.toLowerCase()
+  if (parsed.protocol !== 'otpauth:' || (kind !== 'totp' && kind !== 'hotp')) {
     throw new Error('unsupported uri')
   }
 
@@ -95,7 +137,7 @@ export function parseOtpAuthUri(uri: string): Omit<TotpAccount, 'id'> {
   if (digits !== 6 && digits !== 8) throw new Error('unsupported digits')
   if (!Number.isInteger(period) || period < 1 || period > 86400) throw new Error('invalid period')
 
-  return {
+  const result: Omit<TotpAccount, 'id'> = {
     issuer,
     name,
     secret,
@@ -103,6 +145,28 @@ export function parseOtpAuthUri(uri: string): Omit<TotpAccount, 'id'> {
     digits: digits as 6 | 8,
     period,
   }
+  if (kind === 'hotp') {
+    const counter = Number(parsed.searchParams.get('counter'))
+    if (!parsed.searchParams.has('counter') || !Number.isSafeInteger(counter) || counter < 0)
+      throw new Error('invalid counter')
+    result.type = 'hotp'
+    result.counter = counter
+  }
+  return result
+}
+
+export function toOtpAuthUri(account: TotpAccount): string {
+  const kind = account.type === 'hotp' ? 'hotp' : 'totp'
+  const label = account.issuer
+    ? `${encodeURIComponent(account.issuer)}:${encodeURIComponent(account.name)}`
+    : encodeURIComponent(account.name)
+  const params = new URLSearchParams({ secret: account.secret })
+  if (account.issuer) params.set('issuer', account.issuer)
+  params.set('algorithm', account.algorithm)
+  params.set('digits', String(account.digits))
+  if (kind === 'hotp') params.set('counter', String(account.counter ?? 0))
+  else params.set('period', String(account.period))
+  return `otpauth://${kind}/${label}?${params}`
 }
 
 export async function generateTotpCode(
@@ -116,7 +180,9 @@ export async function generateTotpCode(
     false,
     ['sign']
   )
-  const counter = BigInt(Math.floor(timestamp / 1000 / account.period))
+  const counter = BigInt(
+    account.type === 'hotp' ? (account.counter ?? 0) : Math.floor(timestamp / 1000 / account.period)
+  )
   const message = new Uint8Array(8)
   let remaining = counter
   for (let index = message.length - 1; index >= 0; index -= 1) {

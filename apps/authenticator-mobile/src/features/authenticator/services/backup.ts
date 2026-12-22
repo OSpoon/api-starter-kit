@@ -1,5 +1,5 @@
-import type { TotpAccount } from './totp'
-import { isTotpAccount } from './totp'
+import type { TotpAccount } from './totp.ts'
+import { isTotpAccount, pickAccount } from './totp.ts'
 
 const FORMAT = 'project-authenticator-backup'
 const VERSION = 1
@@ -64,15 +64,7 @@ export async function createEncryptedBackup(
   const salt = crypto.getRandomValues(new Uint8Array(16))
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const key = await deriveKey(passphrase, salt)
-  const safeAccounts = accounts.map(({ id, issuer, name, secret, algorithm, digits, period }) => ({
-    id,
-    issuer,
-    name,
-    secret,
-    algorithm,
-    digits,
-    period,
-  }))
+  const safeAccounts = accounts.map(pickAccount)
   const plaintext = encoder.encode(JSON.stringify({ version: VERSION, accounts: safeAccounts }))
   const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext)
   const backup: EncryptedBackup = {
@@ -131,13 +123,5 @@ export async function openEncryptedBackup(
     throw new Error('invalid backup')
   }
 
-  return restored.accounts.map(({ id, issuer, name, secret, algorithm, digits, period }) => ({
-    id,
-    issuer,
-    name,
-    secret,
-    algorithm,
-    digits,
-    period,
-  }))
+  return restored.accounts.map(pickAccount)
 }

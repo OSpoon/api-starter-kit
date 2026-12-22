@@ -22,10 +22,12 @@ type AccountFormValues = {
   issuer: string
   name: string
   secret: string
+  group: string
 }
 
 const props = defineProps<{
   editingAccount: TotpAccount | null
+  groups: string[]
   busy: boolean
   vaultReady: boolean
 }>()
@@ -41,6 +43,7 @@ const validationSchema = computed(() =>
         issuer: z.string().trim().min(1, t('issuerRequired')).max(80),
         name: z.string().trim().min(1, t('accountRequired')).max(120),
         secret: z.string().trim(),
+        group: z.string().trim().max(60),
       })
       .superRefine((values, context) => {
         if (!values.secret && !props.editingAccount) {
@@ -54,7 +57,7 @@ const validationSchema = computed(() =>
 
 const form = useForm<AccountFormValues>({
   validationSchema,
-  initialValues: { issuer: '', name: '', secret: '' },
+  initialValues: { issuer: '', name: '', secret: '', group: '' },
 })
 
 watch([open, () => props.editingAccount], ([isOpen]) => {
@@ -67,15 +70,16 @@ watch([open, () => props.editingAccount], ([isOpen]) => {
           issuer: account.issuer || account.name,
           name: account.name,
           secret: '',
+          group: account.group ?? '',
         }
-      : { issuer: '', name: '', secret: '' },
+      : { issuer: '', name: '', secret: '', group: '' },
   })
 })
 
 const submitForm = form.handleSubmit(
   (values) => {
     const existing = props.editingAccount
-    emit('save', {
+    const account: TotpAccount = {
       id: existing?.id || crypto.randomUUID(),
       issuer: values.issuer.trim(),
       name: values.name.trim(),
@@ -83,7 +87,14 @@ const submitForm = form.handleSubmit(
       algorithm: existing?.algorithm ?? 'SHA1',
       digits: existing?.digits ?? 6,
       period: existing?.period ?? 30,
-    })
+    }
+    if (existing?.type) {
+      account.type = existing.type
+      account.counter = existing.counter ?? 0
+    }
+    if (values.group.trim()) account.group = values.group.trim()
+    if (existing?.favorite) account.favorite = true
+    emit('save', account)
   },
   ({ errors }) => {
     toast.error(firstFormError(errors, t('formInvalid')))
@@ -133,6 +144,25 @@ const submitForm = form.handleSubmit(
                     :placeholder="t('accountPlaceholder')"
                   />
                 </FormControl>
+                <FormMessage />
+              </FormItem>
+            </FormField>
+            <FormField v-slot="{ componentField }" name="group" :validate-on-blur="false">
+              <FormItem>
+                <FormLabel>{{ t('groupLabel') }}</FormLabel>
+                <FormControl>
+                  <Input
+                    v-bind="componentField"
+                    type="text"
+                    maxlength="60"
+                    list="authenticator-groups"
+                    autocomplete="off"
+                    :placeholder="t('groupPlaceholder')"
+                  />
+                </FormControl>
+                <datalist id="authenticator-groups">
+                  <option v-for="name in groups" :key="name" :value="name" />
+                </datalist>
                 <FormMessage />
               </FormItem>
             </FormField>

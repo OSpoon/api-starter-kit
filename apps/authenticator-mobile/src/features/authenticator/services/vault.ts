@@ -2,8 +2,10 @@ import { Capacitor } from '@capacitor/core'
 import { SecureStorage } from '@aparajita/capacitor-secure-storage'
 
 import type { AccountSortMode } from './account-order'
+import type { AppSettings } from './settings'
+import { DEFAULT_SETTINGS, parseSettings, serializeSettings } from './settings'
 import type { TotpAccount } from './totp'
-import { isTotpAccount } from './totp'
+import { parseVault, serializeVault } from './vault-format'
 
 const STORAGE_KEY = 'accounts'
 const SORT_MODE_KEY = 'sort-mode'
@@ -27,10 +29,7 @@ export async function loadAccounts(): Promise<TotpAccount[]> {
   const raw = await SecureStorage.getItem(STORAGE_KEY)
   if (!raw) return []
 
-  const accounts: unknown = JSON.parse(raw)
-  if (!Array.isArray(accounts) || !accounts.every(isTotpAccount))
-    throw new Error('invalid account vault')
-  return accounts
+  return parseVault(raw)
 }
 
 export async function saveAccounts(accounts: TotpAccount[]): Promise<void> {
@@ -45,7 +44,7 @@ export async function saveAccounts(accounts: TotpAccount[]): Promise<void> {
     return
   }
 
-  await SecureStorage.setItem(STORAGE_KEY, JSON.stringify(accounts))
+  await SecureStorage.setItem(STORAGE_KEY, serializeVault(accounts))
 }
 
 export async function loadSortMode(): Promise<AccountSortMode> {
@@ -64,4 +63,24 @@ export async function saveSortMode(mode: AccountSortMode): Promise<void> {
 
   await initializeNativeStorage()
   await SecureStorage.setItem(SORT_MODE_KEY, mode)
+}
+
+const SETTINGS_KEY = 'settings'
+let previewSettings: AppSettings = { ...DEFAULT_SETTINGS }
+
+export async function loadSettings(): Promise<AppSettings> {
+  if (!Capacitor.isNativePlatform()) return { ...previewSettings }
+
+  await initializeNativeStorage()
+  return parseSettings(await SecureStorage.getItem(SETTINGS_KEY))
+}
+
+export async function saveSettings(settings: AppSettings): Promise<void> {
+  if (!Capacitor.isNativePlatform()) {
+    previewSettings = { ...settings }
+    return
+  }
+
+  await initializeNativeStorage()
+  await SecureStorage.setItem(SETTINGS_KEY, serializeSettings(settings))
 }

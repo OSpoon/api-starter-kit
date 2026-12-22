@@ -5,9 +5,10 @@ import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
 import { createEncryptedBackup, openEncryptedBackup } from '../services/backup'
+import { ImportError, parseImport, toOtpAuthExport } from '../services/import-formats'
 import type { TotpAccount } from '../services/totp'
 
-type TransferStep = 'home' | 'export' | 'restore' | 'preview'
+type TransferStep = 'home' | 'export' | 'plainExport' | 'restore' | 'preview'
 type TransferOptions = {
   accounts: { value: TotpAccount[] }
   busy: { value: boolean }
@@ -22,6 +23,7 @@ export function useAccountTransfer({ accounts, busy, isNative, persist }: Transf
   const backupContents = ref('')
   const previewAccounts = ref<TotpAccount[]>([])
   const previewDuplicates = ref(0)
+  const previewSkipped = ref(0)
 
   const transferDialogOpen = computed({
     get: () => showTransferDialog.value,
@@ -47,6 +49,7 @@ export function useAccountTransfer({ accounts, busy, isNative, persist }: Transf
     backupContents.value = ''
     previewAccounts.value = []
     previewDuplicates.value = 0
+    previewSkipped.value = 0
   }
 
   function openTransfer(): void {
@@ -56,6 +59,10 @@ export function useAccountTransfer({ accounts, busy, isNative, persist }: Transf
 
   function openBackupExport(): void {
     transferStep.value = 'export'
+  }
+
+  function openPlainExport(): void {
+    transferStep.value = 'plainExport'
   }
 
   function returnToTransferHome(): void {
@@ -84,6 +91,7 @@ export function useAccountTransfer({ accounts, busy, isNative, persist }: Transf
   }
 
   function showRestorePreview(imported: TotpAccount[]): void {
+    previewSkipped.value = 0
     const known = new Set(accounts.value.map(accountFingerprint))
     const additions: TotpAccount[] = []
     let duplicateCount = 0
@@ -101,10 +109,14 @@ export function useAccountTransfer({ accounts, busy, isNative, persist }: Transf
     transferStep.value = 'preview'
   }
 
-  async function deliverEncryptedBackup(contents: string): Promise<void> {
-    const fileName = `project-authenticator-${new Date().toISOString().slice(0, 10)}.json`
+  async function deliverFile(
+    contents: string,
+    fileName: string,
+    mimeType: string,
+    shareTitle: string
+  ): Promise<void> {
     if (!isNative) {
-      const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }))
+      const url = URL.createObjectURL(new Blob([contents], { type: mimeType }))
       const anchor = document.createElement('a')
       anchor.href = url
       anchor.download = fileName
@@ -124,10 +136,10 @@ export function useAccountTransfer({ accounts, busy, isNative, persist }: Transf
       })
       uri = file.uri
       await Share.share({
-        title: t('backupTitle'),
+        title: shareTitle,
         text: t('backupShareDescription'),
         url: uri,
-        dialogTitle: t('backupTitle'),
+        dialogTitle: shareTitle,
       })
     } finally {
       if (uri)
@@ -140,13 +152,72 @@ export function useAccountTransfer({ accounts, busy, isNative, persist }: Transf
     busy.value = true
     try {
       const encrypted = await createEncryptedBackup(accounts.value, password)
-      await deliverEncryptedBackup(encrypted)
+      await deliverFile(
+        encrypted,
+        `project-authenticator-${new Date().toISOString().slice(0, 10)}.json`,
+        'application/json',
+        t('backupTitle')
+      )
       notifyTransfer('backupCreated', 'success')
     } catch {
       notifyTransfer('backupExportFailed', 'error')
     } finally {
       busy.value = false
     }
+  }
+
+  async function exportPlainLinks(): Promise<void> {
+    if (!accounts.value.length || busy.value) return
+    busy.value = true
+    try {
+      await deliverFile(
+        toOtpAuthExport(accounts.value),
+        `project-authenticator-otpauth-${new Date().toISOString().slice(0, 10)}.txt`,
+        'text/plain',
+        t('plainExportTitle')
+      )
+      notifyTransfer('plainExported', 'success')
+      returnToTransferHome()
+    } catch {
+      notifyTransfer('backupExportFailed', 'error')
+    } finally {
+      busy.value = false
+    }
+  }
+
+  function looksLikeBackup(contents: string): boolean {
+    return (
+      contents.trimStart().startsWith('{') && contents.includes('"project-authenticator-backup"')
+    )
+  }
+
+  function previewImport(contents: string): void {
+    try {
+      const result = parseImport(contents)
+      if (!result.accounts.length) {
+        notifyTransfer('importNothing', 'error')
+        return
+      }
+      showRestorePreview(result.accounts.map((account) => ({ ...account, id: '' })))
+      previewSkipped.value = result.skipped
+    } catch (error) {
+      const reason = error instanceof ImportError ? error.reason : 'unsupported'
+      notifyTransfer(
+        reason === 'encrypted'
+          ? 'importEncrypted'
+          : reason === 'empty'
+            ? 'importNothing'
+            : 'importUnsupported',
+        'error'
+      )
+    }
+  }
+
+  /** Opens the transfer dialog on the preview step for text from a QR code or pasted export. */
+  function importFromText(contents: string): void {
+    showTransferDialog.value = true
+    transferStep.value = 'home'
+    previewImport(contents)
   }
 
   function onBackupFileSelected(event: Event): void {
@@ -162,8 +233,10 @@ export function useAccountTransfer({ accounts, busy, isNative, persist }: Transf
     void file
       .text()
       .then((contents) => {
-        backupContents.value = contents
-        transferStep.value = 'restore'
+        if (looksLikeBackup(contents)) {
+          backupContents.value = contents
+          transferStep.value = 'restore'
+        } else previewImport(contents)
       })
       .catch(() => notifyTransfer('backupFileInvalid', 'error'))
   }
@@ -193,11 +266,15 @@ export function useAccountTransfer({ accounts, busy, isNative, persist }: Transf
     cancelBackupRestore,
     cancelRestorePreview,
     exportBackup,
+    exportPlainLinks,
+    importFromText,
     onBackupFileSelected,
     openBackupExport,
+    openPlainExport,
     openTransfer,
     previewAccounts,
     previewDuplicates,
+    previewSkipped,
     restoreBackup,
     restorePreviewAccounts,
     returnToTransferHome,

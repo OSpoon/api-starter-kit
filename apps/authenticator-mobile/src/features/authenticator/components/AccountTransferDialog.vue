@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ChevronDown, Download, X } from '@lucide/vue'
+import { ChevronDown, Download, FileText, TriangleAlert, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
+import { Alert, AlertDescription } from '@api-starter-kit/ui/alert'
 import { Button } from '@api-starter-kit/ui/button'
 import {
   Dialog,
@@ -36,6 +37,7 @@ const {
   onBackupFileSelected,
   previewAccounts,
   previewDuplicates,
+  previewSkipped,
   restoreBackup,
   restorePreviewAccounts,
   returnToTransferHome,
@@ -66,7 +68,9 @@ const { t } = useI18n()
                   ? 'restoreTitle'
                   : transferStep === 'export'
                     ? 'backupTitle'
-                    : 'transferTitle'
+                    : transferStep === 'plainExport'
+                      ? 'plainExportTitle'
+                      : 'transferTitle'
             )
           }}</DialogTitle>
         </div>
@@ -96,7 +100,9 @@ const { t } = useI18n()
               ? 'restoreDescription'
               : transferStep === 'export'
                 ? 'backupDescription'
-                : 'transferDescription'
+                : transferStep === 'plainExport'
+                  ? 'plainExportDescription'
+                  : 'transferDescription'
         )
       }}</DialogDescription>
 
@@ -115,12 +121,41 @@ const { t } = useI18n()
             <Input
               id="authenticator-backup-file"
               type="file"
-              accept=".json,application/json"
+              accept=".json,.txt,application/json,text/plain"
               :disabled="busy"
               @change="onBackupFileSelected"
             />
           </div>
         </div>
+        <Button
+          variant="outline"
+          class="justify-start"
+          :disabled="!accounts.length || busy"
+          @click="controller.openPlainExport"
+        >
+          <FileText :size="17" />{{ t('exportPlain') }}
+        </Button>
+        <p class="m-0 text-xs text-muted-foreground">{{ t('importHint') }}</p>
+      </template>
+
+      <template v-else-if="transferStep === 'plainExport'">
+        <Alert variant="destructive" role="alert">
+          <TriangleAlert :size="18" aria-hidden="true" />
+          <AlertDescription>{{ t('plainExportWarning') }}</AlertDescription>
+        </Alert>
+        <DialogFooter class="gap-2 sm:gap-2">
+          <Button variant="outline" type="button" :disabled="busy" @click="returnToTransferHome">{{
+            t('cancel')
+          }}</Button>
+          <Button
+            variant="destructive"
+            type="button"
+            :disabled="busy || !accounts.length"
+            @click="controller.exportPlainLinks"
+          >
+            <Spinner v-if="busy" />{{ t('plainExportConfirm') }}
+          </Button>
+        </DialogFooter>
       </template>
 
       <BackupExportForm
@@ -142,6 +177,9 @@ const { t } = useI18n()
           <p class="m-0">{{ t('previewRestoreCount', { count: previewAccounts.length }) }}</p>
           <p v-if="previewDuplicates" class="m-0 text-muted-foreground">
             {{ t('previewDuplicates', { count: previewDuplicates }) }}
+          </p>
+          <p v-if="previewSkipped" class="m-0 text-muted-foreground">
+            {{ t('previewSkipped', { count: previewSkipped }) }}
           </p>
           <Separator v-if="previewAccounts.length" />
           <ul v-if="previewAccounts.length" class="m-0 grid gap-1 pl-5 text-muted-foreground">

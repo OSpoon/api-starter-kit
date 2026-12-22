@@ -6,6 +6,7 @@ import AccountEditorDialog from '../features/authenticator/components/AccountEdi
 import AccountTransferDialog from '../features/authenticator/components/AccountTransferDialog.vue'
 import AddAccountDialog from '../features/authenticator/components/AddAccountDialog.vue'
 import DeleteAccountDialog from '../features/authenticator/components/DeleteAccountDialog.vue'
+import SettingsDialog from '../features/authenticator/components/SettingsDialog.vue'
 import SortAccountsDialog from '../features/authenticator/components/SortAccountsDialog.vue'
 import { useAuthenticator } from '../features/authenticator/composables/useAuthenticator'
 
@@ -19,8 +20,11 @@ const {
   copyCode,
   deleteAccount,
   filteredAccounts,
+  groupFilter,
+  groups,
   loading,
   moveAccount,
+  nextHotpCode,
   now,
   openAddMenu,
   openEditForm,
@@ -28,13 +32,18 @@ const {
   openSortMenu,
   requestDelete,
   saveAccount,
+  saveSettings,
   scanSetupCode,
   search,
+  setGroupFilter,
+  settings,
   showAccountForm,
   showAddMenu,
   showDeleteDialog,
+  showSettings,
   showSortMenu,
   sortMode,
+  toggleFavorite,
   transfer,
   vaultReady,
 } = useAuthenticator()
@@ -45,6 +54,8 @@ const {
     v-model:search="search"
     :accounts="accounts"
     :filtered-accounts="filteredAccounts"
+    :groups="groups"
+    :group-filter="groupFilter"
     :sort-mode="sortMode"
     :codes="codes"
     :loading="loading"
@@ -53,6 +64,10 @@ const {
     :now="now"
     @open-sort="openSortMenu"
     @open-transfer="transfer.openTransfer"
+    @open-settings="showSettings = true"
+    @set-filter="setGroupFilter"
+    @favorite="toggleFavorite"
+    @next="nextHotpCode"
     @open-add="openAddMenu"
     @edit="openEditForm"
     @move="moveAccount"
@@ -75,9 +90,16 @@ const {
   <AccountEditorDialog
     v-model:open="showAccountForm"
     :editing-account="accountBeingEdited"
+    :groups="groups"
     :busy="busy"
     :vault-ready="vaultReady"
     @save="saveAccount"
+  />
+  <SettingsDialog
+    v-model:open="showSettings"
+    :settings="settings"
+    :busy="busy"
+    @save="saveSettings"
   />
   <DeleteAccountDialog
     v-model:open="showDeleteDialog"
