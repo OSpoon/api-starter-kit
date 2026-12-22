@@ -1,0 +1,3 @@
+# Public RFC 4226/6238 test vector (ASCII 12345678901234567890 encoded as Base32).
+1bfb0b77b300f59fca636d453c187cc75c05cea3:apps/authenticator-mobile/scripts/check-vault.mjs:generic-api-key:14
+95f4f2c6187899faa61738199e5fd37cf201f863:apps/authenticator-mobile/scripts/check-import.mjs:generic-api-key:33
