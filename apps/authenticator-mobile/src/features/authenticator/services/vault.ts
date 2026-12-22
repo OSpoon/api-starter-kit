@@ -2,6 +2,8 @@ import { Capacitor } from '@capacitor/core'
 import { SecureStorage } from '@aparajita/capacitor-secure-storage'
 
 import type { AccountSortMode } from './account-order'
+import type { AppSettings } from './settings'
+import { DEFAULT_SETTINGS, parseSettings, serializeSettings } from './settings'
 import type { TotpAccount } from './totp'
 import { parseVault, serializeVault } from './vault-format'
 
@@ -61,4 +63,24 @@ export async function saveSortMode(mode: AccountSortMode): Promise<void> {
 
   await initializeNativeStorage()
   await SecureStorage.setItem(SORT_MODE_KEY, mode)
+}
+
+const SETTINGS_KEY = 'settings'
+let previewSettings: AppSettings = { ...DEFAULT_SETTINGS }
+
+export async function loadSettings(): Promise<AppSettings> {
+  if (!Capacitor.isNativePlatform()) return { ...previewSettings }
+
+  await initializeNativeStorage()
+  return parseSettings(await SecureStorage.getItem(SETTINGS_KEY))
+}
+
+export async function saveSettings(settings: AppSettings): Promise<void> {
+  if (!Capacitor.isNativePlatform()) {
+    previewSettings = { ...settings }
+    return
+  }
+
+  await initializeNativeStorage()
+  await SecureStorage.setItem(SETTINGS_KEY, serializeSettings(settings))
 }

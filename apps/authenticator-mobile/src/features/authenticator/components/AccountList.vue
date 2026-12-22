@@ -1,5 +1,18 @@
 <script setup lang="ts">
-import { ArrowLeftRight, Copy, Ellipsis, KeyRound, ListOrdered, Plus, Search, X } from '@lucide/vue'
+import {
+  ArrowLeftRight,
+  Copy,
+  Ellipsis,
+  KeyRound,
+  ListOrdered,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings,
+  Star,
+  X,
+} from '@lucide/vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import authenticatorLogo from '../../../assets/authenticator-logo.svg'
@@ -32,12 +45,14 @@ import { Label } from '@api-starter-kit/ui/label'
 import { Progress } from '@api-starter-kit/ui/progress'
 import { Skeleton } from '@api-starter-kit/ui/skeleton'
 import { Spinner } from '@api-starter-kit/ui/spinner'
-import type { AccountSortMode } from '../services/account-order'
+import type { AccountSortMode, GroupFilter } from '../services/account-order'
 import type { TotpAccount } from '../services/totp'
 
 const props = defineProps<{
   accounts: TotpAccount[]
   filteredAccounts: TotpAccount[]
+  groups: string[]
+  groupFilter: GroupFilter
   sortMode: AccountSortMode
   codes: Record<string, string>
   loading: boolean
@@ -50,6 +65,10 @@ const search = defineModel<string>('search', { required: true })
 const emit = defineEmits<{
   openSort: []
   openTransfer: []
+  openSettings: []
+  setFilter: [filter: GroupFilter]
+  favorite: [account: TotpAccount]
+  next: [account: TotpAccount]
   openAdd: []
   edit: [account: TotpAccount]
   move: [account: TotpAccount, direction: -1 | 1]
@@ -65,6 +84,40 @@ function remainingSeconds(account: TotpAccount): number {
 
 function progressPercent(account: TotpAccount): number {
   return (remainingSeconds(account) / account.period) * 100
+}
+
+const hasFavorites = computed(() => props.accounts.some((account) => account.favorite))
+
+const filterChips = computed(() => [
+  { key: 'all', filter: { kind: 'all' } as GroupFilter, label: t('filterAll') },
+  ...(hasFavorites.value
+    ? [
+        {
+          key: 'favorites',
+          filter: { kind: 'favorites' } as GroupFilter,
+          label: t('filterFavorites'),
+        },
+      ]
+    : []),
+  ...props.groups.map((name) => ({
+    key: `group:${name}`,
+    filter: { kind: 'group', name } as GroupFilter,
+    label: name,
+  })),
+])
+
+function isActiveFilter(filter: GroupFilter): boolean {
+  const current = props.groupFilter
+  if (current.kind !== filter.kind) return false
+  return current.kind !== 'group' || (filter.kind === 'group' && current.name === filter.name)
+}
+
+// Deterministic tint so accounts are recognisable at a glance without bundling brand logos.
+function avatarStyle(account: TotpAccount): Record<string, string> {
+  const text = (account.issuer || account.name).toLowerCase()
+  let hash = 0
+  for (const character of text) hash = (hash * 31 + character.codePointAt(0)!) % 360
+  return { backgroundColor: `hsl(${hash} 65% 90%)`, color: `hsl(${hash} 55% 28%)` }
 }
 
 function formatCode(code: string): string {
@@ -108,6 +161,16 @@ function formatCode(code: string): string {
         <Button
           variant="outline"
           size="icon-lg"
+          :aria-label="t('settingsTitle')"
+          :title="t('settingsTitle')"
+          :disabled="!vaultReady || busy"
+          @click="emit('openSettings')"
+        >
+          <Settings :size="19" />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon-lg"
           :aria-label="t('transferTitle')"
           :title="t('transferTitle')"
           :disabled="!vaultReady || busy"
@@ -146,6 +209,24 @@ function formatCode(code: string): string {
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      <div
+        v-if="groups.length || hasFavorites"
+        class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+        role="group"
+        :aria-label="t('groupFilter')"
+      >
+        <Button
+          v-for="chip in filterChips"
+          :key="chip.key"
+          size="sm"
+          class="shrink-0 rounded-full"
+          :variant="isActiveFilter(chip.filter) ? 'default' : 'outline'"
+          :aria-pressed="isActiveFilter(chip.filter)"
+          @click="emit('setFilter', chip.filter)"
+        >
+          {{ chip.label }}
+        </Button>
+      </div>
     </div>
 
     <section
@@ -189,12 +270,24 @@ function formatCode(code: string): string {
       >
         <CardHeader class="flex min-w-0 flex-row items-center gap-2.5 px-3 pb-0">
           <Avatar class="size-9 shrink-0 rounded-xl border bg-secondary">
-            <AvatarFallback class="rounded-xl text-sm font-semibold">{{
-              (account.issuer || account.name).slice(0, 1).toLocaleUpperCase(locale)
-            }}</AvatarFallback>
+            <AvatarFallback
+              class="rounded-xl text-sm font-semibold"
+              :style="avatarStyle(account)"
+              >{{
+                (account.issuer || account.name).slice(0, 1).toLocaleUpperCase(locale)
+              }}</AvatarFallback
+            >
           </Avatar>
           <div class="min-w-0 flex-1">
-            <CardTitle class="truncate text-sm">{{ account.issuer || account.name }}</CardTitle>
+            <CardTitle class="flex items-center gap-1 truncate text-sm"
+              ><span class="truncate">{{ account.issuer || account.name }}</span
+              ><Star
+                v-if="account.favorite"
+                :size="13"
+                class="shrink-0 fill-current text-amber-500"
+                :aria-label="t('favorite')"
+              />
+            </CardTitle>
             <CardDescription class="truncate text-xs">{{ account.name }}</CardDescription>
           </div>
           <DropdownMenu>
@@ -209,6 +302,9 @@ function formatCode(code: string): string {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem @select="emit('edit', account)">{{ t('edit') }}</DropdownMenuItem>
+              <DropdownMenuItem @select="emit('favorite', account)">{{
+                t(account.favorite ? 'unfavorite' : 'favorite')
+              }}</DropdownMenuItem>
               <template v-if="sortMode === 'manual' && !search.trim()">
                 <DropdownMenuItem
                   :disabled="busy || index === 0"
@@ -243,7 +339,21 @@ function formatCode(code: string): string {
             <Copy :size="15" class="shrink-0 text-muted-foreground" aria-hidden="true" />
           </Button>
         </CardContent>
-        <CardFooter class="flex items-center gap-2 px-3 pt-0">
+        <CardFooter v-if="account.type === 'hotp'" class="flex items-center gap-2 px-3 pt-0">
+          <Badge variant="secondary" class="shrink-0 text-xs font-normal">{{
+            t('counterBadge', { count: account.counter ?? 0 })
+          }}</Badge>
+          <Button
+            variant="outline"
+            size="sm"
+            class="ml-auto"
+            :disabled="busy"
+            @click="emit('next', account)"
+          >
+            <RefreshCw :size="14" />{{ t('nextCode') }}
+          </Button>
+        </CardFooter>
+        <CardFooter v-else class="flex items-center gap-2 px-3 pt-0">
           <Progress
             :model-value="progressPercent(account)"
             :aria-label="t('secondsLeft', { seconds: remainingSeconds(account) })"

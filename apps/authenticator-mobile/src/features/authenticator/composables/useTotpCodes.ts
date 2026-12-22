@@ -4,9 +4,19 @@ import { ref, watch } from 'vue'
 import { generateTotpCode } from '../services/totp'
 import type { TotpAccount } from '../services/totp'
 
-export function useTotpCodes(accounts: { value: TotpAccount[] }, onError: () => void) {
+function codeBucket(account: TotpAccount, timestamp: number): number {
+  return account.type === 'hotp'
+    ? (account.counter ?? 0)
+    : Math.floor(timestamp / 1000 / account.period)
+}
+
+export function useTotpCodes(
+  accounts: { value: TotpAccount[] },
+  onError: () => void,
+  getOffsetMs: () => number = () => 0
+) {
   const codes = ref<Record<string, string>>({})
-  const now = ref(Date.now())
+  const now = ref(Date.now() + getOffsetMs())
   const codeBuckets = new Map<string, number>()
   let refreshSequence = 0
   let hasReportedError = false
@@ -27,12 +37,12 @@ export function useTotpCodes(accounts: { value: TotpAccount[] }, onError: () => 
       const updates = await Promise.all(
         accounts.value
           .filter((account) => {
-            const bucket = Math.floor(timestamp / 1000 / account.period)
+            const bucket = codeBucket(account, timestamp)
             return force || codeBuckets.get(account.id) !== bucket
           })
           .map(async (account) => ({
             id: account.id,
-            bucket: Math.floor(timestamp / 1000 / account.period),
+            bucket: codeBucket(account, timestamp),
             code: await generateTotpCode(account, timestamp),
           }))
       )
@@ -52,7 +62,7 @@ export function useTotpCodes(accounts: { value: TotpAccount[] }, onError: () => 
   }
 
   function updateClock(): void {
-    now.value = Date.now()
+    now.value = Date.now() + getOffsetMs()
     void refreshCodes()
   }
 
@@ -69,5 +79,5 @@ export function useTotpCodes(accounts: { value: TotpAccount[] }, onError: () => 
     { immediate: true }
   )
 
-  return { codes, now, refreshCodes }
+  return { codes, now, refreshCodes, updateClock }
 }
