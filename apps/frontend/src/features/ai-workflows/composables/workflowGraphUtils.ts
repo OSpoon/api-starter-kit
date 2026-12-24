@@ -1,4 +1,4 @@
-import { type Edge, MarkerType, type Node } from '@vue-flow/core'
+import { type Connection, type Edge, MarkerType, type Node } from '@vue-flow/core'
 
 import type { WorkflowNodeCardData } from '@/features/ai-workflows/components/WorkflowNodeCard.vue'
 
@@ -129,16 +129,37 @@ export function findNonOverlappingPosition(
   return candidate
 }
 
-export function computeAutoLayoutPositions(
+export function isWorkflowConnectionValid(
+  connection: Connection,
   nodeList: Node<WorkflowNodeCardData>[],
   edgeList: Edge[]
-): Map<string, { x: number; y: number }> {
-  const COL_GAP = 420
-  const ROW_GAP = 260
-  const BASE_X = 80
-  const BASE_Y = 220
+): boolean {
+  const source = nodeList.find((node) => node.id === connection.source)
+  const target = nodeList.find((node) => node.id === connection.target)
+  if (!source || !target || source.id === target.id || target.data?.nodeType === 'start')
+    return false
+  const type = source.data?.nodeType
+  if (type === 'end' || type === 'fail') return false
+  const handle = connection.sourceHandle ?? null
+  const handles =
+    type === 'condition' || type === 'loop'
+      ? ['true', 'false']
+      : type === 'llm' || type === 'tool'
+        ? [null, 'error']
+        : [null]
+  return (
+    handles.includes(handle) &&
+    !edgeList.some(
+      (edge) => edge.source === connection.source && (edge.sourceHandle ?? null) === handle
+    )
+  )
+}
 
-  const nodeById = new Map(nodeList.map((n) => [n.id, n]))
+export function computeAutoLayoutPositions(
+  nodeList: (Node<WorkflowNodeCardData> & { dimensions?: { width: number; height: number } })[],
+  edgeList: Edge[]
+): Map<string, { x: number; y: number }> {
+  const nodeById = new Map(nodeList.map((node) => [node.id, node]))
   const outgoing = new Map<string, Edge[]>()
   const incoming = new Map<string, Edge[]>()
   for (const edge of edgeList) {
@@ -147,74 +168,67 @@ export function computeAutoLayoutPositions(
     incoming.set(edge.target, [...(incoming.get(edge.target) ?? []), edge])
   }
 
-  const colOf = new Map<string, number>()
-  const roots = nodeList.filter(
-    (n) => n.data?.nodeType === 'start' || (incoming.get(n.id)?.length ?? 0) === 0
-  )
-  const queue: string[] = roots.map((r) => r.id)
-  for (const id of queue) colOf.set(id, 0)
+  const visited = new Set<string>()
+  const visiting = new Set<string>()
+  const forward = new Map<string, Edge[]>()
+  const order: string[] = []
+  function visit(id: string) {
+    if (visited.has(id)) return
+    visited.add(id)
+    visiting.add(id)
+    for (const edge of outgoing.get(id) ?? []) {
+      // Return edges do not advance the main flow's columns.
+      if (visiting.has(edge.target)) continue
+      forward.set(id, [...(forward.get(id) ?? []), edge])
+      visit(edge.target)
+    }
+    visiting.delete(id)
+    order.push(id)
+  }
+  const roots = nodeList.filter((node) => node.data?.nodeType === 'start' || !incoming.has(node.id))
+  for (const node of [...roots, ...nodeList]) visit(node.id)
 
-  let guard = 0
-  while (queue.length > 0 && guard < nodeList.length * 10) {
-    guard += 1
-    const curr = queue.shift()!
-    const currCol = colOf.get(curr) ?? 0
-    for (const edge of outgoing.get(curr) ?? []) {
-      const nextCol = currCol + 1
-      if ((colOf.get(edge.target) ?? -1) < nextCol) {
-        colOf.set(edge.target, nextCol)
-        queue.push(edge.target)
-      }
+  const columns = new Map<string, number>()
+  for (const id of order.reverse()) {
+    const column = columns.get(id) ?? 0
+    columns.set(id, column)
+    for (const edge of forward.get(id) ?? []) {
+      columns.set(edge.target, Math.max(columns.get(edge.target) ?? 0, column + 1))
     }
   }
+  const byColumn = new Map<number, typeof nodeList>()
+  for (const node of nodeList) {
+    const column = columns.get(node.id) ?? 0
+    byColumn.set(column, [...(byColumn.get(column) ?? []), node])
+  }
 
-  let maxCol = Math.max(0, ...colOf.values())
-  for (const n of nodeList) {
-    if (!colOf.has(n.id)) {
-      maxCol += 1
-      colOf.set(n.id, maxCol)
+  const positions = new Map<string, { x: number; y: number }>()
+  let x = 80
+  for (const [, nodes] of [...byColumn.entries()].sort(([a], [b]) => a - b)) {
+    const branchOrder = (node: (typeof nodes)[number]) => {
+      if (node.data?.nodeType === 'fail') return 2
+      const handle = incoming.get(node.id)?.[0]?.sourceHandle
+      return handle === 'false' || handle === 'error' ? 1 : 0
     }
-  }
-
-  const skippedCols = new Set<number>()
-  for (const edge of edgeList) {
-    const sCol = colOf.get(edge.source)
-    const tCol = colOf.get(edge.target)
-    if (sCol !== undefined && tCol !== undefined && tCol - sCol > 1) {
-      for (let c = sCol + 1; c < tCol; c += 1) {
-        skippedCols.add(c)
-      }
+    nodes.sort((a, b) => branchOrder(a) - branchOrder(b))
+    let y = 220
+    let width = 320
+    for (const node of nodes) {
+      positions.set(node.id, { x, y })
+      y += (node.dimensions?.height || 600) + 120
+      width = Math.max(width, node.dimensions?.width || 320)
     }
+    x += width + 120
   }
+  return positions
+}
 
-  const byCol = new Map<number, Node<WorkflowNodeCardData>[]>()
-  for (const n of nodeList) {
-    const c = colOf.get(n.id) ?? 0
-    byCol.set(c, [...(byCol.get(c) ?? []), n])
+export function formatWorkflowJson(value: string): string {
+  try {
+    return JSON.stringify(JSON.parse(value), null, 2)
+  } catch {
+    return value
   }
-
-  const nextPos = new Map<string, { x: number; y: number }>()
-  for (const [col, colNodes] of byCol.entries()) {
-    colNodes.sort((a, b) => {
-      const aHandle = incoming.get(a.id)?.[0]?.sourceHandle
-      const bHandle = incoming.get(b.id)?.[0]?.sourceHandle
-      const score = (h?: string | null) =>
-        h === 'true' ? -1 : h === 'false' || h === 'error' ? 1 : 0
-      return score(aHandle) - score(bHandle)
-    })
-
-    const count = colNodes.length
-    colNodes.forEach((node, rowIdx) => {
-      let y = BASE_Y + (rowIdx - (count - 1) / 2) * ROW_GAP
-      if (count === 1 && skippedCols.has(col)) {
-        const incHandle = incoming.get(node.id)?.[0]?.sourceHandle
-        y = incHandle === 'false' || incHandle === 'error' ? BASE_Y + 150 : BASE_Y - 150
-      }
-      nextPos.set(node.id, { x: BASE_X + col * COL_GAP, y })
-    })
-  }
-
-  return nextPos
 }
 
 export function mapWorkflowEdgesToFlow(
@@ -231,7 +245,7 @@ export function mapWorkflowEdgesToFlow(
     target: e.target,
     sourceHandle: e.sourceHandle ?? undefined,
     targetHandle: e.targetHandle ?? undefined,
-    type: 'default',
+    type: 'workflow',
     style:
       e.sourceHandle === 'error'
         ? { stroke: 'var(--destructive)', strokeWidth: 1.75, strokeDasharray: '4 4' }
@@ -247,7 +261,7 @@ export function mapWorkflowEdgesToFlow(
           : e.sourceHandle === 'error'
             ? '异常'
             : undefined),
-    data: { condition: e.condition },
+    data: { condition: e.condition, originalLabel: e.label ?? null },
   }))
 }
 
@@ -279,6 +293,14 @@ export function mapWorkflowNodesToFlow(
           ? String(n.data.temperature)
           : '',
       responseFormat: n.data?.responseFormat === 'json' ? 'json' : 'text',
+      outputSchema: n.data?.outputSchema
+        ? typeof n.data.outputSchema === 'string'
+          ? n.data.outputSchema
+          : JSON.stringify(n.data.outputSchema, null, 2)
+        : '',
+      outputSource: n.data?.outputSource === 'details' ? 'details' : 'text',
+      maxIterations: String(n.data?.maxIterations ?? 3),
+      message: typeof n.data?.message === 'string' ? n.data.message : '',
       outputKey: typeof n.data?.outputKey === 'string' ? n.data.outputKey : '',
       toolName: typeof n.data?.toolName === 'string' ? n.data.toolName : '',
       argsTemplate: typeof n.data?.argsTemplate === 'string' ? n.data.argsTemplate : '',
@@ -323,15 +345,28 @@ function serializeNodeCardData(
       if (!Number.isNaN(temp)) nodeData.temperature = temp
     }
     if (cardData?.responseFormat === 'json') nodeData.responseFormat = 'json'
+    if (cardData?.outputSchema?.trim()) {
+      try {
+        nodeData.outputSchema = JSON.parse(cardData.outputSchema)
+      } catch {
+        nodeData.outputSchema = cardData.outputSchema
+      }
+    }
     if (cardData?.outputKey?.trim()) nodeData.outputKey = cardData.outputKey.trim()
   } else if (nodeType === 'tool') {
     nodeData.toolName = cardData?.toolName ?? ''
+    if (cardData?.outputSource === 'details') nodeData.outputSource = 'details'
     if (cardData?.argsTemplate?.trim()) nodeData.argsTemplate = cardData.argsTemplate.trim()
     if (cardData?.outputKey?.trim()) nodeData.outputKey = cardData.outputKey.trim()
   } else if (nodeType === 'transform') {
     nodeData.template = cardData?.template ?? ''
     if (cardData?.outputFormat === 'json') nodeData.outputFormat = 'json'
     if (cardData?.outputKey?.trim()) nodeData.outputKey = cardData.outputKey.trim()
+  } else if (nodeType === 'loop') {
+    nodeData.maxIterations = Number(cardData?.maxIterations ?? 3)
+    if (cardData?.outputKey?.trim()) nodeData.outputKey = cardData.outputKey.trim()
+  } else if (nodeType === 'fail') {
+    nodeData.message = cardData?.message ?? '{{lastError}}'
   } else if (nodeType === 'condition') {
     nodeData.expression = cardData?.expression ?? ''
   } else if (nodeType === 'confirm') {
@@ -374,7 +409,12 @@ export function serializeFlowObjectForSave(flowObj: {
       target: e.target,
       sourceHandle: e.sourceHandle ?? null,
       targetHandle: e.targetHandle ?? null,
-      label: typeof e.label === 'string' ? e.label : undefined,
+      label:
+        e.data?.originalLabel === null
+          ? undefined
+          : typeof e.label === 'string'
+            ? e.label
+            : undefined,
       condition: typeof e.data?.condition === 'string' ? e.data.condition : undefined,
     })),
     viewport: flowObj.viewport,
@@ -405,7 +445,12 @@ export function buildExportPayload(
         target: e.target,
         sourceHandle: e.sourceHandle ?? null,
         targetHandle: e.targetHandle ?? null,
-        label: typeof e.label === 'string' ? e.label : undefined,
+        label:
+          e.data?.originalLabel === null
+            ? undefined
+            : typeof e.label === 'string'
+              ? e.label
+              : undefined,
       })),
     },
   }

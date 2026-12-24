@@ -15,6 +15,8 @@ export type WorkflowNodeType =
   | 'tool'
   | 'transform'
   | 'condition'
+  | 'loop'
+  | 'fail'
   | 'confirm'
   | 'end'
 
@@ -61,7 +63,8 @@ export interface AiWorkflowMetrics {
 
 export interface AiWorkflowItem {
   id: number
-  userId: number
+  userId: number | null
+  isBuiltin: boolean
   code: string
   name: string
   description: string | null

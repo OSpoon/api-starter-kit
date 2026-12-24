@@ -161,7 +161,7 @@ const columns = computed<ColumnDef<AiWorkflowItem>[]>(() => [
           },
           () => h(Pencil, { class: 'size-4' })
         ),
-        can('ai-workflows:manage')
+        can('ai-workflows:manage') && !row.original.isBuiltin
           ? h(
               Button,
               {
