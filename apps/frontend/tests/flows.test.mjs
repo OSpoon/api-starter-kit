@@ -697,9 +697,14 @@ test('LLM connection test draft comparison detects unsaved fields and secrets', 
     embeddingApiKey: '',
     embeddingBaseUrl: 'https://embed.example',
     embeddingModel: 'embedding-model',
+    embeddingDimensions: 1024,
   }
 
   assert.equal(hasUnsavedLlmConfiguration(unchanged, saved), false)
+  assert.equal(
+    hasUnsavedLlmConfiguration({ ...unchanged, embeddingDimensions: 1536 }, saved, 'embedding'),
+    true
+  )
   assert.equal(hasUnsavedLlmConfiguration({ ...unchanged, chatModel: 'draft-model' }, saved), true)
   assert.equal(hasUnsavedLlmConfiguration({ ...unchanged, chatApiKey: 'new-secret' }, saved), true)
   assert.equal(

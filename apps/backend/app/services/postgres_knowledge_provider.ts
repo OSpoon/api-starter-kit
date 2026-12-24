@@ -1,4 +1,6 @@
+import { Exception } from '@adonisjs/core/exceptions'
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import OpenAI from 'openai'
 
 import {
@@ -17,8 +19,71 @@ import {
   readRuntimeLlmConfiguration,
 } from '#services/llm_configuration_service'
 
-const EMBEDDING_DIMENSIONS = 1024
+export const MIN_EMBEDDING_DIMENSIONS = 64
+export const MAX_EMBEDDING_DIMENSIONS = 4000
+export const MAX_VECTOR_HNSW_DIMENSIONS = 2000
 const EMBEDDING_BATCH_SIZE = 32
+
+export function assertValidEmbeddingDimensions(dimensions: number) {
+  if (
+    !Number.isSafeInteger(dimensions) ||
+    dimensions < MIN_EMBEDDING_DIMENSIONS ||
+    dimensions > MAX_EMBEDDING_DIMENSIONS
+  ) {
+    throw new Error(
+      `Embedding 维度必须是 ${MIN_EMBEDDING_DIMENSIONS} 到 ${MAX_EMBEDDING_DIMENSIONS} 之间的整数`
+    )
+  }
+  return dimensions
+}
+
+export function embeddingVectorType(dimensions: number): 'vector' | 'halfvec' {
+  return assertValidEmbeddingDimensions(dimensions) > MAX_VECTOR_HNSW_DIMENSIONS
+    ? 'halfvec'
+    : 'vector'
+}
+
+export async function reconfigureEmbeddingVectorColumns(
+  dimensions: number,
+  trx: TransactionClientContract
+) {
+  const validDimensions = assertValidEmbeddingDimensions(dimensions)
+  const vectorType = embeddingVectorType(validDimensions)
+  const typeCheck = await trx.rawQuery(`SELECT typname FROM pg_type WHERE typname = ? LIMIT 1`, [
+    vectorType,
+  ])
+  if (!((typeCheck as { rows: Array<{ typname: string }> }).rows?.length > 0)) {
+    const message =
+      vectorType === 'halfvec'
+        ? `当前数据库 pgvector 版本不支持 halfvec，最多只能配置 ${MAX_VECTOR_HNSW_DIMENSIONS} 维（请升级 pgvector >= 0.7 或降低维度）`
+        : '当前数据库未安装 pgvector 扩展，无法配置向量维度'
+    throw new Exception(message, { status: 422 })
+  }
+  const ops = vectorType === 'halfvec' ? 'halfvec_cosine_ops' : 'vector_cosine_ops'
+  const columnType = `${vectorType}(${validDimensions})`
+
+  await trx.rawQuery('DROP INDEX IF EXISTS knowledge_chunks_embedding_idx')
+  await trx.rawQuery('DROP INDEX IF EXISTS knowledge_documents_catalog_embedding_idx')
+  await trx.from('knowledge_chunks').delete()
+  await trx.rawQuery(
+    `UPDATE knowledge_documents
+     SET catalog_embedding = NULL,
+         catalog_embedding_model = NULL,
+         catalog_indexed_at = NULL`
+  )
+  await trx.rawQuery(`ALTER TABLE knowledge_chunks ALTER COLUMN embedding TYPE ${columnType}`)
+  await trx.rawQuery(
+    `ALTER TABLE knowledge_documents ALTER COLUMN catalog_embedding TYPE ${columnType}`
+  )
+  await trx.rawQuery(
+    `CREATE INDEX knowledge_chunks_embedding_idx ON knowledge_chunks USING hnsw (embedding ${ops})`
+  )
+  await trx.rawQuery(
+    `CREATE INDEX knowledge_documents_catalog_embedding_idx
+     ON knowledge_documents USING hnsw (catalog_embedding ${ops})
+     WHERE catalog_embedding IS NOT NULL`
+  )
+}
 
 type KnowledgeSearchRow = {
   document_id: number
@@ -40,8 +105,11 @@ async function embeddingConfig() {
   const runtime = await readRuntimeLlmConfiguration()
   const model = runtime.embedding.model?.trim()
   if (!model) throw new Error('LLM 配置中的 Embedding 模型未配置，无法检索知识库')
+  const dimensions = assertValidEmbeddingDimensions(runtime.embedding.dimensions)
   return {
     model,
+    dimensions,
+    vectorType: embeddingVectorType(dimensions),
     apiKey: runtime.embedding.apiKey,
     baseURL: runtime.embedding.baseURL?.replace(/\/+$/, ''),
   }
@@ -49,50 +117,66 @@ async function embeddingConfig() {
 
 async function createEmbeddings() {
   const config = await embeddingConfig()
-  return new OpenAI({
-    apiKey: config.apiKey,
-    timeout: LLM_REQUEST_TIMEOUT_MS,
-    ...(config.baseURL ? { baseURL: config.baseURL } : {}),
-  })
+  return {
+    config,
+    client: new OpenAI({
+      apiKey: config.apiKey,
+      timeout: LLM_REQUEST_TIMEOUT_MS,
+      ...(config.baseURL ? { baseURL: config.baseURL } : {}),
+    }),
+  }
 }
 
-function vectorLiteral(vector: number[]) {
-  const dimensions = EMBEDDING_DIMENSIONS
+function vectorLiteral(vector: number[], dimensions: number) {
   if (vector.length !== dimensions || vector.some((value) => !Number.isFinite(value))) {
-    throw new Error(`Embedding 维度必须为 ${dimensions}`)
+    throw new Error(
+      `Embedding 维度不匹配：实际返回 ${vector.length} 维，当前配置为 ${dimensions} 维`
+    )
   }
   return `[${vector.join(',')}]`
 }
 
-async function embedVectors(texts: string[]) {
+async function embedVectors(
+  texts: string[],
+  config: Awaited<ReturnType<typeof embeddingConfig>>,
+  client: OpenAI
+) {
   const embeddings: number[][] = []
-  const client = await createEmbeddings()
-  const config = await embeddingConfig()
   for (let start = 0; start < texts.length; start += EMBEDDING_BATCH_SIZE) {
-    const model = config.model
     const response = await client.embeddings.create({
-      model,
+      model: config.model,
+      dimensions: config.dimensions,
       input: texts.slice(start, start + EMBEDDING_BATCH_SIZE),
     })
     const batch = response.data
       .sort((left, right) => left.index - right.index)
       .map((item) => item.embedding)
-    batch.forEach(vectorLiteral)
+    batch.forEach((vector) => vectorLiteral(vector, config.dimensions))
     embeddings.push(...batch)
   }
   return embeddings
 }
 
-async function embedTexts(texts: string[]) {
-  const embeddings = await embedVectors(texts)
-  return embeddings.map(vectorLiteral)
+async function embedTexts(
+  texts: string[],
+  config: Awaited<ReturnType<typeof embeddingConfig>>,
+  client: OpenAI
+) {
+  const embeddings = await embedVectors(texts, config, client)
+  return embeddings.map((vector) => vectorLiteral(vector, config.dimensions))
 }
 
-async function embedQuery(query: string) {
-  const client = await createEmbeddings()
-  const config = await embeddingConfig()
-  const response = await client.embeddings.create({ model: config.model, input: query })
-  return vectorLiteral(response.data[0]?.embedding ?? [])
+async function embedQuery(
+  query: string,
+  config: Awaited<ReturnType<typeof embeddingConfig>>,
+  client: OpenAI
+) {
+  const response = await client.embeddings.create({
+    model: config.model,
+    dimensions: config.dimensions,
+    input: query,
+  })
+  return vectorLiteral(response.data[0]?.embedding ?? [], config.dimensions)
 }
 
 export default class PostgresKnowledgeProvider implements KnowledgeProvider {
@@ -102,15 +186,16 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
   }
 
   async indexDocument(input: { documentId: number; chunks: string[]; catalogText: string }) {
-    const embeddings = await embedTexts(input.chunks)
-    const catalogEmbedding = await embedQuery(input.catalogText)
-    const embeddingConfigValue = await embeddingConfig()
-    const embeddingModel = embeddingConfigValue.model
+    const { config, client } = await createEmbeddings()
+    const embeddings = await embedTexts(input.chunks, config, client)
+    const catalogEmbedding = await embedQuery(input.catalogText, config, client)
+    const embeddingModel = config.model
+    const vectorCast = config.vectorType
     await db.transaction(async (trx) => {
       await trx.from('knowledge_chunks').where('document_id', input.documentId).delete()
       await trx.rawQuery(
         `UPDATE knowledge_documents
-         SET catalog_embedding = ?::vector,
+         SET catalog_embedding = ?::${vectorCast},
              catalog_embedding_model = ?,
              catalog_indexed_at = CURRENT_TIMESTAMP
          WHERE id = ?`,
@@ -119,7 +204,7 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
       for (const [chunkIndex, content] of input.chunks.entries()) {
         await trx.rawQuery(
           `INSERT INTO knowledge_chunks (document_id, chunk_index, content, embedding, embedding_model)
-           VALUES (?, ?, ?, ?::vector, ?)`,
+           VALUES (?, ?, ?, ?::${vectorCast}, ?)`,
           [input.documentId, chunkIndex, content, embeddings[chunkIndex]!, embeddingModel]
         )
       }
@@ -131,7 +216,9 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
     access: KnowledgeProviderAccess
     limit: number
   }): Promise<KnowledgeCatalogSearchResult[]> {
-    const embedding = await embedQuery(input.query)
+    const { config, client } = await createEmbeddings()
+    const embedding = await embedQuery(input.query, config, client)
+    const vectorCast = config.vectorType
     const result = await db
       .rawQuery(
         `SELECT
@@ -141,9 +228,9 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
          d.topics,
          COALESCE(
            CASE WHEN d.catalog_embedding IS NOT NULL
-             THEN 1 - (d.catalog_embedding <=> ?::vector)
+             THEN 1 - (d.catalog_embedding <=> ?::${vectorCast})
            END,
-           MAX(1 - (c.embedding <=> ?::vector)) * 0.85,
+           MAX(1 - (c.embedding <=> ?::${vectorCast})) * 0.85,
            0
          ) AS similarity
        FROM knowledge_documents d
@@ -184,7 +271,9 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
     access: KnowledgeProviderAccess
     limit: number
   }): Promise<KnowledgeProviderSearchResult[]> {
-    const embedding = await embedQuery(input.query)
+    const { config, client } = await createEmbeddings()
+    const embedding = await embedQuery(input.query, config, client)
+    const vectorCast = config.vectorType
     const searchTerms = extractKnowledgeSearchTerms(input.query)
     const result = await db
       .rawQuery(
@@ -193,7 +282,7 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
          d.title AS document_title,
          c.id AS chunk_id,
          c.content,
-         1 - (c.embedding <=> ?::vector) AS similarity
+         1 - (c.embedding <=> ?::${vectorCast}) AS similarity
        FROM knowledge_chunks c
        INNER JOIN knowledge_documents d ON d.id = c.document_id
        WHERE d.id = ANY(?::bigint[]) AND d.enabled = TRUE AND (
@@ -207,11 +296,11 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
            )
          )
        ORDER BY
-         (c.embedding <=> ?::vector) - LEAST( (
+         (c.embedding <=> ?::${vectorCast}) - LEAST( (
            SELECT COUNT(*)::int FROM unnest(?::text[]) AS term
            WHERE strpos(lower(c.content), term) > 0
          ), 3) * 0.08,
-         c.embedding <=> ?::vector
+         c.embedding <=> ?::${vectorCast}
        LIMIT ?`,
         [
           embedding,

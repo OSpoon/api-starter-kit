@@ -1118,19 +1118,30 @@ test.group('Agent configuration', (group) => {
       service: 'embedding',
       embeddingBaseUrl: null,
       embeddingModel: 'test-embedding',
-      embeddingDimensions: 1024,
+      embeddingDimensions: 1536,
     })
     embedding.assertStatus(200)
     embedding.assertBodyContains({
       data: {
         chat: { model: 'test-chat' },
         asr: { model: 'test-asr' },
-        embedding: { model: 'test-embedding' },
+        embedding: { model: 'test-embedding', dimensions: 1536 },
       },
     })
+    assert.isBoolean(embedding.body().data.embedding.reindexRequired)
+    assert.isNumber(embedding.body().data.embedding.staleDocumentCount)
     current = await LlmConfiguration.findOrFail(1)
     assert.equal(current.chatModel, 'test-chat')
     assert.equal(current.asrModel, 'test-asr')
+    assert.equal(current.embeddingDimensions, 1536)
+
+    const invalidDim = await client.put(endpoint).bearerToken(token).json({
+      service: 'embedding',
+      embeddingBaseUrl: null,
+      embeddingModel: 'test-embedding',
+      embeddingDimensions: 32,
+    })
+    invalidDim.assertStatus(422)
   })
 
   test('stores chat and uploaded TTS configuration with encrypted credentials, audio, and transcript', async ({

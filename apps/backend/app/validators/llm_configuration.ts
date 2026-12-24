@@ -1,6 +1,10 @@
 import vine from '@vinejs/vine'
 
 import { aiAgentThinkingLevels } from '#ai/core/ai_agent_config'
+import {
+  MAX_EMBEDDING_DIMENSIONS,
+  MIN_EMBEDDING_DIMENSIONS,
+} from '#services/postgres_knowledge_provider'
 
 const validChatModelLimits = vine.createRule((value: unknown, _options, field) => {
   if (!value || typeof value !== 'object') return
@@ -50,7 +54,11 @@ const updateEmbeddingConfiguration = vine.object({
     .optional()
     .nullable(),
   embeddingModel: vine.string().trim().maxLength(160).optional().nullable(),
-  embeddingDimensions: vine.number().min(1024).max(1024),
+  embeddingDimensions: vine
+    .number()
+    .withoutDecimals()
+    .min(MIN_EMBEDDING_DIMENSIONS)
+    .max(MAX_EMBEDDING_DIMENSIONS),
 })
 
 export const updateLlmConfigurationValidator = vine.compile(

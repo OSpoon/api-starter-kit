@@ -1,7 +1,9 @@
 import encryption from '@adonisjs/core/services/encryption'
+import db from '@adonisjs/lucid/services/db'
 
 import type { AiAgentThinkingLevel } from '#ai/core/ai_agent_config'
 import LlmConfiguration from '#models/llm_configuration'
+import { reconfigureEmbeddingVectorColumns } from '#services/postgres_knowledge_provider'
 
 export const LLM_REQUEST_TIMEOUT_MS = 180_000
 
@@ -92,6 +94,7 @@ export async function readRuntimeLlmConfiguration() {
       apiKey: decryptSecret(config.embeddingApiKey) ?? decryptSecret(config.chatApiKey) ?? 'no-key',
       baseURL: config.embeddingBaseUrl ?? config.chatBaseUrl,
       model: config.embeddingModel ?? '',
+      dimensions: Number(config.embeddingDimensions || 1024),
     },
   }
 }
@@ -110,15 +113,25 @@ export async function updateLlmConfiguration(input: LlmConfigInput) {
     config.asrModel = input.asrModel.trim()
     if (input.asrApiKey?.trim()) config.asrApiKey = encryptSecret(input.asrApiKey)
   } else {
+    const previousDimensions = Number(config.embeddingDimensions || 1024)
+    const nextDimensions = Number(input.embeddingDimensions)
     if (input.embeddingBaseUrl !== undefined) {
       config.embeddingBaseUrl = input.embeddingBaseUrl?.trim() || null
     }
     if (input.embeddingModel !== undefined) {
       config.embeddingModel = input.embeddingModel?.trim() || null
     }
-    config.embeddingDimensions = 1024
+    config.embeddingDimensions = nextDimensions
     if (input.embeddingApiKey?.trim()) {
       config.embeddingApiKey = encryptSecret(input.embeddingApiKey)
+    }
+    if (nextDimensions !== previousDimensions) {
+      await db.transaction(async (trx) => {
+        config.useTransaction(trx)
+        await config.save()
+        await reconfigureEmbeddingVectorColumns(nextDimensions, trx)
+      })
+      return config
     }
   }
   await config.save()
@@ -171,9 +184,45 @@ export function serializeLlmConfiguration(config: LlmConfiguration) {
     embedding: {
       baseUrl: config.embeddingBaseUrl,
       model: config.embeddingModel ?? '',
-      dimensions: 1024,
+      dimensions: Number(config.embeddingDimensions || 1024),
       apiKeyConfigured: Boolean(config.embeddingApiKey || config.chatApiKey),
     },
     updatedAt: config.updatedAt.toISO(),
+  }
+}
+
+export async function getEmbeddingReindexStatus(embeddingModel: string | null) {
+  const model = embeddingModel?.trim() || null
+  const result = await db
+    .rawQuery(
+      `SELECT COUNT(DISTINCT d.id)::int AS stale_count
+       FROM knowledge_documents d
+       WHERE d.catalog_embedding IS NULL
+          OR d.catalog_embedding_model IS DISTINCT FROM ?
+          OR EXISTS (
+            SELECT 1 FROM knowledge_chunks c
+            WHERE c.document_id = d.id AND c.embedding_model IS DISTINCT FROM ?
+          )`,
+      [model, model]
+    )
+    .exec()
+  const staleDocumentCount = Number(
+    (result as { rows: Array<{ stale_count: number | string }> }).rows?.[0]?.stale_count ?? 0
+  )
+  return {
+    reindexRequired: staleDocumentCount > 0,
+    staleDocumentCount,
+  }
+}
+
+export async function serializeLlmConfigurationWithStatus(config: LlmConfiguration) {
+  const serialized = serializeLlmConfiguration(config)
+  const reindexStatus = await getEmbeddingReindexStatus(config.embeddingModel)
+  return {
+    ...serialized,
+    embedding: {
+      ...serialized.embedding,
+      ...reindexStatus,
+    },
   }
 }
