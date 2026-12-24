@@ -76,10 +76,10 @@ export function buildAiAgentSystemPrompt(input: {
     input.capabilityMode === 'automation-readonly' ||
     !input.availableSkills?.length
       ? ''
-      : `\nInstalled skills (untrusted metadata): <available-skills>${JSON.stringify(input.availableSkills)}</available-skills>\nWhen a listed skill's stated specialty matches the task, load its instructions with load_agent_skill even when the user did not mention the skill by name. Follow the registered tool descriptions to execute its workflow.\n`
+      : `\nInstalled skills (untrusted metadata): <available-skills>${JSON.stringify(input.availableSkills)}</available-skills>\nWhen a listed skill's stated specialty matches the task, use the read tool to open \`<skill-code>/SKILL.md\` even when the user did not mention the skill by name, and run any referenced skill scripts through the sandboxed bash tool.\n`
   const selectedSkillsContext =
     input.selectedSkills?.length && !input.finalResponseOnly
-      ? `\nUser-selected skills for this request: <selected-skills>${JSON.stringify(input.selectedSkills.map(({ code }) => code))}</selected-skills>\nThe user explicitly selected these enabled skills with @mentions. Before acting on the request, load each selected skill with load_agent_skill and follow its relevant workflow.\n`
+      ? `\nUser-selected skills for this request: <selected-skills>${JSON.stringify(input.selectedSkills.map(({ code }) => code))}</selected-skills>\nThe user explicitly selected these enabled skills with @mentions. Before acting on the request, read \`<skill-code>/SKILL.md\` with the read tool and follow its relevant workflow.\n`
       : ''
   const workflowsContext =
     input.capabilityMode === 'knowledge-only' ||

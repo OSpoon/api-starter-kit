@@ -43,11 +43,8 @@ import { useAiChatComposer } from '../composables/useAiChatComposer'
 import { useAiChatVoiceRecorder } from '../composables/useAiChatVoiceRecorder'
 import { chooseAiChatPhoto, isAiChatMobileRuntime, takeAiChatPhoto } from '../native-media'
 
-import type { AiChatExtensionUiRequest } from '@api-starter-kit/ai-chat-contract'
-
 import AiChatApprovalCard from './AiChatApprovalCard.vue'
 import AiChatCredentialCard from './AiChatCredentialCard.vue'
-import AiChatExtensionUiCard from './AiChatExtensionUiCard.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -67,7 +64,6 @@ const props = withDefaults(
     approvalLoading?: boolean
     approvalCancelling?: boolean
     credentialDisclosure?: AiChatCredentialDisclosure | null
-    extensionUiRequest?: AiChatExtensionUiRequest | null
   }>(),
   {
     standalone: false,
@@ -85,7 +81,6 @@ const props = withDefaults(
     approvalLoading: false,
     approvalCancelling: false,
     credentialDisclosure: null,
-    extensionUiRequest: null,
   }
 )
 const emit = defineEmits<{
@@ -96,7 +91,6 @@ const emit = defineEmits<{
   approvalModeChange: [mode: 'manual' | 'session_auto']
   approveConfirmation: []
   dismissConfirmation: []
-  respondExtensionUi: [value: string | boolean | undefined]
   dismissCredential: []
   copyCredential: [credential: AiChatCredentialDisclosure]
 }>()
@@ -195,12 +189,6 @@ async function attachNativePhoto(pick: typeof takeAiChatPhoto) {
       :disabled="disabled || loading"
       @approve="emit('approveConfirmation')"
       @dismiss="emit('dismissConfirmation')"
-    />
-    <AiChatExtensionUiCard
-      v-if="extensionUiRequest"
-      :request="extensionUiRequest"
-      :disabled="disabled"
-      @respond="emit('respondExtensionUi', $event)"
     />
     <div
       v-if="showSuggestions"

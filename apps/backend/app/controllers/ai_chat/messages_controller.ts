@@ -7,25 +7,15 @@ import {
   ApiSecurity,
 } from '@foadonis/openapi/decorators'
 
-import {
-  getAiAgentRun,
-  resolveAiAgentExtensionUiRequest,
-  stopAiAgentConversation,
-} from '#ai/runtime/ai_agent_run_registry'
+import { getAiAgentRun, stopAiAgentConversation } from '#ai/runtime/ai_agent_run_registry'
 import { conversationsFor, currentUser } from '#controllers/ai_chat/helpers'
-import {
-  aiChatExtensionUiResponseSchema,
-  aiChatQueuedMessageSchema,
-  messagesSchemas,
-} from '#controllers/ai_chat/schemas'
+import { aiChatQueuedMessageSchema, messagesSchemas } from '#controllers/ai_chat/schemas'
 import AiChatMessage from '#models/ai_chat_message'
 import { serializeAiChatMessage } from '#transformers/ai_chat_transformer'
 import {
   aiChatConversationRouteValidator,
-  aiChatExtensionUiRouteValidator,
   aiChatMessageImageRouteValidator,
   queueAiChatMessageValidator,
-  respondAiChatExtensionUiValidator,
 } from '#validators/ai_chat'
 
 import { dataEnvelope, errorResponseSchema } from '../../openapi/response_schemas.js'
@@ -128,44 +118,6 @@ export default class AiChatMessagesController {
   })
   async followUp(ctx: HttpContext) {
     return this.queueAgentMessage(ctx, 'followUp')
-  }
-
-  @ApiOperation({
-    summary: '响应 Pi 扩展交互弹窗请求',
-    description: '将用户在 select / confirm / input 弹窗中的结果回传给当前运行中的 Pi 扩展。',
-  })
-  @ApiParam({ name: 'id', schema: { type: 'integer', minimum: 1 }, required: true })
-  @ApiParam({ name: 'requestId', schema: { type: 'string', format: 'uuid' }, required: true })
-  @ApiBody({ type: () => respondAiChatExtensionUiValidator, required: true })
-  @ApiResponse({
-    status: 200,
-    description: '已回传用户选择或输入',
-    schema: dataEnvelope(aiChatExtensionUiResponseSchema),
-  })
-  @ApiResponse({
-    status: 409,
-    description: '对应的扩展交互请求已过期、已取消或不存在',
-    schema: errorResponseSchema,
-  })
-  async respondExtensionUi(ctx: HttpContext) {
-    const { params, request, response, serialize } = ctx
-    const user = currentUser(ctx)
-    const routeParams = await aiChatExtensionUiRouteValidator.validate(params)
-    const payload = await request.validateUsing(respondAiChatExtensionUiValidator)
-    const conversation = await conversationsFor(ctx, user.id)
-      .where('id', Number(routeParams.id))
-      .firstOrFail()
-
-    const resolved = resolveAiAgentExtensionUiRequest(
-      conversation.id,
-      user.id,
-      routeParams.requestId,
-      payload.value === null ? undefined : payload.value
-    )
-    if (!resolved) {
-      return response.conflict({ message: '扩展交互请求不存在或已失效' })
-    }
-    return serialize({ resolved: true, requestId: routeParams.requestId })
   }
 
   private async queueAgentMessage(ctx: HttpContext, mode: 'steer' | 'followUp') {

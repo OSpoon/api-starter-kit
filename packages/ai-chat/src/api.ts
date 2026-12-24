@@ -362,28 +362,6 @@ export function streamAiAgentActionCancellation(
   )
 }
 
-export async function respondAiChatExtensionUi(
-  token: string | null,
-  conversationId: number,
-  requestId: string,
-  value: string | boolean | undefined,
-  signal?: AbortSignal
-): Promise<{ resolved: boolean; requestId: string }> {
-  const response = await apiFetchRaw(
-    `/api/v1/ai-chat/conversations/${conversationId}/extension-ui/${encodeURIComponent(requestId)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ value: value ?? null }),
-      token,
-      signal,
-      fallbackErrorMessage: 'Unable to respond to extension UI request',
-    }
-  )
-  const payload = (await response.json()) as { data?: { resolved: boolean; requestId: string } }
-  return payload.data ?? { resolved: true, requestId }
-}
-
 export type AiChatQueueMode = 'steer' | 'followUp'
 
 export async function queueAiChatMessage(

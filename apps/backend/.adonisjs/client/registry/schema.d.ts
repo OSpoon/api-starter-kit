@@ -775,18 +775,6 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['followUp']>>>
     }
   }
-  'ai_chat_messages.respond_extension_ui': {
-    methods: ["POST"]
-    pattern: '/api/v1/ai-chat/conversations/:id/extension-ui/:requestId'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').respondAiChatExtensionUiValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatExtensionUiRouteValidator)>>
-      paramsTuple: [ParamValue, ParamValue]
-      params: { id: ParamValue; requestId: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').respondAiChatExtensionUiValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatExtensionUiRouteValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['respondExtensionUi']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['respondExtensionUi']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
   'ai_chat_confirmation.confirm_ai_agent_action': {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm'
@@ -991,18 +979,6 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['followUp']>>>
     }
   }
-  'integrations.ai_chat.ai_chat_messages.respond_extension_ui': {
-    methods: ["POST"]
-    pattern: '/api/v1/integrations/ai-chat/conversations/:id/extension-ui/:requestId'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').respondAiChatExtensionUiValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatExtensionUiRouteValidator)>>
-      paramsTuple: [ParamValue, ParamValue]
-      params: { id: ParamValue; requestId: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').respondAiChatExtensionUiValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatExtensionUiRouteValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['respondExtensionUi']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['respondExtensionUi']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
   'integrations.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': {
     methods: ["POST"]
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm'
@@ -1183,18 +1159,6 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['followUp']>>>
     }
   }
-  'embed.ai_chat.ai_chat_messages.respond_extension_ui': {
-    methods: ["POST"]
-    pattern: '/api/v1/embed/ai-chat/conversations/:id/extension-ui/:requestId'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').respondAiChatExtensionUiValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatExtensionUiRouteValidator)>>
-      paramsTuple: [ParamValue, ParamValue]
-      params: { id: ParamValue; requestId: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').respondAiChatExtensionUiValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatExtensionUiRouteValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['respondExtensionUi']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['respondExtensionUi']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
   'embed.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': {
     methods: ["POST"]
     pattern: '/api/v1/embed/ai-chat/conversations/:id/confirmations/:confirmationId/confirm'
@@ -1373,42 +1337,6 @@ export interface Registry {
       query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/skills_controller').default['skills']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/skills_controller').default['skills']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
-  'agent_extensions.extensions': {
-    methods: ["GET","HEAD"]
-    pattern: '/api/v1/system/agent-config/extensions'
-    types: {
-      body: {}
-      paramsTuple: []
-      params: {}
-      query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['extensions']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['extensions']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
-  'agent_extensions.install_extension': {
-    methods: ["POST"]
-    pattern: '/api/v1/system/agent-config/extensions'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentPiExtensionPackageSourceValidator)>>
-      paramsTuple: []
-      params: {}
-      query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentPiExtensionPackageSourceValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['installExtension']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['installExtension']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
-  'agent_extensions.remove_extension': {
-    methods: ["DELETE"]
-    pattern: '/api/v1/system/agent-config/extensions'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentPiExtensionPackageSourceValidator)>>
-      paramsTuple: []
-      params: {}
-      query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentPiExtensionPackageSourceValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['removeExtension']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['removeExtension']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'agent_skills.install_skills': {

@@ -1,5 +1,6 @@
 import type { AgentEvent, AgentModelConfig, AgentModelUsage, AgentSession } from '#ai/agent'
 import { createPiAgentSession } from '#ai/agent/pi'
+import { getPiAgentPath } from '#ai/agent/pi/paths'
 import { getAiAgentSummarizationOptions } from '#ai/core/ai_agent_config'
 import type { AiAgentToolRequestContext } from '#ai/core/ai_agent_tool_context'
 import { isAiAgentTerminalToolResult } from '#ai/core/ai_agent_tool_errors'
@@ -12,7 +13,6 @@ import {
   createAiAgentSystemPrompt,
 } from '#ai/policy/ai_agent_prompt_policy'
 import { createConfiguredAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
-import { createAiAgentExtensionUiRequest } from '#ai/runtime/ai_agent_run_registry'
 import { isAiTelemetryEnabled } from '#ai/runtime/ai_agent_telemetry_exporter'
 import AiWorkflow from '#models/ai_workflow'
 import { listEnabledAiAgentSkills } from '#services/ai_agent_skill_service'
@@ -145,18 +145,18 @@ export async function createAiAgentRuntime(
       }),
     messages: history,
     sessionState: input.agentContext,
-    loadPiExtensions: input.capabilityMode === undefined || input.capabilityMode === 'full',
+    loadPiExtensions: false,
     enableNativeSkills: input.capabilityMode === undefined || input.capabilityMode === 'full',
     enabledSkillNames: availableSkills.map((skill) => skill.code),
     expandPromptTemplates: input.capabilityMode === undefined || input.capabilityMode === 'full',
-    requestExtensionUi: (request, emitRequest, signal) =>
-      createAiAgentExtensionUiRequest({
-        conversationId: input.conversationId,
-        userId: input.userId,
-        request,
-        onRequest: emitRequest,
-        signal: signal ?? input.signal,
-      }),
+    sandboxWorkspace:
+      (input.capabilityMode === undefined || input.capabilityMode === 'full') &&
+      availableSkills.length > 0
+        ? {
+            cwd: getPiAgentPath('skills', '.agents', 'skills'),
+            allowedToolNames: ['read', 'bash'],
+          }
+        : undefined,
     ...(lastMessage?.role === 'user'
       ? {
           initialPrompt: lastMessage.content || (lastMessage.image ? aiAgentImageOnlyPrompt : ''),

@@ -473,18 +473,10 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
       : undefined,
   })
   const piSession = await createPiSdkSession({
-    loadExtensions: input.loadPiExtensions,
+    loadExtensions: false,
     enableNativeSkills: input.enableNativeSkills,
     enabledSkillNames: input.enabledSkillNames,
     sandboxWorkspace: input.sandboxWorkspace,
-    onExtensionUiDialog: input.requestExtensionUi
-      ? (request, signal) =>
-          input.requestExtensionUi!(
-            request,
-            (payload) => emit({ type: 'extension_ui_requested', request: payload }),
-            signal
-          )
-      : undefined,
     cwd: input.sandboxWorkspace?.cwd ?? process.cwd(),
     systemPrompt: input.systemPrompt,
     agent,

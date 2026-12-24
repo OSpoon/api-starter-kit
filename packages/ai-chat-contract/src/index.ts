@@ -156,16 +156,6 @@ export interface AiChatCredentialDisclosure {
   label: string
 }
 
-export interface AiChatExtensionUiRequest {
-  requestId: string
-  method: 'select' | 'confirm' | 'input'
-  title: string
-  message?: string
-  options?: string[]
-  placeholder?: string
-  timeoutMs?: number
-}
-
 export interface AiChatStreamEventMap {
   user: { conversation: AiChatConversationSummary; message: AiChatMessage }
   delta: { content: string }
@@ -180,7 +170,6 @@ export interface AiChatStreamEventMap {
   }
   agent_citations: { citations: AiChatCitation[] }
   agent_confirmation: AiChatPendingConfirmation
-  agent_extension_ui: AiChatExtensionUiRequest
   run: AiChatRunMeta
   credential_disclosure: { credential: AiChatCredentialDisclosure }
   done: {

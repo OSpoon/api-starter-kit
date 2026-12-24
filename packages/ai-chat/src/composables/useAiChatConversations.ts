@@ -1,5 +1,4 @@
 import { ApiError } from '@api-starter-kit/api-client/api'
-import type { AiChatExtensionUiRequest } from '@api-starter-kit/ai-chat-contract'
 import type { Ref } from 'vue'
 import { toast } from 'vue-sonner'
 
@@ -34,7 +33,6 @@ export type AiChatConversationState = {
   stopPromise: Ref<Promise<void> | null>
   confirmations: Ref<AiChatConfirmation[]>
   credentialDisclosure?: Ref<AiChatCredentialDisclosure | null>
-  extensionUiRequest?: Ref<AiChatExtensionUiRequest | null>
   pendingConfirmation: Readonly<Ref<AiChatConfirmation | null>>
   approvalDismissed: Ref<boolean>
   runMeta: Ref<AiChatRunMeta | null>

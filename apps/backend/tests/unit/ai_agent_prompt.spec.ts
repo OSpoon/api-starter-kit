@@ -146,11 +146,12 @@ test.group('AI agent prompt', () => {
 
     assert.include(prompt, '<available-skills>')
     assert.include(prompt, '"code":"archify"')
-    assert.include(prompt, 'load_agent_skill')
+    assert.include(prompt, 'read tool')
     assert.include(
       prompt,
-      "When a listed skill's stated specialty matches the task, load its instructions with load_agent_skill"
+      "When a listed skill's stated specialty matches the task, use the read tool to open `<skill-code>/SKILL.md`"
     )
+    assert.include(prompt, 'sandboxed bash tool')
     assert.include(prompt, 'even when the user did not mention the skill by name')
     assert.notInclude(prompt, 'scripts/index.mjs')
     assert.notInclude(prompt, 'not in a security sandbox')
@@ -168,7 +169,7 @@ test.group('AI agent prompt', () => {
 
     assert.include(prompt, '<selected-skills>["archify"]</selected-skills>')
     assert.include(prompt, 'The user explicitly selected these enabled skills with @mentions')
-    assert.include(prompt, 'load each selected skill with load_agent_skill')
+    assert.include(prompt, 'read `<skill-code>/SKILL.md` with the read tool')
   })
 
   test('advertises published workflows as untrusted metadata with inputSchema', ({ assert }) => {

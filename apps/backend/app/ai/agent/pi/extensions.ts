@@ -17,11 +17,6 @@ import {
 
 import { isRecord } from '#support/is_record'
 
-import {
-  createHeadlessExtensionUIContext,
-  type ExtensionUiDialogHandler,
-  type ExtensionUiNotification,
-} from './extension_ui_context.js'
 import { assertPinnedPiPackages, parsePinnedAiAgentPiExtensionSource } from './package_source.js'
 import { isWithinDirectory, readVerifiedPiPackageManifest } from './package_verification.js'
 import { getPiAgentPath } from './paths.js'
@@ -159,8 +154,6 @@ export async function createPiSdkSession(input: {
     cwd: string
     allowedToolNames?: string[]
   }
-  onExtensionUiEvent?: (event: ExtensionUiNotification) => void
-  onExtensionUiDialog?: ExtensionUiDialogHandler
   cwd: string
   systemPrompt: string
   agent: Agent
@@ -209,7 +202,7 @@ export async function createPiSdkSession(input: {
     agentDir,
     settingsManager,
     systemPrompt: input.systemPrompt,
-    noExtensions: !input.loadExtensions,
+    noExtensions: true,
     noSkills: !enableNativeSkills,
     additionalSkillPaths: enableNativeSkills ? [managedSkillsDir] : undefined,
     skillsOverride:
@@ -283,13 +276,7 @@ export async function createPiSdkSession(input: {
     initialActiveToolNames: allowedToolNames,
   })
   try {
-    await session.bindExtensions({
-      mode: 'rpc',
-      uiContext: createHeadlessExtensionUIContext(
-        input.onExtensionUiEvent,
-        input.onExtensionUiDialog
-      ),
-    })
+    await session.bindExtensions({ mode: 'rpc' })
   } catch (error) {
     session.dispose()
     throw error

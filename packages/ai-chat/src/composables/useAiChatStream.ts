@@ -241,16 +241,12 @@ export function useAiChatStream(
               updateAssistantMessage,
               (confirmation) => {
                 streamedConfirmation = confirmation
-              },
-              (request) => {
-                if (state.extensionUiRequest) state.extensionUiRequest.value = request
               }
             )
           )
             return
 
           if (event.type === 'done') {
-            if (state.extensionUiRequest) state.extensionUiRequest.value = null
             mergeCompletedAssistantMessage(event.message, event.conversation)
             syncMessageConfirmations(
               event.message.conversationId,
@@ -470,16 +466,12 @@ export function useAiChatStream(
             updateAssistantMessage,
             (confirmation) => {
               streamedConfirmation = confirmation
-            },
-            (request) => {
-              if (state.extensionUiRequest) state.extensionUiRequest.value = request
             }
           )
         )
           return
 
         if (event.type === 'done') {
-          if (state.extensionUiRequest) state.extensionUiRequest.value = null
           completed = true
           assistantMessage = {
             ...event.message,

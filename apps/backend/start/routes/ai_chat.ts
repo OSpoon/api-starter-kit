@@ -37,10 +37,6 @@ function registerAiChatRoutes(mode: 'user' | 'api-key' | 'embed') {
       ])
       router.post('conversations/:id/steer', [AiChatMessagesController, 'steer'])
       router.post('conversations/:id/follow-up', [AiChatMessagesController, 'followUp'])
-      router.post('conversations/:id/extension-ui/:requestId', [
-        AiChatMessagesController,
-        'respondExtensionUi',
-      ])
       router.post('conversations/:id/confirmations/:confirmationId/confirm', [
         AiChatConfirmationController,
         'confirmAiAgentAction',

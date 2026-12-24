@@ -6,7 +6,6 @@ import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { useSettingsStore } from '@api-starter-kit/api-client/stores/settings'
 import { toast } from 'vue-sonner'
 
-import type { AiChatExtensionUiRequest } from '@api-starter-kit/ai-chat-contract'
 import type { AiChatConfirmation, AiChatCredentialDisclosure, AiChatRunMeta } from '../api'
 import {
   type AiChatConversation,
@@ -15,7 +14,6 @@ import {
   type AiChatUsageSummary,
   getAiChatConversation,
   getAiChatUsage,
-  respondAiChatExtensionUi,
   stopAiChatConversation,
   transcribeAiChatAudio,
 } from '../api'
@@ -378,8 +376,6 @@ export function useAiChat(options: UseAiChatOptions = {}) {
     return handleAiSend(message, 'steer', undefined, file)
   }
 
-  const aiExtensionUiRequest = ref<AiChatExtensionUiRequest | null>(null)
-
   const {
     send: handleAiSend,
     confirmAction: streamAiConfirmation,
@@ -405,22 +401,11 @@ export function useAiChat(options: UseAiChatOptions = {}) {
       approvalDismissed: aiApprovalDismissed,
       runMeta: aiRunMeta,
       credentialDisclosure: aiCredentialDisclosure,
-      extensionUiRequest: aiExtensionUiRequest,
     },
     conversationManager.ensure,
     conversationManager.refresh,
     presentLatestAiConfirmation
   )
-
-  async function respondToAiExtensionUi(value: string | boolean | undefined) {
-    const request = aiExtensionUiRequest.value
-    const conversation = aiConversation.value
-    if (!request || !conversation) return
-    aiExtensionUiRequest.value = null
-    await respondAiChatExtensionUi(auth.token, conversation.id, request.requestId, value).catch(
-      () => undefined
-    )
-  }
 
   async function confirmAiConfirmation() {
     const confirmation = pendingAiConfirmation.value
@@ -466,7 +451,6 @@ export function useAiChat(options: UseAiChatOptions = {}) {
     aiApprovalMode: computed(() => aiConversation.value?.approvalMode ?? 'manual'),
     aiApprovalModeUpdating,
     aiCredentialDisclosure,
-    aiExtensionUiRequest,
     aiRunMeta,
     aiUsage,
     aiUsageLoading,
@@ -492,7 +476,6 @@ export function useAiChat(options: UseAiChatOptions = {}) {
     presentLatestAiConfirmation,
     dismissAiConfirmation,
     confirmAiConfirmation,
-    respondToAiExtensionUi,
     handleAiApprovalModeChange,
     handleAiRetryMessage,
     handleAiSend,

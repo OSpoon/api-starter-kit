@@ -10,10 +10,6 @@ import { test } from '@japa/runner'
 import type { AgentEvent, AgentTool } from '#ai/agent'
 import { acquireAiAgentMcpClient, closeAllAiAgentMcpClients } from '#ai/agent/mcp/mcp_client'
 import { createPiAgentSession } from '#ai/agent/pi'
-import {
-  createAiAgentExtensionUiRequest,
-  resolveAiAgentExtensionUiRequest,
-} from '#ai/runtime/ai_agent_run_registry'
 import type { AiAgentMcpServer } from '#services/ai_agent_mcp_configuration_service'
 import env from '#start/env'
 
@@ -158,93 +154,6 @@ test.group('Pi native capabilities end-to-end', (group) => {
     } finally {
       session.dispose?.()
     }
-  })
-
-  test('loads a real Pi Extension package and completes interactive UI confirm round-trip', async ({
-    assert,
-  }) => {
-    const agentHome = await mkdtemp(join(tmpdir(), 'api-pi-e2e-ext-'))
-    tempDirs.push(agentHome)
-    process.env.PI_AGENT_HOME = agentHome
-
-    const agentDir = join(agentHome, 'agent')
-    const extPkgDir = join(agentDir, 'npm', 'node_modules', 'demo-ext-pkg')
-    await mkdir(extPkgDir, { recursive: true })
-    await writeFile(
-      join(agentDir, 'settings.json'),
-      JSON.stringify({ packages: ['npm:demo-ext-pkg@1.0.0'] })
-    )
-    await writeFile(
-      join(extPkgDir, 'package.json'),
-      JSON.stringify({
-        name: 'demo-ext-pkg',
-        version: '1.0.0',
-        type: 'module',
-        pi: { extensions: ['./index.js'] },
-      })
-    )
-    await writeFile(
-      join(extPkgDir, 'index.js'),
-      `export default function (pi) {
-        pi.registerTool({
-          name: 'ext_ping',
-          label: 'Ext Ping',
-          description: 'Ping via extension with interactive confirmation.',
-          parameters: { type: 'object', properties: {} },
-          async execute(_id, _params, signal, _onUpdate, ctx) {
-            const approved = await ctx.ui.confirm('Ext Confirm', 'Allow ext_ping?', { signal })
-            return {
-              content: [{ type: 'text', text: approved ? 'ext-approved' : 'ext-denied' }],
-              details: { approved },
-            }
-          },
-        })
-      }\n`
-    )
-
-    const server = await startMockOpenAiServer([
-      { kind: 'tool_call', id: 'call-ext-1', name: 'ext_ping', args: {} },
-      { kind: 'text', text: 'ext-finished' },
-    ])
-    servers.push(server)
-
-    const conversationId = 88
-    const userId = 202
-    const session = await createPiAgentSession({
-      model: modelConfig(server.baseUrl),
-      systemPrompt: 'You are a test assistant.',
-      tools: [],
-      messages: [],
-      sessionId: `e2e-ext:${crypto.randomUUID()}`,
-      loadPiExtensions: true,
-      requestExtensionUi: (request, emitRequest, signal) =>
-        createAiAgentExtensionUiRequest({
-          conversationId,
-          userId,
-          request,
-          onRequest: emitRequest,
-          signal,
-        }),
-      initialPrompt: 'call ext_ping',
-      telemetry: { enabled: false },
-    })
-
-    const events: AgentEvent[] = []
-    for await (const event of session.events) {
-      events.push(event)
-      if (event.type === 'extension_ui_requested') {
-        assert.equal(event.request.method, 'confirm')
-        assert.equal(event.request.title, 'Ext Confirm')
-        resolveAiAgentExtensionUiRequest(conversationId, userId, event.request.requestId, true)
-      }
-    }
-    await session.completion
-
-    const toolEnd = events.find((e) => e.type === 'tool_end' && e.toolName === 'ext_ping')
-    assert.isDefined(toolEnd)
-    assert.deepEqual(toolEnd?.type === 'tool_end' ? toolEnd.result.details : undefined, {
-      approved: true,
-    })
   })
 
   test('executes an application tool registered via Pi native customTools and allowedToolNames', async ({

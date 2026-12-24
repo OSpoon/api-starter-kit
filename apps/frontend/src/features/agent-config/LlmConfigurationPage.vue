@@ -33,7 +33,6 @@ import {
   Calculator,
   LoaderCircle,
   PlugZap,
-  Puzzle,
   Save,
   Sparkles,
   TestTube,
@@ -49,7 +48,6 @@ import SettingsSectionNavigation from '@/components/common/SettingsSectionNaviga
 import SettingsPageTemplate from '@/components/templates/SettingsPageTemplate.vue'
 
 import AgentMcpCard from './AgentMcpCard.vue'
-import AgentPiExtensionsCard from './AgentPiExtensionsCard.vue'
 import AgentSkillsCard from './AgentSkillsCard.vue'
 import AgentToolsCard from './AgentToolsCard.vue'
 import {
@@ -77,9 +75,7 @@ watch(
   () => route.query.module,
   (module) => {
     activeModule.value =
-      module === 'skills' || module === 'tools' || module === 'mcp' || module === 'extensions'
-        ? module
-        : 'models'
+      module === 'skills' || module === 'tools' || module === 'mcp' ? module : 'models'
   },
   { immediate: true }
 )
@@ -87,7 +83,6 @@ const sections = computed(() => [
   { value: 'models', label: t('agent_config.module_models'), icon: BrainCircuit },
   { value: 'tools', label: t('agent_config.module_tools'), icon: Wrench },
   { value: 'skills', label: t('agent_config.module_skills'), icon: Sparkles },
-  { value: 'extensions', label: t('agent_config.module_extensions'), icon: Puzzle },
   { value: 'mcp', label: t('agent_config.module_mcp'), icon: PlugZap },
 ])
 const loading = ref(true)
@@ -1008,13 +1003,6 @@ onMounted(load)
     </div>
     <div v-if="!loading" v-show="activeModule === 'skills'" class="flex min-h-0 flex-1 flex-col">
       <AgentSkillsCard :active="activeModule === 'skills'" />
-    </div>
-    <div
-      v-if="!loading"
-      v-show="activeModule === 'extensions'"
-      class="flex min-h-0 flex-1 flex-col"
-    >
-      <AgentPiExtensionsCard :active="activeModule === 'extensions'" />
     </div>
     <div v-if="!loading && activeModule === 'mcp'" class="flex min-h-0 flex-1 flex-col">
       <AgentMcpCard />

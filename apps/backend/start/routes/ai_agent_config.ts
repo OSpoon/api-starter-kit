@@ -4,8 +4,6 @@ import { middleware } from '#start/kernel'
 
 const AgentConfigurationsController = () =>
   import('#controllers/agent_configurations/agent_configurations_controller')
-const AgentExtensionsController = () =>
-  import('#controllers/agent_configurations/extensions_controller')
 const AgentMcpConfigurationsController = () =>
   import('#controllers/agent_configurations/mcp_controller')
 const AgentMcpToolsController = () => import('#controllers/agent_configurations/tools_controller')
@@ -63,15 +61,6 @@ export function registerAiAgentConfigRoutes() {
       router
         .get('agent-config/skills', [AgentSkillsController, 'skills'])
         .use(middleware.permission(['agent-config:read']))
-      router
-        .get('agent-config/extensions', [AgentExtensionsController, 'extensions'])
-        .use(middleware.permission(['agent-config:read']))
-      router
-        .post('agent-config/extensions', [AgentExtensionsController, 'installExtension'])
-        .use(middleware.permission(['agent-config:update']))
-      router
-        .delete('agent-config/extensions', [AgentExtensionsController, 'removeExtension'])
-        .use(middleware.permission(['agent-config:update']))
       router
         .post('agent-config/skills', [AgentSkillsController, 'installSkills'])
         .use(middleware.permission(['agent-config:update']))

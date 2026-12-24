@@ -1,7 +1,3 @@
-import { randomUUID } from 'node:crypto'
-
-import type { AiChatExtensionUiRequest } from '@api-starter-kit/ai-chat-contract'
-
 import type { AgentControl } from '#ai/agent'
 
 type RegisteredRun = {
@@ -17,17 +13,8 @@ type ClaimedConversation = {
   abortController?: AbortController
 }
 
-type PendingExtensionUiEntry = {
-  runKey: string
-  method: AiChatExtensionUiRequest['method']
-  resolve: (value: string | boolean | undefined) => void
-  cleanup: () => void
-}
-
 const activeRuns = new Map<string, RegisteredRun>()
 const claimedConversations = new Map<string, ClaimedConversation>()
-const pendingExtensionUiRequests = new Map<string, PendingExtensionUiEntry>()
-const DEFAULT_EXTENSION_UI_TIMEOUT_MS = 120_000
 
 function key(conversationId: number, userId: number) {
   return `${userId}:${conversationId}`
@@ -39,66 +26,6 @@ function createClaim(): ClaimedConversation {
     finish = resolve
   })
   return { finished, finish }
-}
-
-function cancelPendingExtensionUiForRun(runKey: string) {
-  for (const [requestId, entry] of pendingExtensionUiRequests) {
-    if (entry.runKey !== runKey) continue
-    pendingExtensionUiRequests.delete(requestId)
-    entry.cleanup()
-    entry.resolve(entry.method === 'confirm' ? false : undefined)
-  }
-}
-
-export function createAiAgentExtensionUiRequest(input: {
-  conversationId: number
-  userId: number
-  request: Omit<AiChatExtensionUiRequest, 'requestId'>
-  onRequest: (request: AiChatExtensionUiRequest) => void
-  signal?: AbortSignal
-}): Promise<string | boolean | undefined> {
-  const runKey = key(input.conversationId, input.userId)
-  const requestId = randomUUID()
-  const fallback = input.request.method === 'confirm' ? false : undefined
-  if (input.signal?.aborted) return Promise.resolve(fallback)
-
-  return new Promise<string | boolean | undefined>((resolve) => {
-    const timeoutMs = input.request.timeoutMs ?? DEFAULT_EXTENSION_UI_TIMEOUT_MS
-    let timer: NodeJS.Timeout | undefined
-    const onAbort = () => {
-      pendingExtensionUiRequests.delete(requestId)
-      cleanup()
-      resolve(fallback)
-    }
-    const cleanup = () => {
-      if (timer) clearTimeout(timer)
-      input.signal?.removeEventListener('abort', onAbort)
-    }
-    timer = timeoutMs > 0 ? setTimeout(onAbort, timeoutMs) : undefined
-    input.signal?.addEventListener('abort', onAbort, { once: true })
-
-    pendingExtensionUiRequests.set(requestId, {
-      runKey,
-      method: input.request.method,
-      resolve,
-      cleanup,
-    })
-    input.onRequest({ ...input.request, requestId })
-  })
-}
-
-export function resolveAiAgentExtensionUiRequest(
-  conversationId: number,
-  userId: number,
-  requestId: string,
-  value: string | boolean | undefined
-) {
-  const entry = pendingExtensionUiRequests.get(requestId)
-  if (!entry || entry.runKey !== key(conversationId, userId)) return false
-  pendingExtensionUiRequests.delete(requestId)
-  entry.cleanup()
-  entry.resolve(value)
-  return true
 }
 
 export function registerAiAgentRun(run: RegisteredRun) {
@@ -124,12 +51,10 @@ export function registerAiAgentConversationAbortController(
 }
 
 export async function stopAiAgentConversation(conversationId: number, userId: number) {
-  const runKey = key(conversationId, userId)
-  const claim = claimedConversations.get(runKey)
+  const claim = claimedConversations.get(key(conversationId, userId))
   if (!claim) return false
-  cancelPendingExtensionUiForRun(runKey)
   claim.abortController?.abort()
-  activeRuns.get(runKey)?.control.abort()
+  activeRuns.get(key(conversationId, userId))?.control.abort()
   await claim.finished
   return true
 }
@@ -140,7 +65,6 @@ export function getAiAgentRun(conversationId: number, userId: number) {
 
 export function releaseAiAgentRun(conversationId: number, userId: number, agentRunId: string) {
   const runKey = key(conversationId, userId)
-  cancelPendingExtensionUiForRun(runKey)
   if (activeRuns.get(runKey)?.agentRunId === agentRunId) {
     activeRuns.delete(runKey)
   }
@@ -149,7 +73,6 @@ export function releaseAiAgentRun(conversationId: number, userId: number, agentR
 
 export function releaseAiAgentConversation(conversationId: number, userId: number) {
   const runKey = key(conversationId, userId)
-  cancelPendingExtensionUiForRun(runKey)
   const claim = claimedConversations.get(runKey)
   if (!claim) return
   claimedConversations.delete(runKey)

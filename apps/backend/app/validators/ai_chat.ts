@@ -79,19 +79,3 @@ export const aiChatMessageImageRouteValidator = vine.compile(
     messageId: positiveRouteId(),
   })
 )
-
-export const aiChatExtensionUiRouteValidator = vine.compile(
-  vine.object({
-    id: positiveRouteId(),
-    requestId: vine.string().trim().uuid(),
-  })
-)
-
-export const respondAiChatExtensionUiValidator = vine.compile(
-  vine.object({
-    value: vine
-      .unionOfTypes([vine.string().maxLength(10_000), vine.boolean()])
-      .nullable()
-      .optional(),
-  })
-)
