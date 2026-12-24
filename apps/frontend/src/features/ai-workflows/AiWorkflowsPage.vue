@@ -18,11 +18,12 @@ import {
 } from '@api-starter-kit/ui/select'
 import { Pencil, Play, Trash2 } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
-import { computed, h, onMounted, ref } from 'vue'
+import { computed, h, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { useRemoteList } from '@/composables/useRemoteList'
 import AiWorkflowFormDialog from '@/features/ai-workflows/components/AiWorkflowFormDialog.vue'
 
 import {
@@ -178,7 +179,7 @@ const columns = computed<ColumnDef<AiWorkflowItem>[]>(() => [
   },
 ])
 
-async function loadWorkflows(targetPage = page.value) {
+const { runLoad: loadWorkflows } = useRemoteList(page, async (targetPage, isCurrent) => {
   loading.value = true
   try {
     const res = await listAiWorkflows(auth.token, {
@@ -187,15 +188,17 @@ async function loadWorkflows(targetPage = page.value) {
       name: searchName.value,
       status: statusFilter.value === 'all' ? undefined : statusFilter.value,
     })
+    if (!isCurrent()) return
     items.value = res.items
     page.value = res.meta.currentPage
     total.value = res.meta.total
   } catch (error) {
+    if (!isCurrent()) return
     toast.error(error instanceof Error ? error.message : t('ai_workflows.load_failed'))
   } finally {
-    loading.value = false
+    if (isCurrent()) loading.value = false
   }
-}
+})
 
 async function handleCreate(values: { code: string; name: string; description: string | null }) {
   creating.value = true
@@ -330,8 +333,6 @@ async function handleDelete() {
     deleting.value = false
   }
 }
-
-onMounted(() => loadWorkflows(1))
 </script>
 
 <template>

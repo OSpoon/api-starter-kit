@@ -6,6 +6,7 @@ import type { AiChatUsageSummary } from '../api'
 import { PRINTER_PAPER_TOP, RECEIPT_FONT, RECEIPT_WIDTH } from './receipt-constants'
 import { getReceiptTheme, isReceiptThemeId, type ReceiptThemeId } from './receipt-themes'
 import { useAiUsageReceiptPreferences } from '@api-starter-kit/ui/lib/browser-preferences'
+import { downloadBlob } from '@api-starter-kit/ui/lib/download'
 
 export interface AiChatUsageReceiptProps {
   open: boolean
@@ -125,14 +126,7 @@ export function useAiChatUsageReceipt(
         }
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
       } else {
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = 'ai-usage-receipt.png'
-        document.body.append(link)
-        link.click()
-        link.remove()
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+        downloadBlob(blob, 'ai-usage-receipt.png')
       }
 
       doneAction.value = action

@@ -1,14 +1,10 @@
+import { redactAiAgentSensitiveText } from '#ai/core/ai_agent_sensitive_data'
+
 const readToolNames = new Set(['search_knowledge_catalog', 'search_knowledge'])
 
 export function sanitizeAiAgentToolErrorMessage(value: unknown) {
   if (typeof value !== 'string') return undefined
-  const message = value
-    .split(/\r?\n/, 1)[0]!
-    .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
-    .replace(
-      /\b(password|secret|token|authorization|api[\s_-]?key|cookie)(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,
-      '$1$2[redacted]'
-    )
+  const message = redactAiAgentSensitiveText(value.split(/\r?\n/, 1)[0]!)
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 240)

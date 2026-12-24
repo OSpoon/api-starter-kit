@@ -12,6 +12,7 @@ import type { ColumnDef } from '@tanstack/vue-table'
 import { h } from 'vue'
 import { toast } from 'vue-sonner'
 
+import { useRemoteList } from '@/composables/useRemoteList'
 import AgentMcpDialog from '@/features/agent-config/AgentMcpDialog.vue'
 import AgentMcpToolsDialog from '@/features/agent-config/AgentMcpToolsDialog.vue'
 import {
@@ -83,23 +84,26 @@ async function checkServer(server: AgentMcpServer) {
   }
 }
 
-async function load(nextPage = page.value) {
+const { runLoad: load } = useRemoteList(page, async (nextPage, isCurrent) => {
   loading.value = true
   try {
     const result = await listAgentMcpServers(auth.token, nextPage)
+    if (!isCurrent()) return
     items.value = result.items
     page.value = result.meta.currentPage
     pageCount.value = result.meta.lastPage
     for (const server of items.value) {
+      if (!isCurrent()) return
       if (server.enabled) await checkServer(server)
       else delete runtime.value[server.id]
     }
   } catch (error) {
+    if (!isCurrent()) return
     toast.error(error instanceof Error ? error.message : t('agent_config.mcp_load_failed'))
   } finally {
-    loading.value = false
+    if (isCurrent()) loading.value = false
   }
-}
+})
 
 async function openConfiguration(server: AgentMcpServer | null = null) {
   try {
@@ -369,8 +373,6 @@ const columns = computed<ColumnDef<AgentMcpServer>[]>(() => [
 const removalDescription = computed(() =>
   t('agent_config.mcp_remove_servers_description', { names: pendingRemovalNames.value.join('、') })
 )
-
-onMounted(() => void load())
 </script>
 
 <template>

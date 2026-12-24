@@ -3,6 +3,8 @@ import type { ApiEnvelope } from './api-types'
 import { readItem } from './api-types'
 import { tuyau, tuyauAuthHeaders, unwrapTuyau } from './tuyau'
 
+export type ImChannel = 'wecom' | 'feishu' | 'dingtalk'
+
 export interface ApiUser {
   id: number
   fullName: string | null
@@ -16,7 +18,7 @@ export interface ApiUser {
   permissions: string[]
   githubLinked?: boolean
   channelIdentities?: Array<{
-    channel: 'wecom' | 'feishu' | 'dingtalk'
+    channel: ImChannel
     boundAt: string
   }>
 }
@@ -201,7 +203,7 @@ export async function bindChannelIdentity(token: string | null, code: string) {
   return readItem(
     response as unknown as ApiEnvelope<{
       bound: boolean
-      channel: 'wecom' | 'feishu' | 'dingtalk'
+      channel: ImChannel
       externalTenantId: string
       externalUserId: string
     }>

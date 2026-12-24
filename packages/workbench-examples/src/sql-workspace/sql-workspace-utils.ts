@@ -1,17 +1,10 @@
+export { downloadBlob } from '@api-starter-kit/ui/lib/download'
+
 import type { DialectSelection, SqlDialect, TreeNode, WorkspaceFile } from './types'
 
 const DIALECT_SAMPLE_SIZE = 256 * 1024
 
 export const DIALECT_OPTIONS: DialectSelection[] = ['auto', 'PostgreSQL', 'MySQL']
-
-export function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.click()
-  URL.revokeObjectURL(url)
-}
 
 function dialectSample(sql: string) {
   if (sql.length <= DIALECT_SAMPLE_SIZE * 2) return sql

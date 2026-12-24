@@ -32,13 +32,17 @@ const DATE_FORMATS: Record<DateFormatStyle, Intl.DateTimeFormatOptions> = {
 export function formatDateValue(
   value: string | null | undefined,
   style: DateFormatStyle = 'short',
-  empty = '-'
+  empty = '-',
+  options?: { locale?: string; timeZone?: string }
 ) {
   if (!value) {
     return empty
   }
 
-  return new Intl.DateTimeFormat(undefined, DATE_FORMATS[style]).format(new Date(value))
+  return new Intl.DateTimeFormat(options?.locale, {
+    ...DATE_FORMATS[style],
+    ...(options?.timeZone ? { timeZone: options.timeZone } : {}),
+  }).format(new Date(value))
 }
 
 /** Short month/day + time. */

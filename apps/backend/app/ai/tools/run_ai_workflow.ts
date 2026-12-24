@@ -1,56 +1,28 @@
-import { Bouncer } from '@adonisjs/bouncer'
+import { z } from 'zod'
 
-import { access } from '#abilities/main'
 import type { AgentTool } from '#ai/agent'
+import { ensureAiAgentPermission } from '#ai/core/ai_agent_authorization'
 import { proposeAiAgentAction } from '#ai/core/ai_agent_confirmation'
 import type { AiAgentToolContext } from '#ai/core/ai_agent_tool_context'
+import { createAiAgentTool } from '#ai/registry/ai_agent_tool_helpers'
 import AiWorkflow from '#models/ai_workflow'
-import User from '#models/user'
 import { startWorkflowRun } from '#services/ai_workflow_runner_service'
 
+const runAiWorkflowSchema = z.object({
+  code: z
+    .string()
+    .optional()
+    .describe('已发布工作流的唯一编码（省略时列出流程及开始节点入参 Schema）'),
+  input: z
+    .record(z.unknown())
+    .optional()
+    .describe('按所选工作流返回的 inputSchema 传入开始节点参数；字段名和值原样传递。'),
+})
+
 export function createRunAiWorkflowTool(context: AiAgentToolContext): AgentTool {
-  return {
-    name: 'run_ai_workflow',
-    label: '运行可视化工作流',
-    description:
-      '列出或运行已发布的可视化工作流。先省略 code 查看工作流编码及开始节点 inputSchema，再按该 Schema 填写 input 并传入对应 code；input 字段原样传递给开始节点。',
-    parameters: {
-      type: 'object',
-      properties: {
-        code: {
-          type: 'string',
-          description: '已发布工作流的唯一编码（省略时列出流程及开始节点入参 Schema）',
-        },
-        input: {
-          type: 'object',
-          description: '按所选工作流返回的 inputSchema 传入开始节点参数；字段名和值原样传递。',
-          additionalProperties: true,
-        },
-      },
-      additionalProperties: false,
-    },
-    async execute(_toolCallId, rawArgs) {
-      const user = await User.find(context.userId)
-      if (!user) {
-        return {
-          content: [{ type: 'text', text: '无法识别当前用户，无法执行工作流。' }],
-          details: { error: 'unauthenticated' },
-        }
-      }
-
-      const bouncer = new Bouncer(() => user, { access })
-      const allowed = await bouncer.allows('access', 'ai-workflows:run')
-      if (!allowed) {
-        return {
-          content: [{ type: 'text', text: '当前用户缺少 ai-workflows:run 权限，无法运行工作流。' }],
-          details: { error: 'forbidden' },
-        }
-      }
-
-      const args = (rawArgs && typeof rawArgs === 'object' ? rawArgs : {}) as {
-        code?: string
-        input?: Record<string, unknown>
-      }
+  return createAiAgentTool(
+    async (args) => {
+      await ensureAiAgentPermission(context.userId, 'ai-workflows:run')
 
       if (!args.code?.trim()) {
         const workflows = await AiWorkflow.query()
@@ -69,17 +41,7 @@ export function createRunAiWorkflowTool(context: AiAgentToolContext): AgentTool 
               ?.inputSchema ?? [],
         }))
 
-        return {
-          content: [
-            {
-              type: 'text',
-              text: list.length
-                ? `当前可用已发布工作流：\n${list.map((w) => `- ${w.name} (${w.code})${w.description ? `：${w.description}` : ''}；入参：${JSON.stringify(w.inputSchema)}`).join('\n')}`
-                : '当前没有已发布的可视化工作流。',
-            },
-          ],
-          details: { items: list },
-        }
+        return { items: list }
       }
 
       const workflow = await AiWorkflow.query()
@@ -90,14 +52,13 @@ export function createRunAiWorkflowTool(context: AiAgentToolContext): AgentTool 
 
       if (!workflow) {
         return {
-          content: [{ type: 'text', text: `未找到已发布的工作流「${args.code.trim()}」。` }],
-          details: { error: 'not_found' },
+          kind: 'action_error',
+          code: 'failed',
+          message: `未找到已发布的工作流「${args.code.trim()}」。`,
         }
       }
 
-      const normalizedInput = args.input ?? {}
-
-      const run = await startWorkflowRun(workflow, user.id, normalizedInput, {
+      const run = await startWorkflowRun(workflow, context.userId, args.input ?? {}, {
         usePublished: true,
       })
       if (run.status === 'waiting_confirmation' && context.conversationId > 0) {
@@ -105,44 +66,31 @@ export function createRunAiWorkflowTool(context: AiAgentToolContext): AgentTool 
           action: 'resume_ai_workflow_run',
           actionInput: { runId: run.id },
           conversationId: context.conversationId,
-          userId: user.id,
+          userId: context.userId,
           agentRunId: context.agentRunId,
         })
         return {
-          content: [
-            {
-              type: 'text',
-              text: `工作流「${workflow.name}」执行至人工确认节点并已生成确认卡片，请在下方确认后继续执行。`,
-            },
-          ],
-          details: {
-            kind: 'confirmation_required',
-            runId: run.id,
-            workflowId: workflow.id,
-            status: run.status,
-            confirmation,
-          },
-          terminate: true,
-        }
-      }
-
-      const text =
-        run.status === 'waiting_confirmation'
-          ? `工作流「${workflow.name}」已挂起，等待人工确认（运行 ID：${run.id}）。`
-          : run.status === 'failed'
-            ? `工作流「${workflow.name}」执行失败：${run.error ?? '未知错误'}`
-            : `工作流「${workflow.name}」执行完成：${run.output ?? '无输出'}`
-
-      return {
-        content: [{ type: 'text', text }],
-        details: {
+          kind: 'confirmation_required',
           runId: run.id,
           workflowId: workflow.id,
           status: run.status,
-          output: run.output,
-          error: run.error,
-        },
+          confirmation,
+        }
+      }
+
+      return {
+        runId: run.id,
+        workflowId: workflow.id,
+        status: run.status,
+        output: run.output,
+        error: run.error,
       }
     },
-  }
+    {
+      name: 'run_ai_workflow',
+      description:
+        '列出或运行已发布的可视化工作流。先省略 code 查看工作流编码及开始节点 inputSchema，再按该 Schema 填写 input 并传入对应 code；input 字段原样传递给开始节点。',
+      schema: runAiWorkflowSchema,
+    }
+  )
 }

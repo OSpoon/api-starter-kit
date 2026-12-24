@@ -4,7 +4,13 @@ import encryption from '@adonisjs/core/services/encryption'
 import type { CallToolResult } from '@earendil-works/pi-mcp'
 
 import type { AiAgentActionImplementation } from '#ai/core/ai_agent_action_contracts'
-import { defineAiAgentAction, getAiAgentActor, string } from '#ai/core/ai_agent_action_helpers'
+import {
+  decryptActionArguments,
+  defineAiAgentAction,
+  getAiAgentActor,
+  record,
+  string,
+} from '#ai/core/ai_agent_action_helpers'
 import { redactAiAgentSensitiveValue } from '#ai/core/ai_agent_sensitive_data'
 import { sanitizeAiAgentToolErrorMessage } from '#ai/core/ai_agent_tool_errors'
 import { summarizeAiAgentToolParameters } from '#ai/core/ai_agent_tool_summary'
@@ -27,12 +33,6 @@ export function getAiAgentMcpResultText(result: CallToolResult) {
       isError: result.isError,
     })
   )
-}
-
-function record(input: Record<string, unknown>, name: string) {
-  const value = input[name]
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${name} 无效`)
-  return value as Record<string, unknown>
 }
 
 async function findTool(server: AiAgentMcpServer, name: string) {
@@ -69,16 +69,7 @@ const callMcpToolAction: AiAgentActionImplementation = {
   async execute({ confirmation, ctx, signal }) {
     const actor = getAiAgentActor(ctx)
     const encryptedArguments = string(confirmation.payload, 'encryptedArguments')
-    let args: Record<string, unknown>
-    try {
-      const decrypted = encryption.decrypt<string>(encryptedArguments)
-      if (!decrypted) throw new Error()
-      const parsed: unknown = JSON.parse(decrypted)
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error()
-      args = parsed as Record<string, unknown>
-    } catch {
-      throw new Error('MCP 工具参数已失效，请重新发起')
-    }
+    const args = decryptActionArguments(encryptedArguments, 'MCP 工具参数已失效，请重新发起')
     const { result } = await callConfiguredAiAgentMcpTool({
       serverId: string(confirmation.payload, 'serverId', 64),
       toolName: string(confirmation.payload, 'toolName'),

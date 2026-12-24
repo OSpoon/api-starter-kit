@@ -35,19 +35,37 @@ export function parseEnabled(value: unknown, defaultValue: boolean) {
   throw new Error('启用状态无效')
 }
 
-export async function readTextFile(ctx: HttpContext, required: boolean) {
-  const file = ctx.request.file('file', {
-    size: '20mb',
-    extnames: ['txt', 'md', 'markdown', 'rst'],
-  })
-  if (!file && !required) return null
-  if (!file || !file.isValid || !file.tmpPath) {
-    throw new Error('请上传有效的 UTF-8 纯文本文件，单次请求总大小不超过 20 MB。')
+async function parseUploadedTextFile(
+  file: { isValid: boolean; tmpPath?: string; clientName: string },
+  errorPrefix?: string
+) {
+  if (!file.isValid || !file.tmpPath) {
+    throw new Error(
+      errorPrefix
+        ? `${errorPrefix}无效，请检查 UTF-8 内容和 20 MB 单次请求总大小。`
+        : '请上传有效的 UTF-8 纯文本文件，单次请求总大小不超过 20 MB。'
+    )
   }
   const rawContent = await readFile(file.tmpPath, 'utf8')
   const content = rawContent.replace(/^\uFEFF/, '').trim()
-  if (!content || content.includes('\0')) throw new Error('文本文件内容无效')
+  if (!content || content.includes('\0')) {
+    throw new Error(errorPrefix ? `${errorPrefix}内容无效` : '文本文件内容无效')
+  }
   return { title: path.parse(file.clientName).name.slice(0, 200), content }
+}
+
+const textFileUploadOptions = {
+  size: '20mb',
+  extnames: ['txt', 'md', 'markdown', 'rst'],
+}
+
+export async function readTextFile(ctx: HttpContext, required: boolean) {
+  const file = ctx.request.file('file', textFileUploadOptions)
+  if (!file && !required) return null
+  if (!file) {
+    throw new Error('请上传有效的 UTF-8 纯文本文件，单次请求总大小不超过 20 MB。')
+  }
+  return parseUploadedTextFile(file)
 }
 
 export function parseTopics(value: unknown) {
@@ -58,24 +76,7 @@ export function parseTopics(value: unknown) {
 }
 
 export async function readTextFiles(ctx: HttpContext) {
-  const files = ctx.request.files('files', {
-    size: '20mb',
-    extnames: ['txt', 'md', 'markdown', 'rst'],
-  })
+  const files = ctx.request.files('files', textFileUploadOptions)
   if (!files.length) throw new Error('请至少上传一份纯文本文件')
-  return Promise.all(
-    files.map(async (file) => {
-      if (!file.isValid || !file.tmpPath) {
-        throw new Error(
-          `文件「${file.clientName}」无效，请检查 UTF-8 内容和 20 MB 单次请求总大小。`
-        )
-      }
-      const rawContent = await readFile(file.tmpPath, 'utf8')
-      const content = rawContent.replace(/^\uFEFF/, '').trim()
-      if (!content || content.includes('\0')) {
-        throw new Error(`文件「${file.clientName}」内容无效`)
-      }
-      return { title: path.parse(file.clientName).name.slice(0, 200), content }
-    })
-  )
+  return Promise.all(files.map((file) => parseUploadedTextFile(file, `文件「${file.clientName}」`)))
 }

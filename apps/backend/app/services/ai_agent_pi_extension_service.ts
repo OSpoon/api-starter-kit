@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
-import { mkdir, readFile, realpath, stat } from 'node:fs/promises'
-import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { mkdir, realpath } from 'node:fs/promises'
+import { resolve } from 'node:path'
 
 import app from '@adonisjs/core/services/app'
 import { DefaultPackageManager, SettingsManager } from '@earendil-works/pi-coding-agent'
@@ -9,7 +9,9 @@ import {
   assertPinnedPiPackages,
   parsePinnedAiAgentPiExtensionSource,
 } from '#ai/agent/pi/package_source'
+import { readVerifiedPiPackageManifest } from '#ai/agent/pi/package_verification'
 import { getPiAgentPath } from '#ai/agent/pi/paths'
+import { paginateItems } from '#support/pagination'
 
 export { parsePinnedAiAgentPiExtensionSource } from '#ai/agent/pi/package_source'
 
@@ -44,10 +46,6 @@ export class AiAgentPiExtensionPackageOperationError extends Error {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 function createPackageManager() {
   const agentDir = resolve(getPiAgentPath('agent'))
   const settingsManager = SettingsManager.create(agentDir, agentDir, { projectTrusted: false })
@@ -69,11 +67,6 @@ function createPackageManager() {
   }
 }
 
-function isWithinDirectory(root: string, candidate: string) {
-  const path = relative(root, candidate)
-  return path === '' || (path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path))
-}
-
 export async function listAiAgentPiExtensionPackages(page: number, limit: number) {
   const { agentDir, packageManager } = createPackageManager()
   const configured = packageManager
@@ -90,18 +83,13 @@ export async function listAiAgentPiExtensionPackages(page: number, limit: number
       }
       try {
         const root = await realpath(agentDir)
-        const resolvedPackagePath = await realpath(installedPath)
-        if (!isWithinDirectory(root, resolvedPackagePath)) throw new Error('扩展包路径不可信')
-        const manifestPath = resolve(resolvedPackagePath, 'package.json')
-        const resolvedManifestPath = await realpath(manifestPath)
-        if (!isWithinDirectory(root, resolvedManifestPath)) throw new Error('扩展包清单路径不可信')
-        const [manifestText, manifestStat] = await Promise.all([
-          readFile(resolvedManifestPath, 'utf8'),
-          stat(resolvedManifestPath),
-        ])
-        const manifest: unknown = JSON.parse(manifestText)
+        const { manifest, manifestStat } = await readVerifiedPiPackageManifest(
+          root,
+          installedPath,
+          source
+        )
         const installedVersion =
-          isRecord(manifest) && manifest.name === name && typeof manifest.version === 'string'
+          manifest && manifest.name === name && typeof manifest.version === 'string'
             ? manifest.version
             : null
         return {
@@ -118,13 +106,7 @@ export async function listAiAgentPiExtensionPackages(page: number, limit: number
     })
   )
 
-  const total = items.length
-  const lastPage = Math.max(1, Math.ceil(total / limit))
-  const currentPage = Math.min(page, lastPage)
-  return {
-    items: items.slice((currentPage - 1) * limit, currentPage * limit),
-    meta: { total, perPage: limit, currentPage, lastPage },
-  }
+  return paginateItems(items, page, limit)
 }
 
 let packageMutation: Promise<unknown> = Promise.resolve()

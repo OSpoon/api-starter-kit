@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ToggleGroup, ToggleGroupItem } from '@api-starter-kit/ui/toggle-group'
 
+import { getTypeLabel } from '../lib/utils.ts'
 import type { SchemaType } from '../types/jsonSchema.ts'
 
 interface TypeOption {
@@ -10,11 +11,31 @@ interface TypeOption {
 }
 
 const typeOptions: TypeOption[] = [
-  { id: 'string', label: 'Text', description: 'For text values like names, descriptions, etc.' },
-  { id: 'number', label: 'Number', description: 'For decimal or whole numbers' },
-  { id: 'boolean', label: 'Yes/No', description: 'For true/false values' },
-  { id: 'object', label: 'Group', description: 'For grouping related fields together' },
-  { id: 'array', label: 'List', description: 'For collections of items' },
+  {
+    id: 'string',
+    label: getTypeLabel('string'),
+    description: 'For text values like names, descriptions, etc.',
+  },
+  {
+    id: 'number',
+    label: getTypeLabel('number'),
+    description: 'For decimal or whole numbers',
+  },
+  {
+    id: 'boolean',
+    label: getTypeLabel('boolean'),
+    description: 'For true/false values',
+  },
+  {
+    id: 'object',
+    label: getTypeLabel('object'),
+    description: 'For grouping related fields together',
+  },
+  {
+    id: 'array',
+    label: getTypeLabel('array'),
+    description: 'For collections of items',
+  },
 ]
 
 defineProps<{ id?: string; modelValue: SchemaType }>()

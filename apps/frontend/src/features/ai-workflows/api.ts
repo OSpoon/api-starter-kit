@@ -1,10 +1,4 @@
-import {
-  ApiError,
-  apiRequestCredentials,
-  apiRequestHeaders,
-  apiUrl,
-  notifyUnauthorized,
-} from '@api-starter-kit/api-client/api'
+import { ApiError, apiFetchRaw } from '@api-starter-kit/api-client/api'
 import { readItem } from '@api-starter-kit/api-client/api-types'
 import { readSseEvents } from '@api-starter-kit/api-client/sse'
 import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
@@ -259,34 +253,16 @@ export async function runAiWorkflowStream(
   input: Record<string, unknown>,
   onEvent: (event: WorkflowStreamEvent) => void
 ): Promise<AiWorkflowRunItem | null> {
-  const path = `/api/v1/system/ai-workflows/${id}/run?stream=1`
-  const headers = apiRequestHeaders(path, {
-    Accept: 'text/event-stream',
-    'Content-Type': 'application/json',
-  })
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`)
-  }
-
-  const response = await fetch(apiUrl(path), {
+  const response = await apiFetchRaw(`/api/v1/system/ai-workflows/${id}/run?stream=1`, {
     method: 'POST',
-    credentials: apiRequestCredentials(path),
-    headers,
+    token,
+    accept: 'text/event-stream',
     body: JSON.stringify({ input }),
+    fallbackErrorMessage: '工作流运行失败',
   })
 
-  if (!response.ok || !response.body) {
-    if (response.status === 401) {
-      notifyUnauthorized(path, token)
-    }
-    const payload = (await response.json().catch(() => null)) as {
-      message?: string
-      errors?: Array<{ message?: string }>
-    } | null
-    throw new ApiError(
-      payload?.errors?.[0]?.message ?? payload?.message ?? '工作流运行失败',
-      response.status
-    )
+  if (!response.body) {
+    throw new ApiError('工作流运行失败', response.status)
   }
 
   let finalRun: AiWorkflowRunItem | null = null

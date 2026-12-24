@@ -1,4 +1,4 @@
-import { readItem } from '@api-starter-kit/api-client/api-types'
+import { type PaginatedPage, readItem } from '@api-starter-kit/api-client/api-types'
 import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
 
 export interface SystemRole {
@@ -52,10 +52,7 @@ export interface AuditLogEntry {
   actor: { id: number; fullName: string | null; email: string } | null
 }
 
-export interface AuditLogPage {
-  items: AuditLogEntry[]
-  meta: { currentPage: number; perPage: number; lastPage: number; total: number }
-}
+export type AuditLogPage = PaginatedPage<AuditLogEntry>
 export interface AuditLogFilters {
   action?: string
   targetType?: string
@@ -66,10 +63,7 @@ export interface AuditLogFilters {
   outcome?: string[]
   actorType?: string[]
 }
-export interface SystemPage<T> {
-  items: T[]
-  meta: { currentPage: number; lastPage: number }
-}
+export type SystemPage<T> = PaginatedPage<T>
 export type SystemRoleOption = Pick<SystemRole, 'id' | 'code' | 'name'>
 export type SystemPermissionOption = Pick<SystemPermission, 'id' | 'code' | 'name' | 'groupName'>
 

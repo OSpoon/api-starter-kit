@@ -1,15 +1,15 @@
 import type { AiAgentActionImplementation } from '#ai/core/ai_agent_action_contracts'
-import { defineAiAgentAction, getAiAgentActor } from '#ai/core/ai_agent_action_helpers'
+import { defineAiAgentAction, getAiAgentActor, integer } from '#ai/core/ai_agent_action_helpers'
 import AiWorkflow from '#models/ai_workflow'
 import AiWorkflowRun from '#models/ai_workflow_run'
 import { interpolateTemplate } from '#services/ai_workflow_expressions'
 
 function parseRunId(input: Record<string, unknown>): number {
-  const value = Number(input.runId)
-  if (!Number.isSafeInteger(value) || value <= 0) {
+  try {
+    return integer(input, 'runId')
+  } catch {
     throw new Error('工作流运行 ID 无效')
   }
-  return value
 }
 
 function extractRunVariables(state: unknown): Record<string, unknown> {

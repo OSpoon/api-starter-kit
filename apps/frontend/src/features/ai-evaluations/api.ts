@@ -1,5 +1,9 @@
-import { ApiError } from '@api-starter-kit/api-client/api'
-import { readItem } from '@api-starter-kit/api-client/api-types'
+export { isConflictError as isAiEvaluationConflict } from '@api-starter-kit/api-client/api'
+import {
+  buildListQueryParams,
+  type PaginatedPage,
+  readItem,
+} from '@api-starter-kit/api-client/api-types'
 import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
 
 export type AiEvaluationCase = {
@@ -60,7 +64,7 @@ export type AiEvaluationRun = {
   createdAt: string
 }
 
-type Page<T> = { items: T[]; meta: { currentPage: number; lastPage: number; total: number } }
+type Page<T> = PaginatedPage<T>
 export type AiEvaluationSource = 'chat' | 'manual'
 
 export async function listAiEvaluationCases(
@@ -70,10 +74,7 @@ export async function listAiEvaluationCases(
   question = '',
   source?: AiEvaluationSource
 ) {
-  const query: Record<string, string | number> = { page, limit: 20 }
-  if (name.trim()) query.name = name.trim()
-  if (question.trim()) query.question = question.trim()
-  if (source) query.source = source
+  const query = buildListQueryParams(page, { name, question, source })
   const response = await unwrapTuyau(
     tuyau.api.aiEvaluations.index({ query, headers: tuyauAuthHeaders(token) })
   )
@@ -165,8 +166,4 @@ export async function getAiEvaluationRun(token: string | null, runId: number) {
     })
   )
   return readItem(response as unknown as AiEvaluationRun)
-}
-
-export function isAiEvaluationConflict(error: unknown) {
-  return error instanceof ApiError && error.status === 409
 }

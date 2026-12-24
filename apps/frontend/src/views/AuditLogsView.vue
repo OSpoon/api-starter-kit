@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@api-starter-kit/ui/dialog'
+import { formatDateValue } from '@api-starter-kit/ui/lib/format'
 import { Eye } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { toast } from 'vue-sonner'
@@ -79,11 +80,7 @@ const columns = computed<ColumnDef<AuditLogEntry>[]>(() => [
     accessorKey: 'createdAt',
     meta: { label: t('audit_logs.time') },
     header: () => t('audit_logs.time'),
-    cell: ({ row }) =>
-      new Intl.DateTimeFormat(undefined, {
-        dateStyle: 'medium',
-        timeStyle: 'medium',
-      }).format(new Date(row.original.createdAt)),
+    cell: ({ row }) => formatDateValue(row.original.createdAt, 'detailed'),
   },
   {
     id: 'actor',

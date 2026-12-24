@@ -77,25 +77,34 @@ export function apiUrl(path: string) {
   return `${baseUrl}${normalizedPath}`
 }
 
-interface RequestOptions extends RequestInit {
+export interface RequestOptions extends RequestInit {
   token?: string | null
   skipUnauthorizedHandler?: boolean
 }
 
-interface ErrorPayload {
+export interface ErrorPayload {
   message?: string
   errors?: Array<{ message?: string }>
 }
 
-function getErrorMessage(payload: unknown, fallback: string) {
-  const error = payload as ErrorPayload
+export function extractApiErrorMessage(payload: unknown, fallback: string) {
+  const error = payload as ErrorPayload | null | undefined
   return error?.errors?.[0]?.message ?? error?.message ?? fallback
 }
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}) {
-  const { skipUnauthorizedHandler, ...fetchOptions } = options
+export function isConflictError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409
+}
+
+export async function apiFetchRaw(
+  path: string,
+  options: RequestOptions & { fallbackErrorMessage?: string; accept?: string } = {}
+): Promise<Response> {
+  const { skipUnauthorizedHandler, fallbackErrorMessage, accept, ...fetchOptions } = options
   const headers = apiRequestHeaders(path, fetchOptions.headers)
-  headers.set('Accept', 'application/json')
+  if (accept && !headers.has('Accept')) {
+    headers.set('Accept', accept)
+  }
 
   if (
     fetchOptions.body &&
@@ -115,14 +124,22 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}) 
     headers,
   })
 
-  const payload = response.status === 204 ? null : await response.json().catch(() => null)
-
   if (!response.ok) {
+    const payload = await response.json().catch(() => null)
     if (response.status === 401 && !skipUnauthorizedHandler) {
       notifyUnauthorized(path, fetchOptions.token)
     }
-    throw new ApiError(getErrorMessage(payload, 'Request failed'), response.status)
+    throw new ApiError(
+      extractApiErrorMessage(payload, fallbackErrorMessage ?? 'Request failed'),
+      response.status
+    )
   }
 
+  return response
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}) {
+  const response = await apiFetchRaw(path, { ...options, accept: 'application/json' })
+  const payload = response.status === 204 ? null : await response.json().catch(() => null)
   return payload as T
 }

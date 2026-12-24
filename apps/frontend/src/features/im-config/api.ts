@@ -1,9 +1,10 @@
+import type { ImChannel } from '@api-starter-kit/api-client/account'
 import { apiRequest } from '@api-starter-kit/api-client/api'
-import type { ApiEnvelope } from '@api-starter-kit/api-client/api-types'
+import type { ApiEnvelope, PaginatedPage } from '@api-starter-kit/api-client/api-types'
 import { readItem } from '@api-starter-kit/api-client/api-types'
 import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
 
-export type ImBotChannel = 'wecom' | 'feishu' | 'dingtalk'
+export type ImBotChannel = ImChannel
 
 export interface ImBot {
   id: number
@@ -28,10 +29,7 @@ export interface ImBotInput {
   streamingCardTemplateId?: string
 }
 
-export interface ImBotPage {
-  items: ImBot[]
-  meta: { currentPage: number; lastPage: number; total: number }
-}
+export type ImBotPage = PaginatedPage<ImBot>
 
 export async function listImBots(
   token: string | null,

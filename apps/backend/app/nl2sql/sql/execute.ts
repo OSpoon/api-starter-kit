@@ -75,6 +75,40 @@ export function invalidateExecutor(key: string): void {
   }
 }
 
+function shapeQueryResult(
+  columns: string[],
+  rowObjects: Record<string, unknown>[],
+  previewLimit: number,
+  started: number
+): QueryExecutionResult {
+  const allRows = rowObjects.map((row) => columns.map((col) => row[col]))
+  const truncated = allRows.length > previewLimit
+  const rows = allRows.slice(0, previewLimit)
+  return {
+    columns,
+    rows,
+    rowCount: allRows.length,
+    previewRowCount: rows.length,
+    previewLimit,
+    truncated,
+    executionTimeMs: Date.now() - started,
+  }
+}
+
+function connectionFailed(error: unknown) {
+  return {
+    ok: false as const,
+    error: error instanceof Error ? error.message : 'connection_failed',
+  }
+}
+
+function resolveExecutionLimits(previewLimitOverride?: number) {
+  return {
+    previewLimit: Math.max(1, previewLimitOverride ?? nl2sqlConfig.previewMaxRows),
+    timeoutMs: Math.max(1, nl2sqlConfig.statementTimeoutMs),
+  }
+}
+
 function createPostgresExecutor(conn: ConnectionConfig): SqlExecutor {
   const pool = new PgPool({
     host: conn.host,
@@ -91,8 +125,7 @@ function createPostgresExecutor(conn: ConnectionConfig): SqlExecutor {
 
   return {
     async execute(sql: string, previewLimitOverride?: number) {
-      const previewLimit = Math.max(1, previewLimitOverride ?? nl2sqlConfig.previewMaxRows)
-      const timeoutMs = Math.max(1, nl2sqlConfig.statementTimeoutMs)
+      const { previewLimit, timeoutMs } = resolveExecutionLimits(previewLimitOverride)
       const client = await pool.connect()
       const started = Date.now()
       try {
@@ -100,19 +133,8 @@ function createPostgresExecutor(conn: ConnectionConfig): SqlExecutor {
         await client.query(`SELECT set_config('statement_timeout', $1, true)`, [`${timeoutMs}ms`])
         const result = await client.query(sql)
         const columns = result.fields.map((field) => field.name)
-        const allRows = result.rows.map((row) => columns.map((col) => row[col]))
-        const truncated = allRows.length > previewLimit
-        const rows = allRows.slice(0, previewLimit)
         await client.query('COMMIT')
-        return {
-          columns,
-          rows,
-          rowCount: allRows.length,
-          previewRowCount: rows.length,
-          previewLimit,
-          truncated,
-          executionTimeMs: Date.now() - started,
-        }
+        return shapeQueryResult(columns, result.rows, previewLimit, started)
       } catch (error) {
         try {
           await client.query('ROLLBACK')
@@ -139,10 +161,7 @@ function createPostgresExecutor(conn: ConnectionConfig): SqlExecutor {
         )
         return { ok: true as const, tableCount: Number(result.rows[0]?.count ?? 0) }
       } catch (error) {
-        return {
-          ok: false as const,
-          error: error instanceof Error ? error.message : 'connection_failed',
-        }
+        return connectionFailed(error)
       }
     },
 
@@ -166,8 +185,7 @@ function createMysqlExecutor(conn: ConnectionConfig): SqlExecutor {
 
   return {
     async execute(sql: string, previewLimitOverride?: number) {
-      const previewLimit = Math.max(1, previewLimitOverride ?? nl2sqlConfig.previewMaxRows)
-      const timeoutMs = Math.max(1, nl2sqlConfig.statementTimeoutMs)
+      const { previewLimit, timeoutMs } = resolveExecutionLimits(previewLimitOverride)
       const connection = await pool.getConnection()
       const started = Date.now()
       try {
@@ -178,19 +196,8 @@ function createMysqlExecutor(conn: ConnectionConfig): SqlExecutor {
         const [rawRows, fields] = await connection.query<mysql.RowDataPacket[]>(sql)
         const columns = (fields ?? []).map((f) => f.name)
         const rowList = Array.isArray(rawRows) ? rawRows : []
-        const allRows = rowList.map((row) => columns.map((col) => row[col]))
-        const truncated = allRows.length > previewLimit
-        const rows = allRows.slice(0, previewLimit)
         await connection.query('COMMIT')
-        return {
-          columns,
-          rows,
-          rowCount: allRows.length,
-          previewRowCount: rows.length,
-          previewLimit,
-          truncated,
-          executionTimeMs: Date.now() - started,
-        }
+        return shapeQueryResult(columns, rowList, previewLimit, started)
       } catch (error) {
         try {
           await connection.query('ROLLBACK')
@@ -219,10 +226,7 @@ function createMysqlExecutor(conn: ConnectionConfig): SqlExecutor {
         const count = Number(first?.count ?? first?.COUNT ?? 0)
         return { ok: true as const, tableCount: count }
       } catch (error) {
-        return {
-          ok: false as const,
-          error: error instanceof Error ? error.message : 'connection_failed',
-        }
+        return connectionFailed(error)
       }
     },
 

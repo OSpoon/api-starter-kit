@@ -28,6 +28,7 @@ import {
   getAiAgentSkillScriptPaths,
 } from '#services/ai_agent_skill_execution_service'
 import { AiAgentSkillZipError, extractAiAgentSkillZip } from '#services/ai_agent_skill_zip'
+import { paginateItems } from '#support/pagination'
 
 const execFile = promisify(nodeExecFile)
 const skillScriptExtensions = new Set(['.js', '.mjs', '.cjs', '.py', '.sh', '.bash'])
@@ -177,13 +178,7 @@ async function listSkillsFromWorkspace(workspace: string) {
 export async function listAiAgentSkills(page = 1, limit = 20, workspace?: string) {
   const root = getSkillsWorkspace(workspace)
   const items = await listSkillsFromWorkspace(root)
-  const lastPage = Math.max(1, Math.ceil(items.length / limit))
-  const currentPage = Math.min(page, lastPage)
-  const offset = (currentPage - 1) * limit
-  return {
-    items: items.slice(offset, offset + limit),
-    meta: { currentPage, perPage: limit, lastPage, total: items.length },
-  }
+  return paginateItems(items, page, limit)
 }
 
 export async function listEnabledAiAgentSkills(workspace?: string) {

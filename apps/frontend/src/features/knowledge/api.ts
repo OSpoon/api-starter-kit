@@ -1,5 +1,5 @@
 import { ApiError, apiRequest } from '@api-starter-kit/api-client/api'
-import { readItem } from '@api-starter-kit/api-client/api-types'
+import { type PaginatedPage, readItem } from '@api-starter-kit/api-client/api-types'
 import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
 
 import type { SystemRoleOption } from '@/features/access-control/api'
@@ -18,10 +18,7 @@ export interface KnowledgeDocument {
   updatedAt: string
 }
 
-export interface KnowledgeDocumentPage {
-  items: KnowledgeDocument[]
-  meta: { currentPage: number; lastPage: number }
-}
+export type KnowledgeDocumentPage = PaginatedPage<KnowledgeDocument>
 
 export type KnowledgeDocumentInput = {
   file?: File | null

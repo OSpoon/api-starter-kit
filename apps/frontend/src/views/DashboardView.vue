@@ -4,6 +4,7 @@ import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { Button } from '@api-starter-kit/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
 import PageShell from '@api-starter-kit/ui/common/PageShell.vue'
+import { formatDateValue } from '@api-starter-kit/ui/lib/format'
 import { Skeleton } from '@api-starter-kit/ui/skeleton'
 import { BookOpen, BrainCircuit, RefreshCw, UsersRound } from '@lucide/vue'
 import type { Component } from 'vue'
@@ -135,10 +136,7 @@ const visibleTrends = computed(() =>
 const numberFormatter = computed(() => new Intl.NumberFormat(locale.value))
 const lastUpdated = computed(() => {
   if (!overview.value) return ''
-  return new Intl.DateTimeFormat(locale.value, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(overview.value.generatedAt))
+  return formatDateValue(overview.value.generatedAt, 'datetime', '', { locale: locale.value })
 })
 
 function formatMetric(key: MetricKey) {

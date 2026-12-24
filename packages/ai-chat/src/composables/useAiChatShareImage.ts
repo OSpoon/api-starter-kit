@@ -1,4 +1,5 @@
 import { useI18n } from 'vue-i18n'
+import { downloadBlob } from '@api-starter-kit/ui/lib/download'
 import { useTimeoutFn } from '@vueuse/core'
 import { nextTick, onScopeDispose, ref } from 'vue'
 import { toast } from 'vue-sonner'
@@ -45,14 +46,8 @@ export function useAiChatShareImage() {
 
       revokeImageUrl.stop()
       if (imageUrl) URL.revokeObjectURL(imageUrl)
-      imageUrl = URL.createObjectURL(blob)
-      revokeImageUrl.start()
-      const link = document.createElement('a')
-      link.href = imageUrl
-      link.download = `ai-chat-${Date.now()}.png`
-      document.body.append(link)
-      link.click()
-      link.remove()
+      imageUrl = ''
+      downloadBlob(blob, `ai-chat-${Date.now()}.png`)
       toast.success(t('ai_chat.share_image_success'))
       return true
     } catch {

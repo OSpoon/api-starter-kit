@@ -20,6 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@api-starter-kit/ui/dropdown-menu'
+import { formatDateValue } from '@api-starter-kit/ui/lib/format'
 import { formatDateTime } from '@api-starter-kit/ui/lib/format'
 import { ChevronLeft, ChevronRight, History, MoreHorizontal, Play } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
@@ -215,15 +216,7 @@ function statusLabel(status: AiAutomationRun['status']) {
 }
 
 function formatNextRun(value: string | null, timezone: string) {
-  if (!value) return '-'
-  return new Intl.DateTimeFormat(locale.value, {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: timezone,
-  }).format(new Date(value))
+  return formatDateValue(value, 'datetime', '-', { locale: locale.value, timeZone: timezone })
 }
 
 function statusVariant(status: AiAutomationRun['status']) {

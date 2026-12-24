@@ -1,4 +1,8 @@
-import { readItem } from '@api-starter-kit/api-client/api-types'
+import {
+  buildListQueryParams,
+  type PaginatedPage,
+  readItem,
+} from '@api-starter-kit/api-client/api-types'
 import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
 
 export interface ApiKeySummary {
@@ -13,17 +17,12 @@ export interface ApiKeySummary {
   deleted?: boolean
 }
 
-export interface ApiKeyPage {
-  items: ApiKeySummary[]
-  meta: { currentPage: number; lastPage: number }
-}
+export type ApiKeyPage = PaginatedPage<ApiKeySummary>
 
 export type ApiKeyListFilters = { name?: string; prefix?: string }
 
 export async function listApiKeys(token: string | null, page = 1, filters: ApiKeyListFilters = {}) {
-  const query: Record<string, string | number> = { page, limit: 20 }
-  if (filters.name?.trim()) query.name = filters.name.trim()
-  if (filters.prefix?.trim()) query.prefix = filters.prefix.trim()
+  const query = buildListQueryParams(page, filters)
   const response = await unwrapTuyau(
     tuyau.api.apiKeys.index({ query, headers: tuyauAuthHeaders(token) })
   )

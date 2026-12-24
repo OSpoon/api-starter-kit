@@ -1,5 +1,5 @@
-import { ApiError } from '@api-starter-kit/api-client/api'
-import { readItem } from '@api-starter-kit/api-client/api-types'
+export { isConflictError as isAiAutomationConflict } from '@api-starter-kit/api-client/api'
+import { type PaginatedPage, readItem } from '@api-starter-kit/api-client/api-types'
 import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
 
 export type AiAutomationScheduleKind = 'once' | 'daily' | 'weekdays' | 'weekly' | 'cron'
@@ -53,7 +53,7 @@ export type AiAutomationRun = {
   createdAt: string
 }
 
-type Page<T> = { items: T[]; meta: { currentPage: number; lastPage: number; total: number } }
+type Page<T> = PaginatedPage<T>
 type AiAutomationFilters = { name?: string; schedule?: string }
 export type AutomationListItem = AiAutomation & {
   latestRun: Pick<AiAutomationRun, 'id' | 'status' | 'createdAt'> | null
@@ -152,8 +152,4 @@ export async function getAiAutomation(token: string | null, id: number, page = 1
     })
   )
   return readItem(response as unknown as AutomationDetails)
-}
-
-export function isAiAutomationConflict(error: unknown) {
-  return error instanceof ApiError && error.status === 409
 }

@@ -5,6 +5,7 @@ import { computed, nextTick, onBeforeUnmount, type Ref, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { type AiChatSkill, listAiChatSkills } from '../api'
+import { imageExtensionFromMime } from '../utils/image-mime'
 
 export function useAiChatComposer(options: {
   disabled: Readonly<Ref<boolean>>
@@ -240,12 +241,7 @@ export function useAiChatComposer(options: {
       .find((item) => item.kind === 'file' && item.type.startsWith('image/'))
       ?.getAsFile()
     if (clipboardImage) {
-      const extension =
-        clipboardImage.type === 'image/jpeg'
-          ? 'jpg'
-          : clipboardImage.type === 'image/webp'
-            ? 'webp'
-            : 'png'
+      const extension = imageExtensionFromMime(clipboardImage.type, 'png')
       attachImage(
         new File([clipboardImage], `clipboard-image.${extension}`, { type: clipboardImage.type })
       )

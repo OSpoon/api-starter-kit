@@ -1,6 +1,7 @@
 import '../../assistant-web/src/assets/main.css'
 
 import { registerAiChatNativeMediaBridge } from '@api-starter-kit/ai-chat/native-media'
+import { imageExtensionFromMime } from '@api-starter-kit/ai-chat/image-mime'
 import { mountAssistantApp } from '@api-starter-kit/assistant-shell/mount'
 import { Camera, EncodingType } from '@capacitor/camera'
 import { Capacitor } from '@capacitor/core'
@@ -20,7 +21,7 @@ async function photoFile(webPath: string | undefined) {
 
   const blob = await response.blob()
   const type = blob.type || 'image/jpeg'
-  const extension = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg'
+  const extension = imageExtensionFromMime(type, 'jpg')
 
   return new File([blob], `assistant-photo.${extension}`, {
     type,

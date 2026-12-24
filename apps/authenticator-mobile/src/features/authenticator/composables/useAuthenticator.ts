@@ -1,3 +1,4 @@
+import { useCopyText } from '@api-starter-kit/ui/lib/clipboard'
 import {
   CapacitorBarcodeScanner,
   CapacitorBarcodeScannerTypeHint,
@@ -7,6 +8,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
+import { notifyWithToast } from './notify'
 import { useAccountTransfer } from './useAccountTransfer'
 import { useAppSettings } from './useAppSettings'
 import { useTotpCodes } from './useTotpCodes'
@@ -88,10 +90,7 @@ export function useAuthenticator() {
   })
 
   function notify(key: string, tone: 'success' | 'error' | 'info' = 'info'): void {
-    const message = t(key)
-    if (tone === 'success') toast.success(message)
-    else if (tone === 'error') toast.error(message)
-    else toast.info(message)
+    notifyWithToast(t, key, tone)
   }
 
   const { codes, now, refreshCodes, updateClock } = useTotpCodes(
@@ -247,25 +246,15 @@ export function useAuthenticator() {
     if (await persist(nextAccounts, 'deleted')) deletingId.value = ''
   }
 
+  const { copy: copyToClipboard, copied } = useCopyText()
+
   async function copyCode(account: TotpAccount): Promise<void> {
     const code = codes.value[account.id]
     if (!code) return
-    try {
-      await navigator.clipboard.writeText(code)
-    } catch {
-      const field = document.createElement('textarea')
-      field.value = code
-      field.setAttribute('readonly', '')
-      field.style.position = 'fixed'
-      field.style.opacity = '0'
-      document.body.append(field)
-      field.select()
-      const copied = document.execCommand('copy')
-      field.remove()
-      if (!copied) {
-        notify('copyFailed', 'error')
-        return
-      }
+    await copyToClipboard(code)
+    if (!copied.value) {
+      notify('copyFailed', 'error')
+      return
     }
     toast.success(t('copied'))
     scheduleClipboardClear(code)

@@ -73,7 +73,7 @@ function parsePostContent(content: string) {
     for (const paragraph of post.content) {
       if (!Array.isArray(paragraph)) continue
       for (const value of paragraph) {
-        const node = asRecord(value)
+        const node = asPlainRecord(value)
         if (!node) continue
         if (node.tag === 'text' && typeof node.text === 'string' && node.text.trim()) {
           textParts.push(node.text.trim())
@@ -91,23 +91,13 @@ function parsePostContent(content: string) {
   return { text: textParts.join('\n'), imageKeys, hasImage, imageCount }
 }
 
-function readAudioTranscript(content: Record<string, unknown>) {
-  for (const key of ['recognition', 'transcript', 'transcription']) {
-    const value = content[key]
-    if (typeof value === 'string' && value.trim()) return value.trim()
-  }
-  return null
-}
-
-function asRecord(value: unknown) {
-  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null
-}
+import { asPlainRecord, readAudioTranscript } from '#channels/channel_adapter_helpers'
 
 function hasMissingCardKitPermission(error: unknown) {
-  const source = asRecord(error)
-  const response = asRecord(source?.response)
-  const data = asRecord(response?.data)
-  const providerError = asRecord(data?.error)
+  const source = asPlainRecord(error)
+  const response = asPlainRecord(source?.response)
+  const data = asPlainRecord(response?.data)
+  const providerError = asPlainRecord(data?.error)
   if (data?.code !== 99991672) return false
 
   const violations = JSON.stringify(providerError?.permission_violations ?? [])
@@ -140,10 +130,10 @@ function cardSummary(content: string) {
 }
 
 export function getSafeFeishuErrorDetails(error: unknown) {
-  const source = asRecord(error)
-  const response = asRecord(source?.response)
-  const data = asRecord(response?.data)
-  const providerError = asRecord(data?.error)
+  const source = asPlainRecord(error)
+  const response = asPlainRecord(source?.response)
+  const data = asPlainRecord(response?.data)
+  const providerError = asPlainRecord(data?.error)
   const message = error instanceof Error ? error.message : 'Unknown Feishu error'
   return {
     name: error instanceof Error ? error.name : 'Error',

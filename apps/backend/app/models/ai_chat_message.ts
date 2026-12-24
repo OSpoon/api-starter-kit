@@ -7,15 +7,12 @@ import type {
 import { DateTime } from 'luxon'
 
 import type { AgentSessionState } from '#ai/agent'
+import { isRecord as isJsonRecord } from '#support/is_record'
 
 export type { AiChatCitation, AiChatRole }
 export type AiChatRuntimeDetail = AiChatTimelineItem
 
-function isJsonRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-function isCitation(value: unknown): value is AiChatCitation {
+export function isCitation(value: unknown): value is AiChatCitation {
   return (
     isJsonRecord(value) &&
     typeof value.documentId === 'number' &&

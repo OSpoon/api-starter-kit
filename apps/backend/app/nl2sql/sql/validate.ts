@@ -95,7 +95,6 @@ const MYSQL_SAFE_FUNCTIONS = new Set([
   'STR_TO_DATE',
   'IF',
   'IFNULL',
-  'NULLIF',
   'GROUP_CONCAT',
   'JSON_EXTRACT',
   'JSON_UNQUOTE',
