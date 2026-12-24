@@ -8,6 +8,7 @@ import { builtInAiAgentToolNames } from '#ai/core/ai_agent_tool_catalog'
 import AiAgentConfiguration, {
   type AiAgentMcpServerConfiguration,
 } from '#models/ai_agent_configuration'
+import { paginateItems } from '#support/pagination'
 
 export type AiAgentMcpServer = AiAgentMcpServerConfiguration & { name: string }
 export type AiAgentMcpToolExecutionMode = 'direct' | 'confirm'
@@ -269,11 +270,10 @@ export async function listAiAgentMcpServers(page: number, limit: number) {
       (left, right) =>
         right.updatedAt.localeCompare(left.updatedAt) || left.name.localeCompare(right.name)
     )
-  const total = servers.length
-  const lastPage = Math.max(1, Math.ceil(total / limit))
+  const { items, meta } = paginateItems(servers, page, limit)
   return {
-    items: servers.slice((page - 1) * limit, page * limit).map(serializeAiAgentMcpServer),
-    meta: { total, perPage: limit, currentPage: page, lastPage },
+    items: items.map(serializeAiAgentMcpServer),
+    meta,
   }
 }
 

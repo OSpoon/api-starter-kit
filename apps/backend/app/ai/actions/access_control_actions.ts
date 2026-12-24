@@ -3,6 +3,7 @@ import {
   defineAiAgentAction,
   getAiAgentActor,
   integer,
+  integerArray,
   string,
   summaryValue,
 } from '#ai/core/ai_agent_action_helpers'
@@ -25,14 +26,7 @@ async function resolveRoleId(input: Record<string, unknown>) {
 }
 
 function permissionIds(input: Record<string, unknown>) {
-  const value = input.permissionIds
-  if (
-    !Array.isArray(value) ||
-    value.some((id) => typeof id !== 'number' || !Number.isInteger(id) || id <= 0)
-  ) {
-    throw new Error('permissionIds 无效')
-  }
-  return value
+  return integerArray(input, 'permissionIds')
 }
 
 const createRoleAction: AiAgentActionImplementation = {

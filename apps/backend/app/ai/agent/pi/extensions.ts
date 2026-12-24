@@ -1,5 +1,5 @@
 import { lstat, mkdir, readFile, realpath, symlink } from 'node:fs/promises'
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import type { Agent, AgentMessage, AgentTool } from '@earendil-works/pi-agent-core'
@@ -13,7 +13,10 @@ import {
   SettingsManager,
 } from '@earendil-works/pi-coding-agent'
 
+import { isRecord } from '#support/is_record'
+
 import { assertPinnedPiPackages, parsePinnedAiAgentPiExtensionSource } from './package_source.js'
+import { isWithinDirectory, readVerifiedPiPackageManifest } from './package_verification.js'
 import { getPiAgentPath } from './paths.js'
 
 export { assertPinnedPiPackages }
@@ -32,10 +35,6 @@ export function assertPiExtensionToolNamesDoNotConflict(
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 export async function assertInstalledPiPackages(packages: unknown, agentDir: string) {
   if (!Array.isArray(packages)) return
   const trustedRoot = await realpath(agentDir)
@@ -45,31 +44,15 @@ export async function assertInstalledPiPackages(packages: unknown, agentDir: str
     const pinnedSource = parsePinnedAiAgentPiExtensionSource(source)
 
     const packageDir = resolve(trustedRoot, 'npm', 'node_modules', pinnedSource.name)
-    let installedDir: string
-    try {
-      installedDir = await realpath(packageDir)
-    } catch {
-      throw new Error(`Pi extension package is not installed in PI_AGENT_HOME/agent: ${source}`)
-    }
-    if (!isWithinDirectory(trustedRoot, installedDir)) {
-      throw new Error(`Pi extension package is outside the trusted Pi agent directory: ${source}`)
-    }
-    const manifestPath = await realpath(resolve(installedDir, 'package.json'))
-    if (!isWithinDirectory(trustedRoot, manifestPath)) {
-      throw new Error(
-        `Pi extension package manifest is outside the trusted Pi agent directory: ${source}`
-      )
-    }
-    const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as Record<string, unknown>
-    if (manifest.name !== pinnedSource.name || manifest.version !== pinnedSource.version) {
+    const { manifest } = await readVerifiedPiPackageManifest(trustedRoot, packageDir, source)
+    if (
+      !manifest ||
+      manifest.name !== pinnedSource.name ||
+      manifest.version !== pinnedSource.version
+    ) {
       throw new Error(`Pi extension package version does not match its pinned source: ${source}`)
     }
   }
-}
-
-function isWithinDirectory(root: string, candidate: string) {
-  const path = relative(root, candidate)
-  return path === '' || (path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path))
 }
 
 async function findPiPackageRoot(entryPoint: string, expectedName: string) {

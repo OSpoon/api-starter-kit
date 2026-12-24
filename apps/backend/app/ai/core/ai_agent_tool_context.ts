@@ -1,25 +1,17 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import type {
+  AiChatCitation,
+  AiChatCredentialDisclosure,
+  AiChatPlanStep,
+} from '@api-starter-kit/ai-chat-contract'
 
-export type AiAgentKnowledgeSource = {
-  documentId: number
-  chunkId: number
-  title: string
-  excerpt: string
-}
+export type AiAgentKnowledgeSource = AiChatCitation
 
-export type AiAgentCredentialDisclosure = {
-  kind: 'api_key' | 'password'
-  value: string
-  label: string
-}
+export type AiAgentCredentialDisclosure = AiChatCredentialDisclosure
 
 export type AiAgentCapabilityMode = 'full' | 'channel' | 'knowledge-only' | 'automation-readonly'
 
-export type AiAgentTaskPlanStep = {
-  key: string
-  label: string
-  state: 'pending' | 'running' | 'done'
-}
+export type AiAgentTaskPlanStep = Required<Pick<AiChatPlanStep, 'key' | 'label' | 'state'>>
 
 export interface AiAgentToolRequestContext {
   userId: number

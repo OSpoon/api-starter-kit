@@ -5,8 +5,21 @@ import type {
   AiChatPendingConfirmation,
   AiChatRunMeta,
   AiChatStreamEvent,
+  AiChatTimelineItem,
 } from '../api'
 import type { LocalAiChatMessage } from '../types'
+
+function upsertTimelineItem(
+  assistantMessage: LocalAiChatMessage,
+  next: AiChatTimelineItem,
+  match: (item: AiChatTimelineItem) => boolean
+) {
+  const timeline = assistantMessage.timeline ?? []
+  const index = timeline.findIndex(match)
+  if (index >= 0) timeline[index] = next
+  else timeline.push(next)
+  assistantMessage.timeline = [...timeline]
+}
 
 export function applyAiChatStreamEvent(
   event: AiChatStreamEvent,
@@ -24,29 +37,9 @@ export function applyAiChatStreamEvent(
       assistantMessage.status = 'streaming'
       updateAssistantMessage()
       return true
-    case 'agent_candidate_delta':
-      assistantMessage.candidateCallId = event.callId
-      assistantMessage.candidateContent = `${assistantMessage.candidateContent ?? ''}${event.content}`
-      assistantMessage.status = 'streaming'
-      updateAssistantMessage()
-      return true
-    case 'agent_candidate_clear':
-      if (assistantMessage.candidateCallId === event.callId) {
-        assistantMessage.candidateContent = ''
-        assistantMessage.candidateCallId = undefined
-        updateAssistantMessage()
-      }
-      return true
-    case 'agent_candidate_commit':
-      if (assistantMessage.candidateCallId === event.callId) {
-        assistantMessage.content += assistantMessage.candidateContent ?? ''
-        assistantMessage.candidateContent = ''
-        assistantMessage.candidateCallId = undefined
-        updateAssistantMessage()
-      }
-      return true
     case 'agent_status': {
-      const activity = {
+      const activity: AiChatTimelineItem = {
+        kind: 'tool',
         name: event.name,
         state: event.state,
         callId: event.callId,
@@ -58,74 +51,49 @@ export function applyAiChatStreamEvent(
         phase: event.phase,
         detail: event.detail,
       }
-      const timeline = assistantMessage.timeline ?? []
-      const existingIndex = timeline.findIndex(
+      upsertTimelineItem(
+        assistantMessage,
+        activity,
         (item) => item.kind === 'tool' && item.callId === event.callId
       )
-      if (existingIndex >= 0) timeline[existingIndex] = { kind: 'tool', ...activity }
-      else timeline.push({ kind: 'tool', ...activity })
-      assistantMessage.timeline = [...timeline]
       updateAssistantMessage()
       return true
     }
     case 'agent_plan': {
-      const planType = event.planType ?? 'confirmation'
-      const timeline = assistantMessage.timeline ?? []
+      const planType = event.planType ?? 'task'
       const turn = event.turn ?? 1
-      const planIndex = timeline.findIndex(
+      upsertTimelineItem(
+        assistantMessage,
+        { kind: 'plan', turn, planType, steps: event.steps },
         (item) =>
           item.kind === 'plan' &&
-          (item.planType ?? 'confirmation') === planType &&
+          (item.planType ?? 'task') === planType &&
           (item.turn === turn || (turn === 1 && item.turn === undefined))
       )
-      const plan = { kind: 'plan' as const, turn, planType, steps: event.steps }
-      if (planIndex >= 0) timeline[planIndex] = plan
-      else timeline.push(plan)
-      assistantMessage.timeline = [...timeline]
-      updateAssistantMessage()
-      return true
-    }
-    case 'agent_phase': {
-      const timeline = assistantMessage.timeline ?? []
-      const phaseIndex = timeline.findIndex(
-        (item) => item.kind === 'phase' && item.callId === event.callId
-      )
-      const phase = {
-        kind: 'phase' as const,
-        name: event.name,
-        state: event.state,
-        callId: event.callId,
-        startedAt: event.startedAt,
-        durationMs: event.durationMs,
-        outcome: event.outcome,
-      }
-      if (phaseIndex >= 0) timeline[phaseIndex] = phase
-      else timeline.push(phase)
-      assistantMessage.timeline = [...timeline]
       updateAssistantMessage()
       return true
     }
     case 'agent_model_text': {
-      const timeline = assistantMessage.timeline ?? []
-      const index = timeline.findIndex(
+      const existing = assistantMessage.timeline?.find(
+        (item): item is Extract<AiChatTimelineItem, { kind: 'model_text' }> =>
+          item.kind === 'model_text' && item.callId === event.callId
+      )
+      upsertTimelineItem(
+        assistantMessage,
+        existing
+          ? {
+              ...existing,
+              text: event.append ? existing.text + event.text : event.text,
+              streaming: event.streaming,
+            }
+          : {
+              kind: 'model_text',
+              callId: event.callId,
+              text: event.text,
+              streaming: event.streaming,
+            },
         (item) => item.kind === 'model_text' && item.callId === event.callId
       )
-      const existing = timeline[index]
-      if (existing?.kind === 'model_text') {
-        timeline[index] = {
-          ...existing,
-          text: event.append ? existing.text + event.text : event.text,
-          streaming: event.streaming,
-        }
-      } else {
-        timeline.push({
-          kind: 'model_text',
-          callId: event.callId,
-          text: event.text,
-          streaming: event.streaming,
-        })
-      }
-      assistantMessage.timeline = [...timeline]
       assistantMessage.status = 'streaming'
       updateAssistantMessage()
       return true

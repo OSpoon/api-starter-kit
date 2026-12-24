@@ -27,12 +27,12 @@ const props = defineProps<{
 const { receiptId, title, usage, presentation, theme, printedAt, printing, replayKey } =
   toRefs(props)
 const emit = defineEmits<{ 'animation-end': [] }>()
+import { formatUsageCurrency, formatUsageTokenCount } from '../utils/usage-format'
+
 const { t, locale } = useI18n()
 const paperSvg = ref<SVGSVGElement | null>(null)
 defineExpose({ getSvg: () => paperSvg.value })
 
-const numberFormat = computed(() => new Intl.NumberFormat(locale.value))
-const currencyFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const rmbFormat = new Intl.NumberFormat('zh-CN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -110,7 +110,7 @@ const receiptLayout = computed(() => {
 })
 
 function formatTokens(value: number) {
-  return numberFormat.value.format(value)
+  return formatUsageTokenCount(value, locale.value)
 }
 
 function formatCompactTokens(value: number) {
@@ -136,7 +136,9 @@ function formatCompactTokens(value: number) {
 }
 
 function formatCost(value: number | null) {
-  return value === null ? t('ai_chat.usage.amount_placeholder') : currencyFormat.format(value)
+  return value === null
+    ? t('ai_chat.usage.amount_placeholder')
+    : formatUsageCurrency(value, { locale: 'en-US' })
 }
 
 function formatRmb(value: number | null) {

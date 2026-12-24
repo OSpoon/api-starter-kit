@@ -3,6 +3,7 @@ import {
   defineAiAgentAction,
   getAiAgentActor,
   integer,
+  integerArray,
   string,
   summaryValue,
 } from '#ai/core/ai_agent_action_helpers'
@@ -40,14 +41,7 @@ async function ensureSuperAdminTargetAccess(actorUserId: number, target: User, m
 }
 
 function roleIds(input: Record<string, unknown>) {
-  const value = input.roleIds
-  if (
-    !Array.isArray(value) ||
-    value.some((id) => typeof id !== 'number' || !Number.isInteger(id) || id <= 0)
-  ) {
-    throw new Error('roleIds 无效')
-  }
-  return value
+  return integerArray(input, 'roleIds')
 }
 
 const resetUserPasswordAction: AiAgentActionImplementation = {

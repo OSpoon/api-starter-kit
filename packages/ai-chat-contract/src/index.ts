@@ -156,21 +156,11 @@ export interface AiChatCredentialDisclosure {
   label: string
 }
 
-export type AiChatAgentPhaseEvent = Omit<AiChatRunPhase, 'kind'> & {
-  serverName?: string
-  toolCount?: number
-  tools?: Array<{ name: string; mode?: 'read' | 'confirm' }>
-}
-
 export interface AiChatStreamEventMap {
   user: { conversation: AiChatConversationSummary; message: AiChatMessage }
   delta: { content: string }
-  agent_candidate_delta: { callId: string; content: string }
-  agent_candidate_clear: { callId: string }
-  agent_candidate_commit: { callId: string }
   assistant_segment_start: Record<string, never>
   agent_status: AiChatAgentActivity
-  agent_phase: AiChatAgentPhaseEvent
   agent_model_text: { callId: string; text: string; streaming: boolean; append: boolean }
   agent_model_text_clear: { callId: string }
   agent_plan: {

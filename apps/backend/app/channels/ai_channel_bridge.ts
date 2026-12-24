@@ -77,35 +77,6 @@ export function getAssistantContentFromDoneEvent(data: Record<string, unknown>) 
   return typeof content === 'string' ? content : null
 }
 
-export function createAiChannelCandidateBuffer() {
-  let callId: string | undefined
-  let content = ''
-
-  return {
-    append(nextCallId: string, delta: string) {
-      if (callId !== nextCallId) {
-        callId = nextCallId
-        content = ''
-      }
-      content += delta
-      return content
-    },
-    clear(targetCallId: string) {
-      if (callId !== targetCallId) return false
-      callId = undefined
-      content = ''
-      return true
-    },
-    commit(targetCallId: string) {
-      if (callId !== targetCallId) return null
-      const committed = content
-      callId = undefined
-      content = ''
-      return committed
-    },
-  }
-}
-
 function confirmationReply(confirmation: object): OutboundMessage | null {
   const value = confirmation as Record<string, unknown>
   const nestedConfirmation = value.confirmation
@@ -273,7 +244,6 @@ export class AiChannelBridge implements ReloadableBotRuntime {
 
     let assistantContent = ''
     let streamedContent = ''
-    const candidateBuffer = createAiChannelCandidateBuffer()
     let confirmation: object | null = null
     let managedActionResult: 'pending' | 'error' | null = null
     const publishStreamContent = async (content: string) => {
@@ -292,26 +262,6 @@ export class AiChannelBridge implements ReloadableBotRuntime {
         signal: new AbortController().signal,
         ctx: createChannelHttpContext(user, message.channel),
         onEvent: async ({ event, data }) => {
-          if (
-            event === 'agent_candidate_delta' &&
-            typeof data.callId === 'string' &&
-            typeof data.content === 'string'
-          ) {
-            const candidate = candidateBuffer.append(data.callId, data.content)
-            await publishStreamContent(`${assistantContent}${candidate}`)
-          }
-          if (event === 'agent_candidate_clear' && typeof data.callId === 'string') {
-            if (candidateBuffer.clear(data.callId)) {
-              await publishStreamContent(assistantContent || '正在输入……')
-            }
-          }
-          if (event === 'agent_candidate_commit' && typeof data.callId === 'string') {
-            const candidate = candidateBuffer.commit(data.callId)
-            if (candidate !== null) {
-              assistantContent += candidate
-              await publishStreamContent(assistantContent)
-            }
-          }
           if (event === 'delta') {
             assistantContent += data.content
             await publishStreamContent(assistantContent)

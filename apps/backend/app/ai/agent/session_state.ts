@@ -2,14 +2,11 @@ import {
   redactAiAgentSensitiveText,
   redactAiAgentSensitiveValue,
 } from '#ai/core/ai_agent_sensitive_data'
+import { isRecord } from '#support/is_record'
 
 import type { AgentContentPart, AgentSessionMessage, AgentSessionState } from './agent.js'
 
 type ChatMessage = { id: number; role: 'user' | 'assistant'; content: string }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function isSessionMessage(value: unknown): value is AgentSessionMessage {
   if (

@@ -31,6 +31,7 @@ import { Input } from '@api-starter-kit/ui/input'
 import { Label } from '@api-starter-kit/ui/label'
 import { useCopyText } from '@api-starter-kit/ui/lib/clipboard'
 import { firstFormError } from '@api-starter-kit/ui/lib/form-validation'
+import { formatDateValue } from '@api-starter-kit/ui/lib/format'
 import { cn } from '@api-starter-kit/ui/lib/utils'
 import { Separator } from '@api-starter-kit/ui/separator'
 import { Copy } from '@lucide/vue'
@@ -40,10 +41,10 @@ import { toast } from 'vue-sonner'
 import { z } from 'zod'
 
 import DescriptionActionRow from '@/components/common/DescriptionActionRow.vue'
+import DingtalkIcon from '@/components/common/DingtalkIcon.vue'
+import FeishuIcon from '@/components/common/FeishuIcon.vue'
+import WecomIcon from '@/components/common/WecomIcon.vue'
 import SettingsPageTemplate from '@/components/templates/SettingsPageTemplate.vue'
-import DingtalkIcon from '@/features/agent-config/components/DingtalkIcon.vue'
-import FeishuIcon from '@/features/agent-config/components/FeishuIcon.vue'
-import WecomIcon from '@/features/agent-config/components/WecomIcon.vue'
 
 const auth = useAuthStore()
 const { copy: copyText } = useCopyText()
@@ -125,13 +126,9 @@ function formatDate(value?: string | Date | null) {
   if (!value) {
     return '-'
   }
-  return new Intl.DateTimeFormat(locale.value, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(value))
+  return formatDateValue(value instanceof Date ? value.toISOString() : value, 'datetime', '-', {
+    locale: locale.value,
+  })
 }
 
 async function copyEmail() {

@@ -4,14 +4,7 @@ import type {
   AiChatMessage,
   AiChatStreamEvent,
 } from '@api-starter-kit/ai-chat-contract'
-import {
-  ApiError,
-  apiRequest,
-  apiRequestCredentials,
-  apiRequestHeaders,
-  apiUrl,
-  notifyUnauthorized,
-} from '@api-starter-kit/api-client/api'
+import { ApiError, apiFetchRaw, apiRequest } from '@api-starter-kit/api-client/api'
 import { readItem } from '@api-starter-kit/api-client/api-types'
 import { readSseEvents } from '@api-starter-kit/api-client/sse'
 import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
@@ -19,7 +12,6 @@ import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-clien
 export type {
   AiChatAgentActivity,
   AiChatAgentActivityDetail,
-  AiChatAgentPhaseEvent,
   AiChatCitation,
   AiChatConfirmation,
   AiChatConversationSummary,
@@ -213,25 +205,14 @@ export async function generateAiChatSpeech(
   text: string,
   signal?: AbortSignal
 ) {
-  const path = '/api/v1/ai-chat/speech'
-  const headers = apiRequestHeaders(path)
-  headers.set('Accept', 'audio/mpeg, application/json')
-  headers.set('Content-Type', 'application/json')
-  if (token) headers.set('Authorization', `Bearer ${token}`)
-  const response = await fetch(apiUrl(path), {
+  const response = await apiFetchRaw('/api/v1/ai-chat/speech', {
     method: 'POST',
-    credentials: apiRequestCredentials(path),
-    headers,
+    token,
+    accept: 'audio/mpeg, application/json',
     body: JSON.stringify({ text }),
     signal,
+    fallbackErrorMessage: 'Unable to generate speech',
   })
-  if (!response.ok) {
-    if (response.status === 401) {
-      notifyUnauthorized(path, token)
-    }
-    const payload = await response.json().catch(() => null)
-    throw new ApiError(payload?.message ?? 'Unable to generate speech', response.status)
-  }
   return response.blob()
 }
 
@@ -254,32 +235,17 @@ async function streamAiChatRequest(
     signal?.addEventListener('abort', abortFromCaller, { once: true })
   }
 
-  const headers = apiRequestHeaders(path, init.headers)
-  headers.set('Accept', 'text/event-stream')
-  if (
-    init.body &&
-    !headers.has('Content-Type') &&
-    !(typeof FormData !== 'undefined' && init.body instanceof FormData)
-  ) {
-    headers.set('Content-Type', 'application/json')
-  }
-
-  if (token) headers.set('Authorization', `Bearer ${token}`)
-
   try {
-    const response = await fetch(apiUrl(path), {
+    const response = await apiFetchRaw(path, {
       ...init,
-      credentials: apiRequestCredentials(path, init.credentials),
-      headers,
+      token,
+      accept: 'text/event-stream',
       signal: requestController.signal,
+      fallbackErrorMessage: 'AI request failed',
     })
 
-    if (!response.ok || !response.body) {
-      if (response.status === 401) {
-        notifyUnauthorized(path, token)
-      }
-      const payload = await response.json().catch(() => null)
-      throw new ApiError(payload?.message ?? 'AI request failed', response.status)
+    if (!response.body) {
+      throw new ApiError('AI request failed', response.status)
     }
 
     let receivedTerminalEvent = false
@@ -344,21 +310,14 @@ export async function getAiChatMessageImage(
   messageId: number,
   signal?: AbortSignal
 ) {
-  const path = `/api/v1/ai-chat/conversations/${conversationId}/messages/${messageId}/image`
-  const headers = apiRequestHeaders(path)
-  if (token) headers.set('Authorization', `Bearer ${token}`)
-  const response = await fetch(apiUrl(path), {
-    credentials: apiRequestCredentials(path),
-    headers,
-    signal,
-  })
-  if (!response.ok) {
-    if (response.status === 401) {
-      notifyUnauthorized(path, token)
+  const response = await apiFetchRaw(
+    `/api/v1/ai-chat/conversations/${conversationId}/messages/${messageId}/image`,
+    {
+      token,
+      signal,
+      fallbackErrorMessage: 'Unable to load image attachment',
     }
-    const payload = await response.json().catch(() => null)
-    throw new ApiError(payload?.message ?? 'Unable to load image attachment', response.status)
-  }
+  )
   return response.blob()
 }
 

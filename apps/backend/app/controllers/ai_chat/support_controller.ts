@@ -27,7 +27,7 @@ import {
   transcribeAudio,
 } from '#services/ai_speech_service'
 import { getAiUsageSummary } from '#services/ai_usage_service'
-import { clampLimit } from '#support/pagination'
+import { clampLimit, paginateItems } from '#support/pagination'
 import { aiChatSpeechValidator } from '#validators/ai_chat_speech'
 import { paginationSearchQueryValidator } from '#validators/pagination'
 
@@ -103,15 +103,11 @@ export default class AiChatSupportController {
         skill.name.toLowerCase().includes(search)
     )
     const limit = clampLimit(pagination.limit, 20, 100)
-    const lastPage = Math.max(1, Math.ceil(skills.length / limit))
-    const currentPage = Math.min(pagination.page ?? 1, lastPage)
-    const offset = (currentPage - 1) * limit
+    const { items, meta } = paginateItems(skills, pagination.page ?? 1, limit)
 
     return serialize({
-      items: skills
-        .slice(offset, offset + limit)
-        .map(({ code, name, description }) => ({ code, name, description })),
-      meta: { currentPage, perPage: limit, lastPage, total: skills.length },
+      items: items.map(({ code, name, description }) => ({ code, name, description })),
+      meta,
     })
   }
 

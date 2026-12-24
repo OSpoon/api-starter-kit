@@ -3,7 +3,14 @@ import crypto from 'node:crypto'
 import encryption from '@adonisjs/core/services/encryption'
 
 import type { AiAgentActionImplementation } from '#ai/core/ai_agent_action_contracts'
-import { defineAiAgentAction, getAiAgentActor, string } from '#ai/core/ai_agent_action_helpers'
+import {
+  decryptActionArguments,
+  defineAiAgentAction,
+  getAiAgentActor,
+  integerArray,
+  record as object,
+  string,
+} from '#ai/core/ai_agent_action_helpers'
 import { builtInAiAgentToolNames } from '#ai/core/ai_agent_tool_catalog'
 import type { AiAgentToolContext } from '#ai/core/ai_agent_tool_context'
 import type { AiAgentKnowledgeSource } from '#ai/core/ai_agent_tool_context'
@@ -15,23 +22,15 @@ import {
   isOpenApiAgentToolName,
   summarizeOpenApiAgentArguments,
 } from '#ai/registry/ai_agent_openapi_tool_registry'
-import { getAiAgentToolSettings } from '#services/ai_agent_configuration_service'
+import { assertAiAgentToolMode } from '#ai/registry/ai_agent_tool_helpers'
 
 const readableToolNames = builtInAiAgentToolNames
 
-function object(input: Record<string, unknown>, key: string) {
-  const value = input[key]
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${key} 无效`)
-  return value as Record<string, unknown>
-}
-
 function documentIds(input: Record<string, unknown>) {
-  const value = input.knowledgeCatalogDocumentIds
-  if (value === undefined) return []
-  if (!Array.isArray(value) || value.some((id) => !Number.isSafeInteger(id) || Number(id) <= 0)) {
-    throw new Error('知识目录范围无效')
-  }
-  return value as number[]
+  return integerArray(input, 'knowledgeCatalogDocumentIds', {
+    optional: true,
+    errorMessage: '知识目录范围无效',
+  })
 }
 
 async function assertConfirmationMode(toolName: string) {
@@ -41,11 +40,7 @@ async function assertConfirmationMode(toolName: string) {
     }
     return
   }
-  const settings = await getAiAgentToolSettings()
-  const setting = settings.find((tool) => tool.code === toolName)
-  if (!setting?.enabled || setting.mode !== 'confirm') {
-    throw new Error('Agent 工具已停用或执行策略已更改，请重新发起')
-  }
+  await assertAiAgentToolMode(toolName, 'confirm')
 }
 
 const callBuiltInToolAction: AiAgentActionImplementation = {
@@ -93,14 +88,10 @@ const callBuiltInToolAction: AiAgentActionImplementation = {
     const toolName = string(confirmation.payload, 'toolName', 128)
     await assertConfirmationMode(toolName)
     const encryptedArguments = string(confirmation.payload, 'encryptedArguments', 100_000)
+    const payload = decryptActionArguments(encryptedArguments, 'Agent 工具参数已失效，请重新发起')
     let args: Record<string, unknown>
     let knowledgeCatalogDocumentIds: number[]
     try {
-      const decrypted = encryption.decrypt<string>(encryptedArguments)
-      if (!decrypted) throw new Error()
-      const parsed: unknown = JSON.parse(decrypted)
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error()
-      const payload = parsed as Record<string, unknown>
       args = object(payload, 'args')
       knowledgeCatalogDocumentIds = documentIds(payload)
     } catch {

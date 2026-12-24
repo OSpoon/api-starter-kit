@@ -1,4 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import encryption from '@adonisjs/core/services/encryption'
 
 import {
   type AiAgentActionChangeSummary,
@@ -6,6 +7,7 @@ import {
   type AiAgentActionImpact,
   type AiAgentActionImplementation,
 } from '#ai/core/ai_agent_action_contracts'
+import { isRecord } from '#support/is_record'
 
 export function defineAiAgentAction(
   implementation: AiAgentActionImplementation,
@@ -33,6 +35,43 @@ export function integer(input: Record<string, unknown>, name: string) {
     throw new Error(`${name} 无效`)
   }
   return parsed
+}
+
+export function integerArray(
+  input: Record<string, unknown>,
+  name: string,
+  options?: { optional?: boolean; errorMessage?: string }
+) {
+  const value = input[name]
+  if (value === undefined && options?.optional) return []
+  if (
+    !Array.isArray(value) ||
+    value.some((id) => typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0)
+  ) {
+    throw new Error(options?.errorMessage ?? `${name} 无效`)
+  }
+  return value as number[]
+}
+
+export function record(input: Record<string, unknown>, name: string) {
+  const value = input[name]
+  if (!isRecord(value)) throw new Error(`${name} 无效`)
+  return value
+}
+
+export function decryptActionArguments(
+  encryptedArguments: string,
+  errorMessage: string
+): Record<string, unknown> {
+  try {
+    const decrypted = encryption.decrypt<string>(encryptedArguments)
+    if (!decrypted) throw new Error()
+    const parsed: unknown = JSON.parse(decrypted)
+    if (!isRecord(parsed)) throw new Error()
+    return parsed
+  } catch {
+    throw new Error(errorMessage)
+  }
 }
 
 export function string(input: Record<string, unknown>, name: string, maxLength?: number) {

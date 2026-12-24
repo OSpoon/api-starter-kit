@@ -6,20 +6,11 @@ import {
   apiRequestCredentials,
   apiRequestHeaders,
   apiUrl,
+  extractApiErrorMessage,
   notifyUnauthorized,
 } from './api'
 
 const VIRTUAL_ORIGIN = 'http://tuyau.local'
-
-interface ErrorPayload {
-  message?: string
-  errors?: Array<{ message?: string }>
-}
-
-function extractErrorMessage(payload: unknown, fallback: string) {
-  const error = payload as ErrorPayload | null | undefined
-  return error?.errors?.[0]?.message ?? error?.message ?? fallback
-}
 
 function extractBearerToken(headers: Headers) {
   const auth = headers.get('Authorization')
@@ -89,7 +80,7 @@ export async function unwrapTuyau<T>(request: Promise<T>): Promise<T> {
     if (error instanceof TuyauHTTPError) {
       const payload = error.response
       throw new ApiError(
-        extractErrorMessage(payload, error.message || 'Request failed'),
+        extractApiErrorMessage(payload, error.message || 'Request failed'),
         error.status ?? 500
       )
     }

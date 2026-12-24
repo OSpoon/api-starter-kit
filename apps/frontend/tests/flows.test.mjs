@@ -173,7 +173,7 @@ test('AI stream accepts a terminal done event', async () => {
   }
 })
 
-test('AI timeline keeps the final model phase for replies without tool calls', () => {
+test('AI timeline records tool and run entries without synthetic phase rows', () => {
   const message = { content: '', timeline: [] }
   const state = { runMeta: ref(null) }
   const send = (event) =>
@@ -184,33 +184,30 @@ test('AI timeline keeps the final model phase for replies without tool calls', (
       () => {},
       () => {}
     )
-  const phase = {
-    type: 'agent_phase',
-    name: 'model_response',
-    callId: 'final-model-response',
-    startedAt: 100,
-  }
-  send({ ...phase, state: 'running' })
-  send({ ...phase, state: 'done', outcome: 'final_response', durationMs: 250 })
+  send({ type: 'agent_status', name: 'search_knowledge', state: 'running', callId: 'call-1' })
+  send({
+    type: 'agent_status',
+    name: 'search_knowledge',
+    state: 'done',
+    callId: 'call-1',
+    durationMs: 250,
+  })
   send({ type: 'run', agentRunId: 'run-1', durationMs: 300, usage: { modelCalls: 1 } })
 
   assert.deepEqual(
     message.timeline.map(({ kind, durationMs }) => ({ kind, durationMs })),
     [
-      { kind: 'phase', durationMs: 250 },
+      { kind: 'tool', durationMs: 250 },
       { kind: 'run', durationMs: 300 },
     ]
   )
-  assert.equal(message.timeline[0].outcome, 'final_response')
 })
 
-test('AI stream delivers model and safe built-in tool details', async () => {
+test('AI stream delivers safe built-in tool details', async () => {
   const originalFetch = globalThis.fetch
   globalThis.fetch = async () =>
     new Response(
-      'event: agent_phase\ndata: {"name":"model_response","state":"running","callId":"model-response-1","startedAt":1050}\n\n' +
-        'event: agent_phase\ndata: {"name":"model_response","state":"done","callId":"model-response-1","startedAt":1050,"durationMs":8400}\n\n' +
-        'event: agent_status\ndata: {"name":"run_registered_query","state":"running","callId":"tool-call-1","startedAt":1100,"detail":{"parameterSummary":[{"name":"templateCode","type":"string"}]}}\n\n' +
+      'event: agent_status\ndata: {"name":"run_registered_query","state":"running","callId":"tool-call-1","startedAt":1100,"detail":{"parameterSummary":[{"name":"templateCode","type":"string"}]}}\n\n' +
         'event: agent_status\ndata: {"name":"run_registered_query","state":"done","callId":"tool-call-1","detail":{"resultCount":1}}\n\n' +
         'event: done\ndata: {"conversation":{"id":1},"message":{"id":2},"confirmations":[]}\n\n',
       { status: 200 }
@@ -221,11 +218,10 @@ test('AI stream delivers model and safe built-in tool details', async () => {
     await streamAiChatMessage(null, 1, 'Find a user', (event) => events.push(event))
     assert.deepEqual(
       events.map(({ type }) => type),
-      ['agent_phase', 'agent_phase', 'agent_status', 'agent_status', 'done']
+      ['agent_status', 'agent_status', 'done']
     )
-    assert.equal(events[1].durationMs, 8400)
-    assert.deepEqual(events[2].detail.parameterSummary, [{ name: 'templateCode', type: 'string' }])
-    assert.equal(events[3].detail.resultCount, 1)
+    assert.deepEqual(events[0].detail.parameterSummary, [{ name: 'templateCode', type: 'string' }])
+    assert.equal(events[1].detail.resultCount, 1)
   } finally {
     globalThis.fetch = originalFetch
   }

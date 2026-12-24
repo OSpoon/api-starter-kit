@@ -297,7 +297,7 @@ test.group('AI chat SSE adapter', () => {
     )
   })
 
-  test('streams the post-tool final answer as candidate deltas before the model response ends', async ({
+  test('emits the post-tool final answer as message_delta on message_end without candidate events', async ({
     assert,
   }) => {
     const events: AgentEvent[] = [
@@ -321,19 +321,19 @@ test.group('AI chat SSE adapter', () => {
     assert.deepEqual(
       output
         .filter(
-          (event): event is Extract<AiAgentTurnEvent, { source: 'message_candidate_delta' }> =>
-            event.source === 'message_candidate_delta'
+          (event): event is Extract<AiAgentTurnEvent, { source: 'message_delta' }> =>
+            event.source === 'message_delta'
         )
         .map((event) => event.value),
       ['可用空间 ', '为 72 GiB。']
     )
     assert.isBelow(
-      output.findIndex((event) => event.source === 'message_candidate_delta'),
+      output.findIndex((event) => event.source === 'message_delta'),
       output.findIndex((event) => event.source === 'message_end')
     )
   })
 
-  test('streams confirmation follow-up text as candidate deltas before the model response ends', async ({
+  test('emits confirmation follow-up text as message_delta without candidate events', async ({
     assert,
   }) => {
     const events: AgentEvent[] = [
@@ -359,19 +359,19 @@ test.group('AI chat SSE adapter', () => {
     assert.deepEqual(
       output
         .filter(
-          (event): event is Extract<AiAgentTurnEvent, { source: 'message_candidate_delta' }> =>
-            event.source === 'message_candidate_delta'
+          (event): event is Extract<AiAgentTurnEvent, { source: 'message_delta' }> =>
+            event.source === 'message_delta'
         )
         .map((event) => event.value),
       ['查询结果显示：', '可用空间 72 GiB。']
     )
     assert.isBelow(
-      output.findIndex((event) => event.source === 'message_candidate_delta'),
+      output.findIndex((event) => event.source === 'message_delta'),
       output.findIndex((event) => event.source === 'message_end')
     )
   })
 
-  test('reclassifies streamed pre-tool text into runtime details if another tool call starts', async ({
+  test('routes pre-tool text to model_text_delta when another tool call starts', async ({
     assert,
   }) => {
     const events: AgentEvent[] = [
@@ -394,9 +394,12 @@ test.group('AI chat SSE adapter', () => {
 
     assert.deepEqual(
       output
-        .filter((event) => ['message_candidate_clear', 'model_text_delta'].includes(event.source))
-        .map((event) => event.source),
-      ['message_candidate_clear', 'model_text_delta']
+        .filter(
+          (event): event is Extract<AiAgentTurnEvent, { source: 'model_text_delta' }> =>
+            event.source === 'model_text_delta'
+        )
+        .map((event) => event.value),
+      ['先读取配置。']
     )
   })
 
@@ -476,10 +479,10 @@ test.group('AI chat SSE adapter', () => {
     assert.equal(failed.state, 'error')
     assert.equal(failed.callId, 'read-tool-failure')
     assert.equal(failed.message, 'Connection refused')
-    assert.deepEqual(failed.detail, {
-      toolName: 'search_knowledge',
-      parameterSummary: [{ name: 'limit', type: 'number' }],
-    })
+    const failedDetail = failed.detail as Record<string, unknown>
+    assert.equal(failedDetail.toolName, 'search_knowledge')
+    assert.deepEqual(failedDetail.parameterSummary, [{ name: 'limit', type: 'number' }])
+    assert.notExists(failedDetail.outputPreview)
   })
 
   test('emits running then done agent_status with callId and durationMs', async ({ assert }) => {
@@ -587,38 +590,21 @@ test.group('AI chat SSE adapter', () => {
 
     assert.deepEqual(
       frames.map((frame) => frame.event),
-      [
-        'agent_plan',
-        'agent_status',
-        'agent_plan',
-        'agent_confirmation',
-        'agent_status',
-        'agent_plan',
-      ]
+      ['agent_status', 'agent_confirmation', 'agent_status']
     )
 
-    const running = frames[1].data as Record<string, unknown>
+    const running = frames[0].data as Record<string, unknown>
     assert.equal(running.callId, 'call-2')
     assert.equal((running.detail as Record<string, unknown>).action, 'reset_two_factor')
 
-    const done = frames[4].data as Record<string, unknown>
+    const done = frames[2].data as Record<string, unknown>
     assert.equal(done.state, 'done')
     assert.equal(done.phase, 'awaiting_confirmation')
     assert.equal((done.detail as Record<string, unknown>).targetType, 'user')
     assert.equal((done.detail as Record<string, unknown>).targetId, '42')
     assert.equal((done.detail as Record<string, unknown>).targetLabel, 'Ada Lovelace')
 
-    const lastPlan = frames[5].data as {
-      steps: Array<{ key: string; state: string; startedAt?: number; durationMs?: number }>
-    }
-    assert.equal(lastPlan.steps[0].state, 'done')
-    assert.isNumber(lastPlan.steps[0].durationMs)
-    assert.equal(lastPlan.steps[1].state, 'done')
-    assert.isNumber(lastPlan.steps[1].durationMs)
-    assert.equal(lastPlan.steps[2].state, 'running')
-    assert.isNumber(lastPlan.steps[2].startedAt)
-
-    assert.deepEqual(frames[3].data, confirmation)
+    assert.deepEqual(frames[1].data, confirmation)
   })
 
   test('includes the configured tool name while awaiting confirmation', async ({ assert }) => {
@@ -683,36 +669,21 @@ test.group('AI chat SSE adapter', () => {
 
     assert.deepEqual(
       frames.map((frame) => frame.event),
-      [
-        'agent_plan',
-        'agent_status',
-        'agent_plan',
-        'agent_confirmation',
-        'agent_status',
-        'agent_plan',
-      ]
+      ['agent_status', 'agent_confirmation', 'agent_status']
     )
 
-    const running = frames[1].data as Record<string, unknown>
+    const running = frames[0].data as Record<string, unknown>
     assert.equal(running.state, 'running')
     assert.equal((running.detail as Record<string, unknown>).action, 'revoke_api_key')
     assert.equal(running.phase, 'preparing_action')
 
-    const done = frames[4].data as Record<string, unknown>
+    const done = frames[2].data as Record<string, unknown>
     assert.equal(done.state, 'done')
     assert.equal((done.detail as Record<string, unknown>).targetType, 'api_key')
     assert.equal((done.detail as Record<string, unknown>).targetId, '19')
     assert.equal((done.detail as Record<string, unknown>).targetLabel, '测试密钥')
 
-    const lastPlan = frames[5].data as {
-      steps: Array<{ key: string; state: string; durationMs?: number }>
-    }
-    assert.equal(lastPlan.steps[0].state, 'done')
-    assert.equal(lastPlan.steps[1].state, 'done')
-    assert.isNumber(lastPlan.steps[1].durationMs)
-    assert.equal(lastPlan.steps[2].state, 'running')
-
-    assert.deepEqual(frames[3].data, confirmation)
+    assert.deepEqual(frames[1].data, confirmation)
     assert.isFalse(result.has('revoke_api_key'))
   })
 
@@ -735,11 +706,11 @@ test.group('AI chat SSE adapter', () => {
     const result = await streamAiAgentToolStatuses(run, response, new AbortController().signal)
     const frames = parseSse(writes)
 
-    const running = frames[1].data as Record<string, unknown>
+    const running = frames[0].data as Record<string, unknown>
     assert.equal(running.state, 'running')
     assert.equal(running.callId, 'call-3')
 
-    const terminal = frames[2].data as Record<string, unknown>
+    const terminal = frames[1].data as Record<string, unknown>
     // A denial is the completion of an authorization check, so the frame keeps
     // state "done" but carries the machine-readable denial code.
     assert.equal(terminal.state, 'done')
@@ -748,14 +719,143 @@ test.group('AI chat SSE adapter', () => {
     assert.isNumber(terminal.durationMs)
     assert.notExists(terminal.phase)
 
-    const lastPlan = frames[3].data as { steps: Array<{ state: string }> }
-    assert.equal(lastPlan.steps[1].state, 'done')
-    assert.equal(lastPlan.steps[2].state, 'pending')
     assert.notInclude(
       frames.map((frame) => frame.event),
       'agent_confirmation'
     )
     assert.isTrue(result.has('system_management_change'))
+  })
+
+  test('emits resolved displayName on running and terminal agent_status frames', async ({
+    assert,
+  }) => {
+    const toolName = 'openapi_get_get_api_v1_system_audit_logs'
+    const events: AgentEvent[] = [
+      toolStart('call-openapi-1', toolName, { page: 1 }),
+      toolEnd('call-openapi-1', toolName, { items: [], meta: { total: 0 } }),
+    ]
+    const output: AiAgentTurnEvent[] = []
+
+    for await (const event of streamAiAgentTurnEvents(
+      createFakeEventRun(events),
+      new AbortController().signal,
+      {
+        resolveDisplayName: async (name) => (name === toolName ? '查询审计日志' : undefined),
+      }
+    )) {
+      output.push(event)
+    }
+
+    const statusFrames = output.flatMap((event) =>
+      event.source === 'frame' && event.value.event === 'agent_status' ? [event.value.data] : []
+    )
+
+    assert.lengthOf(statusFrames, 2)
+    assert.equal(statusFrames[0].state, 'running')
+    assert.equal(statusFrames[0].displayName, '查询审计日志')
+    assert.equal(statusFrames[1].state, 'done')
+    assert.equal(statusFrames[1].displayName, '查询审计日志')
+  })
+
+  test('exposes redacted inputPreview, outputPreview, and resultCount for generic API tools', async ({
+    assert,
+  }) => {
+    const toolName = 'openapi_get_get_api_v1_system_audit_logs'
+    const events: AgentEvent[] = [
+      toolStart('call-api-detail', toolName, { page: 1, limit: 10, token: 'secret-value' }),
+      toolEnd('call-api-detail', toolName, {
+        kind: 'api_result',
+        operation: 'auditLogs.index',
+        status: 200,
+        data: {
+          data: {
+            items: [{ id: 1, action: 'login', apiKey: 'must-redact' }],
+            meta: { total: 1 },
+          },
+        },
+      }),
+    ]
+    const output: AiAgentTurnEvent[] = []
+
+    for await (const event of streamAiAgentTurnEvents(
+      createFakeEventRun(events),
+      new AbortController().signal,
+      { resolveDisplayName: async () => '查询审计日志' }
+    )) {
+      output.push(event)
+    }
+
+    const done = output.flatMap((event) =>
+      event.source === 'frame' &&
+      event.value.event === 'agent_status' &&
+      event.value.data.state === 'done'
+        ? [event.value.data]
+        : []
+    )[0]
+
+    assert.isDefined(done?.detail)
+    assert.equal(done!.detail!.resultCount, 1)
+    assert.include(done!.detail!.inputPreview as string, '"page": 1')
+    assert.notInclude(done!.detail!.inputPreview as string, 'secret-value')
+    assert.include(done!.detail!.outputPreview as string, 'HTTP 200')
+    assert.notInclude(done!.detail!.outputPreview as string, 'must-redact')
+  })
+
+  test('omits outputPreview when a tool result contains credential disclosure', async ({
+    assert,
+  }) => {
+    const events: AgentEvent[] = [
+      toolStart('call-cred', 'create_api_key', { name: 'CI Key' }),
+      toolEnd('call-cred', 'create_api_key', {
+        kind: 'api_result',
+        status: 201,
+        credential: { kind: 'api_key', value: 'sk-super-secret', label: 'CI Key' },
+        data: { name: 'CI Key' },
+      }),
+    ]
+    const output: AiAgentTurnEvent[] = []
+
+    for await (const event of streamAiAgentTurnEvents(
+      createFakeEventRun(events),
+      new AbortController().signal
+    )) {
+      output.push(event)
+    }
+
+    const done = output.flatMap((event) =>
+      event.source === 'frame' &&
+      event.value.event === 'agent_status' &&
+      event.value.data.state === 'done'
+        ? [event.value.data]
+        : []
+    )[0]
+
+    assert.notExists(done?.detail?.outputPreview)
+  })
+
+  test('forwards native thinking_delta events with sensitive text redacted', async ({ assert }) => {
+    const events: AgentEvent[] = [
+      messageStart(),
+      { type: 'thinking_delta', delta: '先检查 token=super-secret，再决定查询方案。' },
+      textDelta('结论已生成。'),
+      assistantMessage('结论已生成。'),
+    ]
+    const output: AiAgentTurnEvent[] = []
+
+    for await (const event of streamAiAgentTurnEvents(
+      createFakeEventRun(events),
+      new AbortController().signal,
+      { streamText: true }
+    )) {
+      output.push(event)
+    }
+
+    const thinking = output.flatMap((event) =>
+      event.source === 'thinking_delta' ? [event.value] : []
+    )
+    assert.lengthOf(thinking, 1)
+    assert.include(thinking[0], 'token=[redacted]')
+    assert.notInclude(thinking[0], 'super-secret')
   })
 
   test('throws AbortError before writing when the signal is already aborted', async ({

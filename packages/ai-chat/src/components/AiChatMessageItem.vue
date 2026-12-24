@@ -151,7 +151,6 @@ function getMessageContent(message: AiChatMessageItemData) {
   }
   content = content.trim()
   if (content || !hasAiChatAssistantFailure(message)) return content
-  if (message.candidateContent?.trim()) return ''
   if (isMessageInProgress(message)) return ''
   return t('ai_chat.message_content_fallback')
 }
@@ -230,9 +229,7 @@ async function requestSpeech() {
 onBeforeUnmount(clearSpeech)
 
 function getRenderedMessageContent(message: AiChatMessageItemData) {
-  const content = getMessageContent(message)
-  const candidateContent = message.role === 'assistant' ? (message.candidateContent ?? '') : ''
-  return content ? `${content}${candidateContent}` : candidateContent.trimStart()
+  return getMessageContent(message)
 }
 
 function canRetryMessage(message: AiChatMessageItemData) {

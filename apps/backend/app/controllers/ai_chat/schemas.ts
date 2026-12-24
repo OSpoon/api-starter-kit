@@ -1,4 +1,4 @@
-import type { ApiSchema } from '../../openapi/response_schemas.js'
+import { type ApiSchema, paginationMetaSchema } from '../../openapi/response_schemas.js'
 
 export const conversationSchema: ApiSchema = {
   type: 'object',
@@ -207,21 +207,7 @@ export const aiChatConversationDetailSchema: ApiSchema = {
   properties: {
     ...conversationSchema.properties,
     messages: { type: 'array', items: messageSchema },
-    messagesMeta: {
-      type: 'object',
-      required: ['total', 'perPage', 'currentPage', 'lastPage'],
-      properties: {
-        total: { type: 'integer' },
-        perPage: { type: 'integer' },
-        currentPage: { type: 'integer' },
-        lastPage: { type: 'integer' },
-        firstPage: { type: 'integer' },
-        firstPageUrl: { type: 'string', nullable: true },
-        lastPageUrl: { type: 'string', nullable: true },
-        nextPageUrl: { type: 'string', nullable: true },
-        previousPageUrl: { type: 'string', nullable: true },
-      },
-    },
+    messagesMeta: paginationMetaSchema,
     confirmations: { type: 'array', items: confirmationSchema },
   },
 }

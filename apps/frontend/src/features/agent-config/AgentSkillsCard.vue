@@ -17,6 +17,8 @@ import { h } from 'vue'
 import { toast } from 'vue-sonner'
 import { z } from 'zod'
 
+import { useRemoteList } from '@/composables/useRemoteList'
+
 import {
   type AgentSkill,
   installAgentSkills,
@@ -53,19 +55,21 @@ watch(
   }
 )
 
-async function load(nextPage = page.value) {
+const { runLoad: load } = useRemoteList(page, async (nextPage, isCurrent) => {
   loading.value = true
   try {
     const result = await listAgentSkills(auth.token, nextPage)
+    if (!isCurrent()) return
     items.value = result.items
     page.value = result.meta.currentPage
     pageCount.value = result.meta.lastPage
   } catch (error) {
+    if (!isCurrent()) return
     toast.error(error instanceof Error ? error.message : t('agent_config.skills_load_failed'))
   } finally {
-    loading.value = false
+    if (isCurrent()) loading.value = false
   }
-}
+})
 
 async function install(source: string | File) {
   installing.value = true
@@ -210,8 +214,6 @@ const columns = computed<ColumnDef<AgentSkill>[]>(() => [
       ]),
   },
 ])
-
-onMounted(() => void load())
 </script>
 
 <template>

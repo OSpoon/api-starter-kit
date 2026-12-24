@@ -1,9 +1,4 @@
-import {
-  ApiError,
-  apiRequestCredentials,
-  apiRequestHeaders,
-  notifyUnauthorized,
-} from '@api-starter-kit/api-client/api'
+import { ApiError, apiFetchRaw } from '@api-starter-kit/api-client/api'
 import { readSseEvents } from '@api-starter-kit/api-client/sse'
 import { tuyau } from '@api-starter-kit/api-client/tuyau'
 
@@ -15,21 +10,15 @@ export async function streamBackendLogs(
   onConnected: () => void,
   signal: AbortSignal
 ) {
-  const headers = apiRequestHeaders(streamPath, { Accept: 'text/event-stream' })
-  if (token) headers.set('Authorization', `Bearer ${token}`)
-
-  const response = await fetch(streamPath, {
-    headers,
-    credentials: apiRequestCredentials(streamPath),
+  const response = await apiFetchRaw(streamPath, {
+    token,
+    accept: 'text/event-stream',
     signal,
+    fallbackErrorMessage: 'Log stream request failed',
   })
 
-  if (!response.ok || !response.body) {
-    if (response.status === 401) {
-      notifyUnauthorized(streamPath, token)
-    }
-    const payload = await response.json().catch(() => null)
-    throw new ApiError(payload?.message ?? 'Log stream request failed', response.status)
+  if (!response.body) {
+    throw new ApiError('Log stream request failed', response.status)
   }
 
   onConnected()

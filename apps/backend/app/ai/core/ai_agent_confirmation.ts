@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 
 import type { HttpContext } from '@adonisjs/core/http'
+import type { AiChatPendingConfirmation } from '@api-starter-kit/ai-chat-contract'
 import { DateTime } from 'luxon'
 
 import {
@@ -48,25 +49,9 @@ export type AiAgentActionToolArtifact = {
   message: string
 }
 
-export type AiAgentConfirmationSummary = {
-  id: number
-  action: string
+export type AiAgentConfirmationSummary = Omit<AiChatPendingConfirmation, 'status' | 'impact'> & {
   status: AiAgentConfirmation['status']
   impact: AiAgentActionImpact
-  targetType: string
-  targetId: string | null
-  targetSummary: Record<string, unknown>
-  changeSummary: Array<{ field: string; value: string }>
-  expiresAt: string | null
-  presentation: {
-    title: string
-    summary: string
-    targetLabel: string | null
-    changes: Array<{ label: string; value: string }>
-    impactLabel: string
-    approveLabel: string
-    cancelLabel: string
-  }
 }
 
 export class AiAgentConfirmationError extends Error {

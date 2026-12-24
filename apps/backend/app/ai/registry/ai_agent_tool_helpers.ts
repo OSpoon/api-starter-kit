@@ -76,6 +76,14 @@ export function createAiAgentTool<TZodSchema extends z.ZodTypeAny, TResult>(
   }
 }
 
+export async function assertAiAgentToolMode(toolName: string, expectedMode: 'direct' | 'confirm') {
+  const settings = await getAiAgentToolSettings()
+  const setting = settings.find((tool) => tool.code === toolName)
+  if (!setting?.enabled || setting.mode !== expectedMode) {
+    throw new AiAgentConfirmationError('Agent 工具已停用或执行策略已更改，请重新发起', 409)
+  }
+}
+
 export function createAiAgentToolSupport(input: AiAgentToolContext) {
   const throwIfAborted = () => {
     if (input.signal?.aborted) {
@@ -83,13 +91,7 @@ export function createAiAgentToolSupport(input: AiAgentToolContext) {
     }
   }
 
-  const assertToolMode = async (toolName: string, expectedMode: 'direct' | 'confirm') => {
-    const settings = await getAiAgentToolSettings()
-    const setting = settings.find((tool) => tool.code === toolName)
-    if (!setting?.enabled || setting.mode !== expectedMode) {
-      throw new AiAgentConfirmationError('Agent 工具已停用或执行策略已更改，请重新发起', 409)
-    }
-  }
+  const assertToolMode = assertAiAgentToolMode
 
   const prepareManagedChange = async (
     toolName: string,

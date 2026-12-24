@@ -1,11 +1,4 @@
-import {
-  ApiError,
-  apiRequest,
-  apiRequestCredentials,
-  apiRequestHeaders,
-  apiUrl,
-  notifyUnauthorized,
-} from '@api-starter-kit/api-client/api'
+import { apiFetchRaw, apiRequest } from '@api-starter-kit/api-client/api'
 import type { ApiEnvelope } from '@api-starter-kit/api-client/api-types'
 import { readItem } from '@api-starter-kit/api-client/api-types'
 import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
@@ -90,22 +83,12 @@ export async function getLlmConfiguration(token: string | null) {
 }
 
 export async function getTtsReferenceAudio(token: string | null, signal?: AbortSignal) {
-  const path = tuyau.urlFor('agent-config.llm.tts-reference-audio')
-  const headers = apiRequestHeaders(path)
-  headers.set('Accept', 'audio/*, application/json')
-  if (token) headers.set('Authorization', `Bearer ${token}`)
-  const response = await fetch(apiUrl(path), {
-    credentials: apiRequestCredentials(path),
-    headers,
+  const response = await apiFetchRaw(tuyau.urlFor('agent-config.llm.tts-reference-audio'), {
+    token,
+    accept: 'audio/*, application/json',
     signal,
+    fallbackErrorMessage: 'Unable to load reference audio',
   })
-  if (!response.ok) {
-    if (response.status === 401) {
-      notifyUnauthorized(path, token)
-    }
-    const payload = (await response.json().catch(() => null)) as { message?: string } | null
-    throw new ApiError(payload?.message ?? 'Unable to load reference audio', response.status)
-  }
   return response.blob()
 }
 

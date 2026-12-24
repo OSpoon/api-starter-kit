@@ -1,8 +1,10 @@
+import { downloadBlob } from '@api-starter-kit/ui/lib/download'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { toast } from 'vue-sonner'
+
+import { notifyWithToast } from './notify'
 
 import { createEncryptedBackup, openEncryptedBackup } from '../services/backup'
 import { ImportError, parseImport, toOtpAuthExport } from '../services/import-formats'
@@ -38,10 +40,7 @@ export function useAccountTransfer({ accounts, busy, isNative, persist }: Transf
     tone: 'error' | 'info' | 'success',
     values?: Record<string, number>
   ): void {
-    const message = t(key, values ?? {})
-    if (tone === 'error') toast.error(message)
-    else if (tone === 'success') toast.success(message)
-    else toast.info(message)
+    notifyWithToast((messageKey) => t(messageKey, values ?? {}), key, tone)
   }
 
   function resetTransferState(): void {
@@ -116,12 +115,7 @@ export function useAccountTransfer({ accounts, busy, isNative, persist }: Transf
     shareTitle: string
   ): Promise<void> {
     if (!isNative) {
-      const url = URL.createObjectURL(new Blob([contents], { type: mimeType }))
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = fileName
-      anchor.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      downloadBlob(new Blob([contents], { type: mimeType }), fileName)
       return
     }
 

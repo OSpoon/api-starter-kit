@@ -1,4 +1,8 @@
-import type { ApiBodySchema, ApiSchema } from '../../openapi/response_schemas.js'
+import {
+  type ApiBodySchema,
+  type ApiSchema,
+  paginationMetaSchema,
+} from '../../openapi/response_schemas.js'
 
 export const automationSchema: ApiSchema = {
   type: 'object',
@@ -81,21 +85,7 @@ export const runPageSchema: ApiSchema = {
   required: ['items', 'meta'],
   properties: {
     items: { type: 'array', items: automationRunSchema },
-    meta: {
-      type: 'object',
-      required: ['total', 'perPage', 'currentPage', 'lastPage'],
-      properties: {
-        total: { type: 'integer' },
-        perPage: { type: 'integer' },
-        currentPage: { type: 'integer' },
-        lastPage: { type: 'integer' },
-        firstPage: { type: 'integer' },
-        firstPageUrl: { type: 'string', nullable: true },
-        lastPageUrl: { type: 'string', nullable: true },
-        nextPageUrl: { type: 'string', nullable: true },
-        previousPageUrl: { type: 'string', nullable: true },
-      },
-    },
+    meta: paginationMetaSchema,
   },
 }
 

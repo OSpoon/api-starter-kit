@@ -140,7 +140,8 @@ export type AgentEvent =
   | { type: 'agent_end' }
   | { type: 'message_start'; role: 'user' | 'assistant' }
   | { type: 'text_delta'; delta: string }
-  | { type: 'tool_call_start' }
+  | { type: 'thinking_delta'; delta: string }
+  | { type: 'tool_call_start'; toolCallId?: string; toolName?: string }
   | {
       type: 'message_end'
       message: AgentAssistantMessage

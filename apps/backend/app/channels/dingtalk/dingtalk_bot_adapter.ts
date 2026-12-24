@@ -61,23 +61,27 @@ async function readDingTalkResponse(response: Response) {
   }
 }
 
+import {
+  asPlainRecord,
+  CHANNEL_MESSAGES,
+  readAudioTranscript,
+  readNonEmptyString,
+} from '#channels/channel_adapter_helpers'
+
 function readAudioRecognition(message: RobotMessage) {
   const value = message as unknown as Record<string, unknown>
   const candidate = value.audio ?? value.voice ?? value.content
-  const content = typeof candidate === 'string' ? parseJson(candidate) : thisRecord(candidate)
-  return (
-    readStringValue(content.recognition) ??
-    readStringValue(content.transcript) ??
-    readStringValue(content.transcription)
-  )
+  const content =
+    typeof candidate === 'string' ? parseJson(candidate) : (asPlainRecord(candidate) ?? {})
+  return readAudioTranscript(content)
 }
 
 function readStringValue(value: unknown) {
-  return typeof value === 'string' && value.trim() ? value.trim() : null
+  return readNonEmptyString(value)
 }
 
 function thisRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+  return asPlainRecord(value) ?? {}
 }
 
 function formatDingTalkError(status: number, result: Record<string, unknown>) {
@@ -334,7 +338,7 @@ export class DingTalkBotAdapter implements ChannelAdapter {
   }
 
   private async handleStreamingReply(message: RobotMessage, normalized: NormalizedInboundMessage) {
-    const initialContent = '正在输入……'
+    const initialContent = CHANNEL_MESSAGES.streamPlaceholder
     let outTrackId: string
     try {
       outTrackId = await this.createStreamingCard(message, initialContent)
@@ -460,6 +464,43 @@ export class DingTalkBotAdapter implements ChannelAdapter {
     }
   }
 
+  private async createAndDeliverCard(
+    message: RobotMessage,
+    cardTemplateId: string,
+    outTrackId: string,
+    cardParamMap: Record<string, string>
+  ) {
+    const accessToken = await this.client.getAccessToken()
+    if (!accessToken) throw new Error('Unable to obtain DingTalk access token')
+    const payload: Record<string, unknown> = {
+      cardTemplateId,
+      outTrackId,
+      callbackType: 'STREAM',
+      cardData: { cardParamMap },
+      openSpaceId:
+        message.conversationType === '2'
+          ? `dtv1.card//IM_GROUP.${message.conversationId}`
+          : `dtv1.card//IM_ROBOT.${message.senderStaffId}`,
+    }
+    if (message.conversationType === '2') {
+      payload.imGroupOpenSpaceModel = { supportForward: true }
+      payload.imGroupOpenDeliverModel = { robotCode: this.options.clientId }
+    } else {
+      payload.imRobotOpenSpaceModel = { supportForward: true }
+      payload.imRobotOpenDeliverModel = { spaceType: 'IM_ROBOT' }
+    }
+    const response = await fetch('https://api.dingtalk.com/v1.0/card/instances/createAndDeliver', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-acs-dingtalk-access-token': accessToken },
+      body: JSON.stringify(payload),
+    })
+    const result = await readDingTalkResponse(response)
+    if (!response.ok || result.success === false) {
+      throw new Error(formatDingTalkError(response.status, result))
+    }
+    return { response, result, payload }
+  }
+
   private async deliverConfirmationCard(
     message: RobotMessage,
     externalTenantId: string,
@@ -481,8 +522,6 @@ export class DingTalkBotAdapter implements ChannelAdapter {
       )
       return
     }
-    const accessToken = await this.client.getAccessToken()
-    if (!accessToken) throw new Error('Unable to obtain DingTalk access token')
     const outTrackId = `ai-${confirmation.confirmationId}-${crypto.randomUUID()}`
     const cardData = {
       description: formatDingTalkConfirmationDescription(confirmation),
@@ -495,43 +534,26 @@ export class DingTalkBotAdapter implements ChannelAdapter {
       externalUserId: String(message.senderStaffId || message.senderId),
       externalTenantId,
     }
-    const payload: Record<string, unknown> = {
-      cardTemplateId,
-      outTrackId,
-      callbackType: 'STREAM',
-      cardData: { cardParamMap: cardData },
-      openSpaceId:
-        message.conversationType === '2'
-          ? `dtv1.card//IM_GROUP.${message.conversationId}`
-          : `dtv1.card//IM_ROBOT.${message.senderStaffId}`,
-    }
-    if (message.conversationType === '2') {
-      payload.imGroupOpenSpaceModel = { supportForward: true }
-      payload.imGroupOpenDeliverModel = { robotCode: this.options.clientId }
-    } else {
-      payload.imRobotOpenSpaceModel = { supportForward: true }
-      payload.imRobotOpenDeliverModel = { spaceType: 'IM_ROBOT' }
-    }
     this.log.info(
       {
         confirmationId: confirmation.confirmationId,
         conversationKey,
         cardTemplateId,
         conversationType: message.conversationType,
-        openSpaceId: payload.openSpaceId,
+        openSpaceId:
+          message.conversationType === '2'
+            ? `dtv1.card//IM_GROUP.${message.conversationId}`
+            : `dtv1.card//IM_ROBOT.${message.senderStaffId}`,
         cardDataKeys: Object.keys(cardData),
       },
       'Sending DingTalk confirmation card'
     )
-    const response = await fetch('https://api.dingtalk.com/v1.0/card/instances/createAndDeliver', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-acs-dingtalk-access-token': accessToken },
-      body: JSON.stringify(payload),
-    })
-    const result = await readDingTalkResponse(response)
-    if (!response.ok || result.success === false) {
-      throw new Error(formatDingTalkError(response.status, result))
-    }
+    const { response, result } = await this.createAndDeliverCard(
+      message,
+      cardTemplateId,
+      outTrackId,
+      cardData
+    )
     this.log.info(
       {
         confirmationId: confirmation.confirmationId,
@@ -558,7 +580,7 @@ export class DingTalkBotAdapter implements ChannelAdapter {
     })
     const result = await readDingTalkResponse(response)
     if (!response.ok) throw new Error(formatDingTalkError(response.status, result))
-    const downloadUrl = readStringValue(result.downloadUrl)
+    const downloadUrl = readNonEmptyString(result.downloadUrl)
     if (!downloadUrl) throw new Error('DingTalk image download URL is missing')
     const url = new URL(downloadUrl)
     if (url.protocol !== 'https:') throw new Error('DingTalk image download URL is not HTTPS')
@@ -571,35 +593,8 @@ export class DingTalkBotAdapter implements ChannelAdapter {
   private async createStreamingCard(message: RobotMessage, content: string) {
     const cardTemplateId = this.options.streamingCardTemplateId?.trim()
     if (!cardTemplateId) throw new Error('DingTalk streaming card template is missing')
-    const accessToken = await this.client.getAccessToken()
-    if (!accessToken) throw new Error('Unable to obtain DingTalk access token')
     const outTrackId = `ai-stream-${crypto.randomUUID()}`
-    const payload: Record<string, unknown> = {
-      cardTemplateId,
-      outTrackId,
-      callbackType: 'STREAM',
-      cardData: { cardParamMap: { content } },
-      openSpaceId:
-        message.conversationType === '2'
-          ? `dtv1.card//IM_GROUP.${message.conversationId}`
-          : `dtv1.card//IM_ROBOT.${message.senderStaffId}`,
-    }
-    if (message.conversationType === '2') {
-      payload.imGroupOpenSpaceModel = { supportForward: true }
-      payload.imGroupOpenDeliverModel = { robotCode: this.options.clientId }
-    } else {
-      payload.imRobotOpenSpaceModel = { supportForward: true }
-      payload.imRobotOpenDeliverModel = { spaceType: 'IM_ROBOT' }
-    }
-    const response = await fetch('https://api.dingtalk.com/v1.0/card/instances/createAndDeliver', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-acs-dingtalk-access-token': accessToken },
-      body: JSON.stringify(payload),
-    })
-    const result = await readDingTalkResponse(response)
-    if (!response.ok || result.success === false) {
-      throw new Error(formatDingTalkError(response.status, result))
-    }
+    await this.createAndDeliverCard(message, cardTemplateId, outTrackId, { content })
     this.log.info({ outTrackId }, 'DingTalk streaming card created')
     return outTrackId
   }
@@ -633,11 +628,11 @@ export class DingTalkBotAdapter implements ChannelAdapter {
   }
 
   private asRecord(value: unknown) {
-    return value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+    return asPlainRecord(value) ?? {}
   }
 
   private readString(value: unknown) {
-    return typeof value === 'string' && value.trim() ? value.trim() : null
+    return readNonEmptyString(value)
   }
 
   private logError(error: unknown, context: Record<string, unknown>) {

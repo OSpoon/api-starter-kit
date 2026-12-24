@@ -9,15 +9,16 @@ import {
   type ProviderStreams,
 } from '@earendil-works/pi-ai'
 
+import { SENSITIVE_KEY_VALUE_PATTERN } from '#ai/core/ai_agent_sensitive_data'
 import env from '#start/env'
+import { isRecord } from '#support/is_record'
 
 const placeholderPattern =
   /\{\{(?:EMAIL|PERSON|PHONE|ADDRESS|IP_ADDRESS|IDENTIFIER)_[a-f0-9]{16}\}\}/gi
 const emailPattern =
   /(?<![\w.+-])[\w.!#$%&'*+/=?^`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+/gi
 const phonePattern = /(?<!\d)\+?\d[\d ().-]{8,}\d(?!\d)/g
-const credentialPattern =
-  /\b(password|passwd|pass|secret|token|authorization|api[\s_-]?key|client[\s_-]?secret|access[\s_-]?token|refresh[\s_-]?token|private[\s_-]?key|cookie|webhook)(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi
+const credentialPattern = SENSITIVE_KEY_VALUE_PATTERN
 const envCredentialPattern =
   /\b(?:[A-Z0-9]*_(?:PASSWORD|PASSWD|PASS|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY)|PGPASSWORD|PASSWORD|PASSWD|PASS|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY)(\s*=\s*)(?:"[^"]*"|'[^']*'|[^\s#;,]+)/gi
 const commonCredentialPattern =
@@ -31,10 +32,6 @@ type ContextWithMessages = { messages: unknown[] }
 const privacySessionTtlMs = 24 * 60 * 60 * 1000
 const maxPrivacySessions = 256
 const privacySessions = new Map<string, { session: AiPrivacySession; lastUsedAt: number }>()
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function normalizedKey(key: string) {
   return key.replace(/[^a-z0-9]/gi, '').toLowerCase()

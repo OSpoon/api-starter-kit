@@ -10,6 +10,8 @@ import {
   type TelemetrySpan,
 } from '@earendil-works/pi-telemetry'
 
+import { isRecord } from '#support/is_record'
+
 import type {
   AgentAssistantMessage,
   AgentEngine,
@@ -63,10 +65,6 @@ class AsyncQueue<T> implements AsyncIterable<T> {
       },
     }
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function readNumber(value: unknown) {
@@ -211,8 +209,21 @@ function emitPiEvent(value: unknown, emit: (event: AgentEvent) => void, end: () 
     const update = value.assistantMessageEvent
     if (update.type === 'text_delta' && typeof update.delta === 'string') {
       emit({ type: 'text_delta', delta: update.delta })
+    } else if (update.type === 'thinking_delta' && typeof update.delta === 'string') {
+      emit({ type: 'thinking_delta', delta: update.delta })
     } else if (update.type === 'toolcall_start') {
-      emit({ type: 'tool_call_start' })
+      const partial = isRecord(update.partial) ? update.partial : undefined
+      const contentIndex = typeof update.contentIndex === 'number' ? update.contentIndex : undefined
+      const part =
+        partial && Array.isArray(partial.content) && contentIndex !== undefined
+          ? partial.content[contentIndex]
+          : undefined
+      const toolCall = isRecord(part) && part.type === 'toolCall' ? part : undefined
+      emit({
+        type: 'tool_call_start',
+        ...(typeof toolCall?.id === 'string' && toolCall.id ? { toolCallId: toolCall.id } : {}),
+        ...(typeof toolCall?.name === 'string' && toolCall.name ? { toolName: toolCall.name } : {}),
+      })
     }
     return
   }

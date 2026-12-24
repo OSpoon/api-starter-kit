@@ -10,8 +10,6 @@ export type DisplayAiChatMessage = {
   image?: { mimeType: string }
   pdf?: { name: string }
   localImageFile?: File
-  candidateContent?: string
-  candidateCallId?: string
   status?: AiMessageContentStatus
   citations?: AiChatCitation[]
   timeline?: AiChatTimelineItem[]

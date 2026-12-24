@@ -17,7 +17,9 @@ declare module 'vue' {
     DashboardPageTemplate: typeof import('./components/templates/DashboardPageTemplate.vue')['default']
     DescriptionActionRow: typeof import('./components/common/DescriptionActionRow.vue')['default']
     DetailPageTemplate: typeof import('./components/templates/DetailPageTemplate.vue')['default']
+    DingtalkIcon: typeof import('./components/common/DingtalkIcon.vue')['default']
     ErrorBoundary: typeof import('./components/common/ErrorBoundary.vue')['default']
+    FeishuIcon: typeof import('./components/common/FeishuIcon.vue')['default']
     ManagedUserDialog: typeof import('./components/access-control/ManagedUserDialog.vue')['default']
     NavMain: typeof import('./components/NavMain.vue')['default']
     NavUser: typeof import('./components/NavUser.vue')['default']
@@ -32,6 +34,7 @@ declare module 'vue' {
     SettingsSectionNavigation: typeof import('./components/common/SettingsSectionNavigation.vue')['default']
     SiteHeader: typeof import('./components/SiteHeader.vue')['default']
     TurnstileWidget: typeof import('./components/common/TurnstileWidget.vue')['default']
+    WecomIcon: typeof import('./components/common/WecomIcon.vue')['default']
     WizardPageTemplate: typeof import('./components/templates/WizardPageTemplate.vue')['default']
     WorkflowPageTemplate: typeof import('./components/templates/WorkflowPageTemplate.vue')['default']
   }

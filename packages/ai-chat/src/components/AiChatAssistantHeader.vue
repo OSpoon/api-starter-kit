@@ -86,19 +86,18 @@ const usageReceiptOpen = ref(false)
 const usageCloseTimer = useTimeoutFn(() => (usagePopoverOpen.value = false), 180, {
   immediate: false,
 })
-const usageNumberFormatter = computed(() => new Intl.NumberFormat(locale.value))
+import { formatUsageCurrency, formatUsageTokenCount } from '../utils/usage-format'
 
 function formatUsageTokens(value: number) {
-  return usageNumberFormatter.value.format(value)
+  return formatUsageTokenCount(value, locale.value)
 }
 
 function formatUsageCost(value: number) {
-  return new Intl.NumberFormat(locale.value, {
-    style: 'currency',
-    currency: 'USD',
+  return formatUsageCurrency(value, {
+    locale: locale.value,
     minimumFractionDigits: 4,
     maximumFractionDigits: 4,
-  }).format(value)
+  })
 }
 
 function openUsagePopover() {

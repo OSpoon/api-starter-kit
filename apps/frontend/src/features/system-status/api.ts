@@ -1,3 +1,4 @@
+import type { ImChannel } from '@api-starter-kit/api-client/account'
 import { readItem } from '@api-starter-kit/api-client/api-types'
 import { tuyau, tuyauAuthHeaders, unwrapTuyau } from '@api-starter-kit/api-client/tuyau'
 
@@ -25,7 +26,7 @@ export interface SystemStatus {
     osVersion: string
   }
   imBots: Array<{
-    channel: 'wecom' | 'feishu' | 'dingtalk'
+    channel: ImChannel
     status: 'online' | 'offline'
     pid: number | null
     startedAt: string | null

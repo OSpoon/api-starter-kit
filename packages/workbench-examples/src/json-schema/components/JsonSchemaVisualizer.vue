@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Button } from '@api-starter-kit/ui/button'
+import { downloadBlob } from '@api-starter-kit/ui/lib/download'
 import { Textarea } from '@api-starter-kit/ui/textarea'
 import { DownloadIcon, FileJsonIcon } from '@lucide/vue'
 
@@ -39,15 +40,10 @@ const handleEditorUpdate = () => {
 
 const handleDownload = () => {
   const content = JSON.stringify(schema.value, null, 2)
-  const blob = new Blob([content], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = t.visualizerDownloadFileName ?? 'schema.json'
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  downloadBlob(
+    new Blob([content], { type: 'application/json' }),
+    t.visualizerDownloadFileName ?? 'schema.json'
+  )
 }
 </script>
 

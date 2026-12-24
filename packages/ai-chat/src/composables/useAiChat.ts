@@ -162,7 +162,6 @@ export function useAiChat(options: UseAiChatOptions = {}) {
             ? {
                 ...item,
                 content: item.content.trim() ? item.content : t('ai_chat.stopped_message'),
-                candidateContent: '',
                 status: 'interrupted' as const,
               }
             : item

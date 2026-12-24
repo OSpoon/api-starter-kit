@@ -9,6 +9,7 @@
     "./api": "./src/api.ts",
     "./types": "./src/types.ts",
     "./native-media": "./src/native-media.ts",
+    "./image-mime": "./src/utils/image-mime.ts",
     "./conversation-state": "./src/conversation-state.ts",
     "./markdown": "./src/markdown.ts",
     "./message-image": "./src/message-image.ts",

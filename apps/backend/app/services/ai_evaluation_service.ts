@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon'
 
 import { createAiAgentSystemPrompt } from '#ai/chat/ai_agent_service'
+import { redactAiAgentSensitiveText } from '#ai/core/ai_agent_sensitive_data'
 import {
   createAiEvaluationTools,
   getLatestEvaluationAssistantText,
@@ -14,12 +15,10 @@ import AiEvaluationRun from '#models/ai_evaluation_run'
 const activeRunIds = new Set<number>()
 
 export function redactEvaluationText(value: string) {
-  return value
-    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [已脱敏]')
+  return redactAiAgentSensitiveText(value, '[已脱敏]')
     .replace(/\b(?:sk|rk|pk)-[A-Za-z0-9_-]{12,}\b/g, '[已脱敏密钥]')
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[已脱敏邮箱]')
     .replace(/(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)/g, '[已脱敏手机号]')
-    .replace(/((?:api[_-]?key|access[_-]?token|token|password)\s*[:=]\s*)[^\s,;]+/gi, '$1[已脱敏]')
 }
 
 export function sanitizeAiEvaluationMockOutputs(
