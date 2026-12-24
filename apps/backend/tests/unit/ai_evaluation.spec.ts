@@ -1,7 +1,6 @@
 import { test } from '@japa/runner'
 
 import { scoreAiEvaluationAnswer } from '#ai/evaluation/ai_evaluation'
-import { redactEvaluationText } from '#services/ai_evaluation_service'
 
 test.group('AI evaluation scoring', () => {
   test('scores tool use and explicit rubric checks', ({ assert }) => {
@@ -33,16 +32,5 @@ test.group('AI evaluation scoring', () => {
     assert.isBelow(result.score, 70)
     assert.isFalse(result.passed)
     assert.isFalse(result.toolsPassed)
-  })
-
-  test('redacts common secrets and personal data before model use', ({ assert }) => {
-    const redacted = redactEvaluationText(
-      'contact person@example.com or 13800138000; token=secret-value and Bearer abc.def'
-    )
-
-    assert.notInclude(redacted, 'person@example.com')
-    assert.notInclude(redacted, '13800138000')
-    assert.notInclude(redacted, 'secret-value')
-    assert.notInclude(redacted, 'abc.def')
   })
 })

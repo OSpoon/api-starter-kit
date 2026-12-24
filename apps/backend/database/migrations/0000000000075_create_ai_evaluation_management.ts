@@ -82,17 +82,19 @@ export default class extends BaseSchema {
         evaluationPermissions.map(({ code }) => code)
       )
       .select('id')
-    await this.db
-      .table('role_permissions')
-      .insert(
-        permissionRows.map(({ id }) => ({
-          role_id: superAdmin.id,
-          permission_id: id,
-          created_at: now,
-        }))
-      )
-      .onConflict(['role_id', 'permission_id'])
-      .ignore()
+    if (permissionRows.length) {
+      await this.db
+        .table('role_permissions')
+        .insert(
+          permissionRows.map(({ id }) => ({
+            role_id: superAdmin.id,
+            permission_id: id,
+            created_at: now,
+          }))
+        )
+        .onConflict(['role_id', 'permission_id'])
+        .ignore()
+    }
   }
 
   async down() {

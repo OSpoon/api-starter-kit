@@ -2,7 +2,6 @@ import router from '@adonisjs/core/services/router'
 
 import { registerAiAgentConfigRoutes } from '#start/routes/ai_agent_config'
 import { registerAiChatCapabilityRoutes } from '#start/routes/ai_chat'
-import { registerAiEvaluationRoutes } from '#start/routes/ai_evaluations'
 import { registerAiKnowledgeRoutes } from '#start/routes/ai_knowledge'
 import { registerAiOrchestrationRoutes } from '#start/routes/ai_orchestration'
 import { registerCoreSystemRoutes, registerHealthRoutes } from '#start/routes/core_system'
@@ -24,7 +23,6 @@ router
     registerAiAgentConfigRoutes()
     registerAiKnowledgeRoutes()
     registerAiOrchestrationRoutes()
-    registerAiEvaluationRoutes()
     registerNl2sqlRoutes()
   })
   .prefix('/api/v1')

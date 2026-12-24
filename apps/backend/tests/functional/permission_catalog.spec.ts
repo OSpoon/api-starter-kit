@@ -119,9 +119,6 @@ test.group('permission catalog', (group) => {
           'ai-automations:manage',
           'ai-automations:read',
           'ai-automations:run',
-          'ai-evaluations:manage',
-          'ai-evaluations:read',
-          'ai-evaluations:run',
           'ai-usage:read',
           'ai-workflows:manage',
           'ai-workflows:read',
@@ -147,22 +144,6 @@ test.group('permission catalog', (group) => {
     assert.notInclude(
       permissionCatalog.map(({ code }) => code),
       'llm-config:test'
-    )
-  })
-
-  test('grants evaluation access to the protected super-admin role', async ({ assert }) => {
-    const permissions = await Permission.query()
-      .whereIn('code', ['ai-evaluations:read', 'ai-evaluations:manage', 'ai-evaluations:run'])
-      .select('id', 'code')
-    const superAdmin = await Role.query()
-      .where('code', 'super-admin')
-      .preload('permissions')
-      .firstOrFail()
-
-    assert.lengthOf(permissions, 3)
-    assert.includeMembers(
-      superAdmin.permissions.map((permission) => permission.id),
-      permissions.map((permission) => permission.id)
     )
   })
 })
