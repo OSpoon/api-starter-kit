@@ -12,15 +12,28 @@ import {
   createListAgentSkillsTool,
   createLoadAgentSkillTool,
 } from '#ai/tools/agent_skills'
-import { createQueryNl2SqlDataSourceTool } from '#ai/tools/nl2sql_tools'
 import { createReadPdfAttachmentTool } from '#ai/tools/read_pdf_attachment'
 import { createRunAiWorkflowTool } from '#ai/tools/run_ai_workflow'
 import { createSearchKnowledgeTool } from '#ai/tools/search_knowledge'
 import { createSearchKnowledgeCatalogTool } from '#ai/tools/search_knowledge_catalog'
 import { createAiAgentTaskPlanTool } from '#ai/tools/update_task_plan'
+import { createNl2SqlWorkflowTools } from '#nl2sql/tools/workflow_tools'
 import { getAiAgentToolSettings } from '#services/ai_agent_configuration_service'
 import { listEnabledAiAgentMcpServers } from '#services/ai_agent_mcp_configuration_service'
 import { createConfiguredMcpAgentTools } from '#services/ai_agent_mcp_service'
+
+type WorkflowToolProvider = (context: AiAgentToolContext) => AgentTool[]
+
+/**
+ * Domain tools exposed only when running inside a visual workflow graph.
+ * Register additional workflow-only capability providers here instead of
+ * branching inside `createConfiguredAiAgentTools` or the workflow runner.
+ */
+const workflowToolProviders: WorkflowToolProvider[] = [createNl2SqlWorkflowTools]
+
+function createWorkflowOnlyTools(context: AiAgentToolContext): AgentTool[] {
+  return workflowToolProviders.flatMap((provider) => provider(context))
+}
 
 export function createAiAgentTools(input: AiAgentToolContext): AgentTool[] {
   const support = createAiAgentToolSupport(input)
@@ -92,13 +105,12 @@ export async function createConfiguredAiAgentTools(
       ? await createConfiguredMcpAgentTools(await listEnabledAiAgentMcpServers(), configuredInput)
       : []
   const workflowTool = createRunAiWorkflowTool(configuredInput)
-  const nl2sqlTool = createQueryNl2SqlDataSourceTool(configuredInput)
   return [
     ...configuredTools,
     ...openApiTools,
     taskPlanTool,
     workflowTool,
-    nl2sqlTool,
+    ...(input.workflowRun ? createWorkflowOnlyTools(configuredInput) : []),
     ...skillTools,
     ...mcpTools,
   ]

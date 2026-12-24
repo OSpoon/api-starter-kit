@@ -3,7 +3,13 @@ import { Badge } from '@api-starter-kit/ui/badge'
 import { Button } from '@api-starter-kit/ui/button'
 import { Input } from '@api-starter-kit/ui/input'
 import { Label } from '@api-starter-kit/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@api-starter-kit/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@api-starter-kit/ui/select'
 import { Textarea } from '@api-starter-kit/ui/textarea'
 import {
   AlertCircle,
@@ -16,14 +22,12 @@ import {
   Loader2,
   Maximize2,
   Play,
-  Plus,
   ShieldCheck,
   Sparkles,
   Wrench,
-  X,
   XCircle,
 } from '@lucide/vue'
-import { Handle, Position } from '@vue-flow/core'
+import { Handle, Position, type ValidConnectionFunc } from '@vue-flow/core'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -32,17 +36,28 @@ import type {
   WorkflowNodeType,
   WorkflowToolOption,
 } from '@/features/ai-workflows/api'
-import type { ExpandableNodeField } from '@/features/ai-workflows/composables/workflowGraphUtils'
+import {
+  type ExpandableNodeField,
+  formatWorkflowJson,
+} from '@/features/ai-workflows/composables/workflowGraphUtils'
+
+import WorkflowConditionEditor from './WorkflowConditionEditor.vue'
+import WorkflowStartInputs from './WorkflowStartInputs.vue'
 
 export interface WorkflowNodeCardData {
   nodeType: WorkflowNodeType
   label: string
   inputSchema?: WorkflowInputField[]
+  formValid?: boolean
   prompt?: string
   systemPrompt?: string
   model?: string
   temperature?: string
   responseFormat?: 'text' | 'json'
+  outputSchema?: string
+  outputSource?: 'text' | 'details'
+  maxIterations?: string
+  message?: string
   outputKey?: string
   toolName?: string
   argsTemplate?: string
@@ -66,6 +81,7 @@ const props = defineProps<{
   id: string
   data: WorkflowNodeCardData
   selected?: boolean
+  isValidConnection?: ValidConnectionFunc
 }>()
 
 const { t } = useI18n()
@@ -84,6 +100,10 @@ const typeMeta = computed(() => {
       return { icon: Wrench, badge: t('ai_workflows.canvas.node_tool') }
     case 'transform':
       return { icon: Braces, badge: t('ai_workflows.canvas.node_transform') }
+    case 'loop':
+      return { icon: GitBranch, badge: t('ai_workflows.canvas.node_loop') }
+    case 'fail':
+      return { icon: XCircle, badge: t('ai_workflows.canvas.node_fail') }
     case 'condition':
       return { icon: GitBranch, badge: t('ai_workflows.canvas.node_condition') }
     case 'confirm':
@@ -154,33 +174,10 @@ const parsedToolArgs = computed<Record<string, unknown>>(() => {
 })
 
 const upstreamVars = computed(() => props.data.upstreamVariables ?? ['prompt'])
-const startSchema = computed(() => props.data.inputSchema ?? [])
 
 function updateField<K extends keyof WorkflowNodeCardData>(key: K, value: WorkflowNodeCardData[K]) {
+  if (props.data.locked) return
   props.data.onChange?.(props.id, { [key]: value, error: null })
-}
-
-function addStartInputField() {
-  const next: WorkflowInputField[] = [
-    ...startSchema.value,
-    {
-      key: `param${startSchema.value.length + 1}`,
-      label: '参数名',
-      type: 'string',
-      required: false,
-    },
-  ]
-  updateField('inputSchema', next)
-}
-
-function updateStartInputField(index: number, patch: Partial<WorkflowInputField>) {
-  const next = startSchema.value.map((item, idx) => (idx === index ? { ...item, ...patch } : item))
-  updateField('inputSchema', next)
-}
-
-function removeStartInputField(index: number) {
-  const next = startSchema.value.filter((_, idx) => idx !== index)
-  updateField('inputSchema', next)
 }
 
 function handleSelectTool(toolName: string) {
@@ -248,30 +245,26 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
   const next = current ? `${current}${current.endsWith(' ') ? '' : ' '}${token}` : token
   updateField(field, next)
 }
-
-function appendConditionVariable(variable: string) {
-  const current = props.data.expression ?? ''
-  const next = current ? `${current}${current.endsWith(' ') ? '' : ' '}${variable}` : variable
-  updateField('expression', next)
-}
 </script>
 
 <template>
   <div
-    class="relative w-[308px] rounded-xl border bg-card text-card-foreground shadow-xs transition-all"
-    :class="
+    class="relative rounded-xl border bg-card text-card-foreground shadow-xs transition-all"
+    :class="[
+      ['start', 'condition'].includes(data.nodeType) ? 'w-[520px]' : 'w-[308px]',
       data.error
         ? 'border-destructive ring-2 ring-destructive/20'
         : data.runStatus === 'running'
-          ? 'border-blue-500 ring-4 ring-blue-500/25 shadow-lg'
+          ? 'border-blue-500 shadow-lg ring-4 ring-blue-500/25'
           : data.runStatus === 'suspended'
-            ? 'border-amber-500 ring-2 ring-amber-500/25 shadow-sm'
+            ? 'border-amber-500 shadow-sm ring-2 ring-amber-500/25'
             : selected
-              ? 'border-foreground/45 ring-2 ring-ring/20 shadow-sm'
-              : 'border-border hover:border-foreground/25'
-    "
+              ? 'border-foreground/45 shadow-sm ring-2 ring-ring/20'
+              : 'border-border hover:border-foreground/25',
+    ]"
   >
     <Handle
+      :is-valid-connection="isValidConnection"
       v-if="data.nodeType !== 'start'"
       type="target"
       :position="Position.Left"
@@ -325,95 +318,16 @@ function appendConditionVariable(variable: string) {
 
     <!-- Body -->
     <div
-      class="nodrag nopan space-y-2.5 border-t border-border/70 px-3 py-2.5"
+      class="nodrag nopan space-y-2.5 border-t border-border/70 px-3 py-2.5 [&_textarea]:field-sizing-fixed [&_textarea]:max-h-48"
       :class="data.locked ? 'pointer-events-none opacity-75' : ''"
     >
-      <!-- Start Node Input Schema -->
-      <template v-if="data.nodeType === 'start'">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-medium text-muted-foreground">
-            {{ t('ai_workflows.canvas.start_schema_title') }}
-          </span>
-          <button
-            type="button"
-            class="inline-flex items-center gap-0.5 text-[11px] text-primary hover:underline"
-            @click="addStartInputField"
-          >
-            <Plus class="size-3" />
-            {{ t('ai_workflows.canvas.start_schema_add') }}
-          </button>
-        </div>
-        <div v-if="startSchema.length === 0" class="text-[11px] text-muted-foreground">
-          {{ t('ai_workflows.canvas.start_schema_empty') }}
-        </div>
-        <div v-else class="space-y-1.5">
-          <div
-            v-for="(field, idx) in startSchema"
-            :key="idx"
-            class="space-y-1 rounded-md border bg-muted/20 p-1.5"
-          >
-            <div class="flex items-center gap-1">
-              <Input
-                :model-value="field.key"
-                class="h-6 flex-1 font-mono text-[11px]"
-                placeholder="key"
-                @update:model-value="updateStartInputField(idx, { key: String($event) })"
-              />
-              <Input
-                :model-value="field.label"
-                class="h-6 w-20 text-[11px]"
-                :placeholder="t('ai_workflows.canvas.start_schema_label')"
-                @update:model-value="updateStartInputField(idx, { label: String($event) })"
-              />
-              <select
-                :value="field.type"
-                class="h-6 rounded border bg-background px-1 text-[10px]"
-                @change="
-                  updateStartInputField(idx, {
-                    type: ($event.target as HTMLSelectElement).value as WorkflowInputField['type'],
-                  })
-                "
-              >
-                <option value="string">文本</option>
-                <option value="number">数字</option>
-                <option value="boolean">布尔</option>
-                <option value="json">JSON</option>
-              </select>
-              <button
-                type="button"
-                class="p-0.5 text-muted-foreground hover:text-destructive"
-                :aria-label="t('ai_workflows.canvas.start_schema_remove')"
-                @click="removeStartInputField(idx)"
-              >
-                <X class="size-3" />
-              </button>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <Input
-                :model-value="field.defaultValue ?? ''"
-                class="h-6 flex-1 font-mono text-[10px]"
-                :placeholder="t('ai_workflows.canvas.start_schema_default')"
-                @update:model-value="updateStartInputField(idx, { defaultValue: String($event) })"
-              />
-              <label
-                class="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[10px] text-muted-foreground"
-              >
-                <input
-                  type="checkbox"
-                  :checked="Boolean(field.required)"
-                  class="size-3 accent-primary"
-                  @change="
-                    updateStartInputField(idx, {
-                      required: ($event.target as HTMLInputElement).checked,
-                    })
-                  "
-                />
-                <span>{{ t('ai_workflows.canvas.start_schema_required') }}</span>
-              </label>
-            </div>
-          </div>
-        </div>
-      </template>
+      <WorkflowStartInputs
+        v-if="data.nodeType === 'start'"
+        :model-value="data.inputSchema ?? []"
+        :locked="data.locked"
+        @update:model-value="updateField('inputSchema', $event)"
+        @validation="data.onChange?.(id, { formValid: $event })"
+      />
 
       <!-- LLM Node -->
       <template v-else-if="data.nodeType === 'llm'">
@@ -527,21 +441,37 @@ function appendConditionVariable(variable: string) {
               <Label :for="`fmt-${id}`" class="text-[11px] text-muted-foreground">
                 {{ t('ai_workflows.canvas.llm_response_format') }}
               </Label>
-              <select
-                :id="`fmt-${id}`"
-                :value="data.responseFormat ?? 'text'"
-                class="h-7 w-full rounded-md border bg-background px-2 text-xs"
-                @change="
-                  updateField(
-                    'responseFormat',
-                    ($event.target as HTMLSelectElement).value as 'text' | 'json'
-                  )
-                "
+              <Select
+                :model-value="data.responseFormat ?? 'text'"
+                :disabled="data.locked"
+                @update:model-value="updateField('responseFormat', $event as 'text' | 'json')"
               >
-                <option value="text">{{ t('ai_workflows.canvas.llm_format_text') }}</option>
-                <option value="json">{{ t('ai_workflows.canvas.llm_format_json') }}</option>
-              </select>
+                <SelectTrigger :id="`fmt-${id}`" class="h-7 w-full text-xs"
+                  ><SelectValue
+                /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="text">{{
+                    t('ai_workflows.canvas.llm_format_text')
+                  }}</SelectItem>
+                  <SelectItem value="json">{{
+                    t('ai_workflows.canvas.llm_format_json')
+                  }}</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
+          </div>
+          <div v-if="data.responseFormat === 'json'" class="space-y-1.5">
+            <Label :for="`${id}-output-schema`" class="text-xs">{{
+              t('ai_workflows.canvas.output_schema')
+            }}</Label>
+            <Textarea
+              :disabled="data.locked"
+              :id="`${id}-output-schema`"
+              :model-value="data.outputSchema ?? ''"
+              rows="3"
+              class="font-mono text-xs"
+              @update:model-value="updateField('outputSchema', String($event))"
+            />
           </div>
           <div class="grid grid-cols-2 gap-1.5">
             <div class="space-y-1">
@@ -868,7 +798,12 @@ function appendConditionVariable(variable: string) {
           </div>
           <Textarea
             :id="`transform-tpl-${id}`"
-            :model-value="data.template ?? ''"
+            :model-value="
+              data.outputFormat === 'json'
+                ? formatWorkflowJson(data.template ?? '')
+                : (data.template ?? '')
+            "
+            :wrap="data.outputFormat === 'json' ? 'off' : 'soft'"
             rows="3"
             class="resize-none font-mono text-xs leading-relaxed"
             :placeholder="t('ai_workflows.canvas.node_transform_placeholder')"
@@ -888,36 +823,15 @@ function appendConditionVariable(variable: string) {
         </div>
       </div>
 
-      <!-- Condition Node -->
-      <div v-else-if="data.nodeType === 'condition'" class="space-y-2 pr-10">
-        <div class="space-y-1">
-          <Label :for="`expr-${id}`" class="text-xs text-muted-foreground">
-            {{ t('ai_workflows.canvas.node_expression') }}
-          </Label>
-          <Input
-            :id="`expr-${id}`"
-            :model-value="data.expression ?? ''"
-            class="h-8 font-mono text-xs"
-            :placeholder="t('ai_workflows.canvas.node_expression_placeholder')"
-            @update:model-value="updateField('expression', String($event))"
-          />
-          <div class="flex flex-wrap items-center gap-1 pt-0.5">
-            <button
-              v-for="v in upstreamVars"
-              :key="v"
-              type="button"
-              class="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-              @click="appendConditionVariable(v)"
-            >
-              {{ v }}
-            </button>
-          </div>
-          <p class="font-mono text-[10px] text-muted-foreground">
-            {{ t('ai_workflows.canvas.condition_operators_hint') }} == != &gt; &gt;= &lt; &lt;=
-            contains &amp;&amp; ||
-          </p>
-        </div>
-      </div>
+      <WorkflowConditionEditor
+        v-else-if="data.nodeType === 'condition'"
+        class="pr-10"
+        :model-value="data.expression ?? ''"
+        :variables="upstreamVars"
+        :locked="data.locked"
+        @update:model-value="updateField('expression', $event)"
+        @validation="data.onChange?.(id, { formValid: $event })"
+      />
 
       <!-- Confirm Node -->
       <div v-else-if="data.nodeType === 'confirm'" class="space-y-1">
@@ -984,6 +898,65 @@ function appendConditionVariable(variable: string) {
         </div>
       </div>
 
+      <div v-if="data.nodeType === 'tool'" class="space-y-1.5">
+        <Label :for="`${id}-output-source`" class="text-xs">{{
+          t('ai_workflows.canvas.output_source')
+        }}</Label>
+        <Select
+          :disabled="data.locked"
+          :model-value="data.outputSource ?? 'text'"
+          @update:model-value="updateField('outputSource', $event as 'text' | 'details')"
+        >
+          <SelectTrigger :id="`${id}-output-source`" class="h-8 w-full text-xs">{{
+            data.outputSource === 'details'
+              ? t('ai_workflows.canvas.structured_result')
+              : t('ai_workflows.canvas.text_result')
+          }}</SelectTrigger>
+          <SelectContent>
+            <SelectItem value="text">{{ t('ai_workflows.canvas.text_result') }}</SelectItem>
+            <SelectItem value="details">{{
+              t('ai_workflows.canvas.structured_result')
+            }}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div v-if="data.nodeType === 'loop'" class="space-y-1.5">
+        <Label :for="`${id}-iterations`" class="text-xs">{{
+          t('ai_workflows.canvas.max_iterations')
+        }}</Label>
+        <Input
+          :disabled="data.locked"
+          :id="`${id}-iterations`"
+          type="number"
+          min="1"
+          max="10"
+          :model-value="data.maxIterations ?? '3'"
+          @update:model-value="updateField('maxIterations', String($event))"
+        />
+        <Label :for="`${id}-counter-key`" class="text-xs">{{
+          t('ai_workflows.canvas.node_output_key')
+        }}</Label>
+        <Input
+          :disabled="data.locked"
+          :id="`${id}-counter-key`"
+          :model-value="data.outputKey ?? ''"
+          @update:model-value="updateField('outputKey', String($event))"
+        />
+        <p class="text-xs text-muted-foreground">{{ t('ai_workflows.canvas.loop_hint') }}</p>
+      </div>
+      <div v-if="data.nodeType === 'fail'" class="space-y-1.5">
+        <Label :for="`${id}-failure-message`" class="text-xs">{{
+          t('ai_workflows.canvas.failure_message')
+        }}</Label>
+        <Textarea
+          :disabled="data.locked"
+          :id="`${id}-failure-message`"
+          :model-value="data.message ?? ''"
+          rows="2"
+          @update:model-value="updateField('message', String($event))"
+        />
+      </div>
+
       <!-- Inline Validation Error -->
       <div
         v-if="data.error"
@@ -995,13 +968,14 @@ function appendConditionVariable(variable: string) {
     </div>
 
     <!-- Condition Dual Handles (True / False) -->
-    <template v-if="data.nodeType === 'condition'">
+    <template v-if="data.nodeType === 'condition' || data.nodeType === 'loop'">
       <span
         class="pointer-events-none absolute top-[54%] right-3 -translate-y-1/2 text-[10px] font-medium text-emerald-600"
       >
         {{ t('ai_workflows.canvas.branch_true') }}
       </span>
       <Handle
+        :is-valid-connection="isValidConnection"
         id="true"
         type="source"
         :position="Position.Right"
@@ -1014,6 +988,7 @@ function appendConditionVariable(variable: string) {
         {{ t('ai_workflows.canvas.branch_false') }}
       </span>
       <Handle
+        :is-valid-connection="isValidConnection"
         id="false"
         type="source"
         :position="Position.Right"
@@ -1025,12 +1000,14 @@ function appendConditionVariable(variable: string) {
     <!-- Executable nodes with optional Error fallback handle -->
     <template v-else-if="supportsErrorHandle">
       <Handle
+        :is-valid-connection="isValidConnection"
         type="source"
         :position="Position.Right"
         :style="{ top: '45%' }"
         class="!-right-1.5 !size-2.5 !border-2 !border-background !bg-foreground transition-transform hover:!scale-125"
       />
       <Handle
+        :is-valid-connection="isValidConnection"
         id="error"
         type="source"
         :position="Position.Right"
@@ -1041,7 +1018,8 @@ function appendConditionVariable(variable: string) {
     </template>
 
     <Handle
-      v-else-if="data.nodeType !== 'end'"
+      :is-valid-connection="isValidConnection"
+      v-else-if="data.nodeType !== 'end' && data.nodeType !== 'fail'"
       type="source"
       :position="Position.Right"
       class="!-right-1.5 !size-2.5 !border-2 !border-background !bg-foreground transition-transform hover:!scale-125"

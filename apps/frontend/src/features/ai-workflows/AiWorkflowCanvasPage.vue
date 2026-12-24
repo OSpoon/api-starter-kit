@@ -38,6 +38,7 @@ import WorkflowContextMenu, {
   type WorkflowContextMenuState,
   type WorkflowNodeMenuItem,
 } from '@/features/ai-workflows/components/WorkflowContextMenu.vue'
+import WorkflowEdge from '@/features/ai-workflows/components/WorkflowEdge.vue'
 import WorkflowNodeCard, {
   type WorkflowNodeCardData,
 } from '@/features/ai-workflows/components/WorkflowNodeCard.vue'
@@ -142,6 +143,8 @@ const nodeMenuItems = computed<WorkflowNodeMenuItem[]>(() => [
   { type: 'llm', label: t('ai_workflows.canvas.node_llm'), icon: Sparkles },
   { type: 'tool', label: t('ai_workflows.canvas.node_tool'), icon: Wrench },
   { type: 'transform', label: t('ai_workflows.canvas.node_transform'), icon: Braces },
+  { type: 'loop', label: t('ai_workflows.canvas.node_loop'), icon: GitBranch },
+  { type: 'fail', label: t('ai_workflows.canvas.node_fail'), icon: Flag },
   { type: 'condition', label: t('ai_workflows.canvas.node_condition'), icon: GitBranch },
   { type: 'confirm', label: t('ai_workflows.canvas.node_confirm'), icon: ShieldCheck },
   { type: 'end', label: t('ai_workflows.canvas.node_end'), icon: Flag },
@@ -169,12 +172,16 @@ function handleNodeContextMenu({ event, node }: NodeMouseEvent) {
   if (running.value) return
   const { x, y } = getRelativeCoords(event as MouseEvent)
   const nodeType = (node.data as WorkflowNodeCardData | undefined)?.nodeType ?? 'llm'
+  if (nodeType === 'start' || !can('ai-workflows:manage')) {
+    closeContextMenu()
+    return
+  }
   contextMenu.value = { open: true, kind: 'node', x, y, nodeId: node.id, nodeType }
 }
 
 function handleEdgeContextMenu({ event, edge }: EdgeMouseEvent) {
   event.preventDefault()
-  if (running.value) return
+  if (running.value || !can('ai-workflows:manage')) return
   const { x, y } = getRelativeCoords(event as MouseEvent)
   contextMenu.value = { open: true, kind: 'edge', x, y, edgeId: edge.id }
 }
@@ -326,25 +333,32 @@ onMounted(loadData)
       <VueFlow
         v-model:nodes="nodes"
         v-model:edges="edges"
-        :nodes-draggable="!running"
-        :nodes-connectable="!running"
+        :min-zoom="0.15"
+        :nodes-draggable="!running && can('ai-workflows:manage')"
+        :nodes-connectable="!running && can('ai-workflows:manage')"
+        :delete-key-code="null"
         :default-edge-options="{
-          type: 'default',
+          type: 'workflow',
           style: DEFAULT_EDGE_STYLE,
           markerEnd: MarkerType.ArrowClosed,
         }"
         fit-view-on-init
         @connect="graph.handleConnect"
-        @node-drag-stop="() => (isDirty = true)"
+        @node-drag-start="graph.handleNodeDragStart"
+        @selection-drag-start="graph.handleNodeDragStart"
         @pane-click="closeContextMenu"
         @pane-context-menu="handlePaneContextMenu"
         @node-context-menu="handleNodeContextMenu"
         @edge-context-menu="handleEdgeContextMenu"
       >
+        <template #edge-workflow="edgeProps">
+          <WorkflowEdge v-bind="edgeProps" />
+        </template>
         <template #node-workflowCard="nodeProps">
           <WorkflowNodeCard
             :id="nodeProps.id"
-            :data="nodeProps.data"
+            :is-valid-connection="graph.isValidConnection"
+            :data="{ ...nodeProps.data, locked: running || !can('ai-workflows:manage') }"
             :selected="nodeProps.selected"
           />
         </template>
@@ -434,9 +448,14 @@ onMounted(loadData)
         :has-unpublished-changes="Boolean(workflow?.hasUnpublishedChanges || isDirty)"
         :can-undo="undoStack.length > 0"
         :can-redo="redoStack.length > 0"
+        :can-delete="
+          vueFlow.getSelectedNodes.value.some((node) => node.data?.nodeType !== 'start') ||
+          vueFlow.getSelectedEdges.value.length > 0
+        "
         @add-node="(type, label) => graph.addNode(type, label)"
         @undo="graph.handleUndo"
         @redo="graph.handleRedo"
+        @delete-selection="graph.handleDeleteSelection"
         @auto-layout="graph.handleAutoLayout"
         @zoom-out="vueFlow.zoomOut({ duration: 180 })"
         @zoom-in="vueFlow.zoomIn({ duration: 180 })"

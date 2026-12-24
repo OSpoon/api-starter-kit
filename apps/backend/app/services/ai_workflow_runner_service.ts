@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 
-import db from '@adonisjs/lucid/services/db'
 import {
   Annotation,
   Command,
@@ -18,14 +17,20 @@ import {
   redactAiAgentSensitiveValue,
 } from '#ai/core/ai_agent_sensitive_data'
 import { createConfiguredAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
+import {
+  createWorkflowToolDescriptorLoader,
+  prepareWorkflowToolArgs,
+} from '#ai/registry/ai_workflow_tool_adapters'
 import type AiWorkflow from '#models/ai_workflow'
 import type { WorkflowGraph, WorkflowInputField, WorkflowNode } from '#models/ai_workflow'
 import AiWorkflowRun, { type WorkflowTraceEntry } from '#models/ai_workflow_run'
 import AiWorkflowVersion from '#models/ai_workflow_version'
 import {
+  advanceWorkflowLoop,
   applyStartInputSchema,
   evaluateCondition,
   interpolateTemplate,
+  parseWorkflowJson,
   renderJsonTemplate,
 } from '#services/ai_workflow_expressions'
 import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
@@ -368,98 +373,19 @@ const INTERNAL_AGENT_ONLY_TOOLS = new Set([
   'run_ai_workflow',
 ])
 
-const BUILTIN_TOOL_META: Record<string, { label: string; description: string }> = {
-  search_knowledge_catalog: {
-    label: '查找知识文档',
-    description: '根据问题查找当前会话可访问的候选知识文档，供后续选择并检索正文。',
-  },
-  search_knowledge: {
-    label: '检索文档内容',
-    description: '在已选知识文档中检索与问题相关的正文片段，作为回答依据。',
-  },
-  read_pdf_attachment: {
-    label: '读取 PDF 附件',
-    description: '读取当前会话中用户已授权的 PDF，需要配置 MinerU。',
-  },
-}
-
 export async function listAvailableWorkflowTools(userId: number) {
-  const [tools, docs] = await Promise.all([
-    createConfiguredAiAgentTools({
-      userId,
-      conversationId: 0,
-      agentRunId: `wf-catalog-${randomUUID()}`,
-      capabilityMode: 'full',
-    }),
-    db
-      .from('knowledge_documents')
-      .select('id', 'title')
-      .orderBy('updated_at', 'desc')
-      .limit(50)
-      .catch(() => [] as Array<{ id: number; title: string }>),
-  ])
+  const tools = await createConfiguredAiAgentTools({
+    userId,
+    conversationId: 0,
+    agentRunId: `wf-catalog-${randomUUID()}`,
+    capabilityMode: 'full',
+    workflowRun: true,
+  })
+  const describeTool = createWorkflowToolDescriptorLoader()
 
-  const docOptions = docs.map((doc) => ({ value: doc.id, label: doc.title }))
-
-  return tools
-    .filter((tool) => !INTERNAL_AGENT_ONLY_TOOLS.has(tool.name))
-    .map((tool) => {
-      const builtin = BUILTIN_TOOL_META[tool.name]
-      let parameters = tool.parameters as Record<string, unknown>
-
-      if (tool.name === 'search_knowledge_catalog') {
-        parameters = {
-          type: 'object',
-          required: ['query'],
-          properties: {
-            query: {
-              type: 'string',
-              title: '检索关键词',
-              description: '输入要查找的问题或关键词，可点击下方变量引用上游内容',
-              default: '{{prompt}}',
-            },
-            limit: {
-              type: 'integer',
-              title: '返回条数',
-              description: '最多返回几篇候选文档，例如 5',
-              default: 5,
-            },
-          },
-        }
-      } else if (tool.name === 'search_knowledge') {
-        parameters = {
-          type: 'object',
-          required: ['query'],
-          properties: {
-            query: {
-              type: 'string',
-              title: '检索关键词',
-              description: '输入要检索正文的问题或关键词',
-              default: '{{prompt}}',
-            },
-            documentIds: {
-              type: 'array',
-              title: '选择知识文档（可选）',
-              description: '点选要检索的知识文档；不选时自动按关键词查找匹配文档',
-              options: docOptions,
-            },
-            limit: {
-              type: 'integer',
-              title: '返回片段数',
-              description: '最多返回几段正文摘录，例如 5',
-              default: 5,
-            },
-          },
-        }
-      }
-
-      return {
-        name: tool.name,
-        label: builtin?.label ?? tool.label ?? tool.name,
-        description: builtin?.description ?? tool.description,
-        parameters,
-      }
-    })
+  return Promise.all(
+    tools.filter((tool) => !INTERNAL_AGENT_ONLY_TOOLS.has(tool.name)).map(describeTool)
+  )
 }
 
 export type WorkflowNodeEvent =
@@ -573,7 +499,7 @@ function buildCompiledGraph(
 
       let nodeInput: unknown = mergedVars
       let nodeOutput: unknown = null
-      const nextVars: Record<string, unknown> = {}
+      const nextVars: Record<string, unknown> = { [`${node.id}_failed`]: false }
       let tokenUsage: { promptTokens: number; completionTokens: number; totalTokens: number } = {
         promptTokens: 0,
         completionTokens: 0,
@@ -612,8 +538,8 @@ function buildCompiledGraph(
             ...(modelOverride ? { model: modelOverride } : {}),
           }
           const { value: llmResult, retries } = await runWithRetry(
-            () =>
-              invokeConfiguredLlm({
+            async () => {
+              const result = await invokeConfiguredLlm({
                 prompt: renderedPrompt,
                 systemPrompt: renderedSystem,
                 model: modelOverride,
@@ -621,18 +547,26 @@ function buildCompiledGraph(
                 responseFormat,
                 timeoutMs: timeoutMs || undefined,
                 signal,
-              }),
+              })
+              return {
+                ...result,
+                value:
+                  responseFormat === 'json'
+                    ? parseWorkflowJson(result.content, node.data?.outputSchema)
+                    : result.content,
+              }
+            },
             { retryCount, signal }
           )
           retriesUsed = retries
           tokenUsage = llmResult.usage
-          nodeOutput = llmResult.content
-          nextVars[node.id] = llmResult.content
-          nextVars.lastOutput = llmResult.content
+          nodeOutput = llmResult.value
+          nextVars[node.id] = llmResult.value
+          nextVars.lastOutput = llmResult.value
           const outputKey =
             typeof node.data?.outputKey === 'string' ? node.data.outputKey.trim() : ''
           if (outputKey) {
-            nextVars[outputKey] = llmResult.content
+            nextVars[outputKey] = llmResult.value
           }
         } else if (node.type === 'tool') {
           const toolName = typeof node.data?.toolName === 'string' ? node.data.toolName.trim() : ''
@@ -647,16 +581,6 @@ function buildCompiledGraph(
               throw new Error(`工具「${toolName || label}」的参数模板必须为 JSON 对象`)
             }
           }
-          if (
-            (toolName === 'search_knowledge_catalog' || toolName === 'search_knowledge') &&
-            !parsedArgs.query
-          ) {
-            const fallbackQuery =
-              (typeof mergedVars.prompt === 'string' && mergedVars.prompt.trim()) ||
-              (typeof mergedVars.lastOutput === 'string' && mergedVars.lastOutput.trim()) ||
-              ''
-            if (fallbackQuery) parsedArgs.query = fallbackQuery
-          }
           nodeInput = { toolName, args: parsedArgs }
           const toolTimeoutMs = timeoutMs > 0 ? timeoutMs : DEFAULT_TOOL_TIMEOUT_MS
 
@@ -669,52 +593,35 @@ function buildCompiledGraph(
                     conversationId: 0,
                     agentRunId: `wf-run-${randomUUID()}`,
                     capabilityMode: 'full',
+                    workflowRun: true,
                   })
                   const matched = tools.find((item) => item.name === toolName)
                   if (!matched) {
                     throw new Error(`未找到已启用工具「${toolName}」`)
                   }
-                  if (toolName === 'search_knowledge') {
-                    const catalogTool = tools.find(
-                      (item) => item.name === 'search_knowledge_catalog'
-                    )
-                    if (
-                      catalogTool &&
-                      typeof parsedArgs.query === 'string' &&
-                      parsedArgs.query.trim()
-                    ) {
-                      const catalogResult = await catalogTool.execute(
-                        `wf-call-${randomUUID()}`,
-                        {
-                          query: parsedArgs.query,
-                          limit: typeof parsedArgs.limit === 'number' ? parsedArgs.limit : 5,
-                        },
-                        toolSignal
-                      )
-                      const hasDocIds =
-                        Array.isArray(parsedArgs.documentIds) && parsedArgs.documentIds.length > 0
-                      if (!hasDocIds) {
-                        const details = catalogResult.details as
-                          | { sources?: Array<{ documentId?: unknown }> }
-                          | undefined
-                        const ids = (details?.sources ?? [])
-                          .map((s) => Number(s.documentId))
-                          .filter((id) => Number.isSafeInteger(id) && id > 0)
-                        if (ids.length > 0) {
-                          parsedArgs.documentIds = ids
-                        }
-                      }
-                    }
-                  }
+                  const toolArgs = await prepareWorkflowToolArgs({
+                    toolName,
+                    args: parsedArgs,
+                    variables: mergedVars,
+                    tools,
+                    signal: toolSignal,
+                  })
                   const toolResult = await matched.execute(
                     `wf-call-${randomUUID()}`,
-                    parsedArgs,
+                    toolArgs,
                     toolSignal
                   )
                   const textOutput = toolResult.content
                     .filter((part): part is { type: 'text'; text: string } => part.type === 'text')
                     .map((part) => part.text)
                     .join('\n')
+                  if (node.data?.outputSource === 'details') {
+                    const details = toolResult.details as
+                      | { error?: unknown; message?: unknown }
+                      | undefined
+                    if (details?.error) throw new Error(String(details.message ?? details.error))
+                    return toolResult.details
+                  }
                   return textOutput || toolResult.details
                 },
                 {
@@ -754,6 +661,21 @@ function buildCompiledGraph(
           if (outputKey) {
             nextVars[outputKey] = nodeOutput
           }
+        } else if (node.type === 'loop') {
+          const counterKey = `${node.id}_iteration`
+          const loop = advanceWorkflowLoop(state.variables[counterKey], node.data?.maxIterations)
+          nodeInput = { maxIterations: node.data?.maxIterations ?? 3 }
+          nodeOutput = loop
+          nextVars[counterKey] = loop.iteration
+          nextVars[`${node.id}_passed`] = loop.passed
+          const outputKey =
+            typeof node.data?.outputKey === 'string' ? node.data.outputKey.trim() : ''
+          if (outputKey) nextVars[outputKey] = loop.iteration
+        } else if (node.type === 'fail') {
+          throw new Error(
+            interpolateTemplate(String(node.data?.message || '{{lastError}}'), mergedVars) ||
+              '工作流执行失败'
+          )
         } else if (node.type === 'condition') {
           const expression = typeof node.data?.expression === 'string' ? node.data.expression : ''
           const passed = evaluateCondition(expression, mergedVars)
@@ -860,7 +782,7 @@ function buildCompiledGraph(
       continue
     }
 
-    if (node.type === 'condition') {
+    if (node.type === 'condition' || node.type === 'loop') {
       builder.addConditionalEdges(node.id as '__start__', (state: WorkflowState) => {
         if (state.suspendedNodeId) return END
         const passed = Boolean(state.variables[`${node.id}_passed`])
@@ -1062,9 +984,17 @@ async function executeWorkflowRun(
           totalTokens: 0,
         }
 
+    const loopBudget = graph.nodes.reduce((sum, node) => {
+      if (node.type !== 'loop') return sum
+      const max = Number(node.data?.maxIterations ?? 3)
+      return sum + (Number.isSafeInteger(max) && max > 0 ? Math.min(max, 10) : 3)
+    }, 0)
+    // Scale past 25 only when the graph declares bounded loop nodes; cap at 250 against accidental cycles.
+    const recursionLimit = Math.min(250, Math.max(25, graph.nodes.length * (1 + loopBudget)))
+
     const result = (await compiled.invoke(invokeInput, {
       configurable: { thread_id: threadId },
-      recursionLimit: 25,
+      recursionLimit,
     })) as WorkflowState & {
       __interrupt__?: Array<{ value?: ConfirmInterruptPayload }>
     }

@@ -602,6 +602,7 @@ export class AiWorkflowSchema extends BaseModel {
     'description',
     'graph',
     'id',
+    'isBuiltin',
     'name',
     'publishedAt',
     'publishedGraph',
@@ -625,6 +626,8 @@ export class AiWorkflowSchema extends BaseModel {
   @column({ isPrimary: true })
   declare id: number
   @column()
+  declare isBuiltin: boolean
+  @column()
   declare name: string
   @column.dateTime()
   declare publishedAt: DateTime | null
@@ -637,7 +640,7 @@ export class AiWorkflowSchema extends BaseModel {
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
   @column()
-  declare userId: number
+  declare userId: number | null
   @column()
   declare version: number
 }

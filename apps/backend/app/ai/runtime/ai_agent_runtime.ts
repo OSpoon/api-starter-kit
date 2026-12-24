@@ -103,13 +103,21 @@ export async function createAiAgentRuntime(
       : AiWorkflow.query()
           .where('status', 'enabled')
           .whereNull('deleted_at')
-          .select('code', 'name', 'description')
+          .orderBy('updated_at', 'desc')
+          .limit(20)
+          .select('code', 'name', 'description', 'graph', 'published_graph')
           .then((rows) =>
-            rows.map((wf) => ({
-              code: wf.code,
-              name: wf.name,
-              description: wf.description ?? '',
-            }))
+            rows.map((wf) => {
+              const rawSchema = (wf.publishedGraph ?? wf.graph)?.nodes?.find(
+                (node) => node.type === 'start'
+              )?.data?.inputSchema
+              return {
+                code: wf.code,
+                name: wf.name,
+                description: wf.description ?? '',
+                inputSchema: Array.isArray(rawSchema) ? rawSchema : [],
+              }
+            })
           ),
     getAiAgentModelConfig(),
   ])
@@ -135,7 +143,8 @@ export async function createAiAgentRuntime(
       availableSkills,
       input.finalResponseOnly,
       selectedSkills,
-      selectedWorkflows
+      selectedWorkflows,
+      availableWorkflows
     ),
     tools: async (emit: (event: AgentEvent) => void) =>
       createConfiguredAiAgentTools({

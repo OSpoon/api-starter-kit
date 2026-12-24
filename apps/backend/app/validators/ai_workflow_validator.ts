@@ -2,7 +2,17 @@ import vine from '@vinejs/vine'
 
 const nodeSchema = vine.object({
   id: vine.string().trim().minLength(1).maxLength(120),
-  type: vine.enum(['start', 'llm', 'tool', 'transform', 'condition', 'confirm', 'end']),
+  type: vine.enum([
+    'start',
+    'llm',
+    'tool',
+    'transform',
+    'condition',
+    'loop',
+    'fail',
+    'confirm',
+    'end',
+  ]),
   label: vine.string().trim().maxLength(120).optional(),
   position: vine.object({
     x: vine.number(),

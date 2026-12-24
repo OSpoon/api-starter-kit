@@ -39,30 +39,37 @@ const { t } = useI18n()
 
 <template>
   <div
-    v-if="menu.open"
+    v-if="
+      menu.open &&
+      !(menu.kind === 'node' && menu.nodeType === 'start') &&
+      (canManage || menu.kind === 'pane')
+    "
     class="absolute z-30 w-52 rounded-xl border bg-popover/95 p-1.5 text-popover-foreground shadow-xl backdrop-blur"
     :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
     @click.stop
   >
     <template v-if="menu.kind === 'pane'">
-      <div class="px-2 py-1 text-[11px] font-medium text-muted-foreground">
-        {{ t('ai_workflows.canvas.add_node_here') }}
-      </div>
-      <button
-        v-for="item in nodeMenuItems"
-        :key="item.type"
-        type="button"
-        class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-accent hover:text-accent-foreground"
-        @click="emit('addNode', item.type, item.label, menu.flowPosition)"
-      >
-        <component :is="item.icon" class="size-3.5 text-muted-foreground" />
-        <span>{{ item.label }}</span>
-      </button>
-      <div class="my-1 border-t" />
+      <template v-if="canManage">
+        <div class="px-2 py-1 text-[11px] font-medium text-muted-foreground">
+          {{ t('ai_workflows.canvas.add_node_here') }}
+        </div>
+        <button
+          v-for="item in nodeMenuItems"
+          :key="item.type"
+          type="button"
+          class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-accent hover:text-accent-foreground"
+          @click="emit('addNode', item.type, item.label, menu.flowPosition)"
+        >
+          <component :is="item.icon" class="size-3.5 text-muted-foreground" />
+          <span>{{ item.label }}</span>
+        </button>
+        <div class="my-1 border-t" />
+      </template>
       <div class="px-2 py-1 text-[11px] font-medium text-muted-foreground">
         {{ t('ai_workflows.canvas.canvas_actions') }}
       </div>
       <button
+        v-if="canManage"
         type="button"
         class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-accent hover:text-accent-foreground"
         @click="emit('autoLayout')"

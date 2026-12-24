@@ -7,6 +7,8 @@ export type WorkflowNodeType =
   | 'tool'
   | 'transform'
   | 'condition'
+  | 'loop'
+  | 'fail'
   | 'confirm'
   | 'end'
 
@@ -50,7 +52,10 @@ export default class AiWorkflow extends BaseModel {
   declare id: number
 
   @column()
-  declare userId: number
+  declare userId: number | null
+
+  @column()
+  declare isBuiltin: boolean
 
   @column()
   declare code: string

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@api-starter-kit/ui/button'
+import CodeEditor from '@api-starter-kit/ui/common/CodeEditor.vue'
 import ConfirmDialog from '@api-starter-kit/ui/common/ConfirmDialog.vue'
 import {
   Dialog,
@@ -13,6 +14,7 @@ import { Input } from '@api-starter-kit/ui/input'
 import { Label } from '@api-starter-kit/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@api-starter-kit/ui/select'
 import { Textarea } from '@api-starter-kit/ui/textarea'
+import { json } from '@codemirror/lang-json'
 import { Play, Rocket } from '@lucide/vue'
 import type { Node } from '@vue-flow/core'
 import { computed, ref, watch } from 'vue'
@@ -20,7 +22,7 @@ import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
 import type { WorkflowInputField } from '../api'
-import type { ExpandableNodeField } from '../composables/workflowGraphUtils'
+import { type ExpandableNodeField, formatWorkflowJson } from '../composables/workflowGraphUtils'
 import type { WorkflowNodeCardData } from './WorkflowNodeCard.vue'
 
 const props = defineProps<{
@@ -53,11 +55,20 @@ const runTestExtraJson = ref('')
 const customFieldValues = ref<Record<string, string>>({})
 const publishNote = ref('')
 
+const expandedFieldIsJson = computed(
+  () =>
+    props.expandedEditorField === 'argsTemplate' ||
+    (props.expandedEditorField === 'template' &&
+      props.expandedEditorNode?.data?.outputFormat === 'json')
+)
+const editorExtensions = computed(() => (expandedFieldIsJson.value ? [json()] : []))
+
 const expandedFieldValue = computed(() => {
   const data = props.expandedEditorNode?.data
   if (!data) return ''
   const raw = data[props.expandedEditorField]
-  return typeof raw === 'string' ? raw : ''
+  const value = typeof raw === 'string' ? raw : ''
+  return expandedFieldIsJson.value ? formatWorkflowJson(value) : value
 })
 
 watch(
@@ -122,7 +133,13 @@ function handleRunSubmit() {
           {{ expandedEditorNode?.data?.label ?? t('ai_workflows.canvas.prompt_editor_title') }}
         </DialogTitle>
         <DialogDescription>
-          {{ t('ai_workflows.canvas.node_prompt_placeholder') }}
+          {{
+            t(
+              expandedFieldIsJson
+                ? 'ai_workflows.canvas.json_editor_description'
+                : 'ai_workflows.canvas.node_prompt_placeholder'
+            )
+          }}
         </DialogDescription>
       </DialogHeader>
       <div v-if="expandedEditorNode?.data" class="space-y-3 py-2">
@@ -147,14 +164,17 @@ function handleRunSubmit() {
             {{ `\{\{${v}\}\}` }}
           </button>
         </div>
-        <Textarea
-          :model-value="expandedFieldValue"
-          rows="12"
-          class="font-mono text-sm leading-relaxed"
-          @update:model-value="
-            emit('updateNodeField', expandedEditorNode.id, expandedEditorField, String($event))
-          "
-        />
+        <div class="h-[min(55vh,480px)] overflow-hidden rounded-md border">
+          <CodeEditor
+            :model-value="expandedFieldValue"
+            :extensions="editorExtensions"
+            :readonly="running"
+            :aria-label="expandedEditorNode.data.label"
+            @update:model-value="
+              emit('updateNodeField', expandedEditorNode.id, expandedEditorField, String($event))
+            "
+          />
+        </div>
       </div>
       <DialogFooter>
         <Button type="button" @click="emit('closeFieldEditor')">

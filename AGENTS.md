@@ -223,8 +223,13 @@ Read the closest application `AGENTS.md` for implementation requirements:
 - Use the existing tool, query, and action registries. Do not create parallel
   AI clients, routes, orchestration loops, or registries.
 - Do not use keyword/substring/regex matching for natural-language intent. Do
-  not generate or execute free-form SQL; reads use registered query templates
-  with server-side authorization, scope, limits, redaction, and audit.
+  not generate or execute free-form SQL against the main application database.
+  Other reads use registered query templates with server-side authorization,
+  scope, limits, redaction, and audit. The sole SQL-generation exception is
+  configured external read-only NL2SQL data sources through registered workflow
+  tools and the shared execution service, which must enforce authorization,
+  read-only AST validation, schema/table scope, timeouts, result limits, redaction,
+  and audit independently of the canvas. Remove this exception if NL2SQL is retired.
 - AI must not directly execute destructive or security-sensitive mutations.
   Use persisted proposals and the shared confirmation flow; revalidate
   ownership, authorization, expiry, and current target state before execution.

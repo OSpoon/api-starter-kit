@@ -32,11 +32,18 @@ test.group('AI agent prompt', () => {
       'Skip generic follow-up offers and suggestions outside enabled capabilities'
     )
     assert.include(prompt, "Don't pretend to be human")
-    assert.include(prompt, 'prefer the knowledge base for project documentation')
-    assert.include(prompt, 'use another enabled source that directly addresses the request')
     assert.include(
       prompt,
-      'Use available OpenAPI operations for current application records, permissions, server health, and resource metrics; use other enabled tools only for their documented source domains'
+      "Choose the enabled capability that best matches the user's intent based on its registered description"
+    )
+    assert.include(prompt, 'published workflows in <available-workflows>')
+    assert.include(
+      prompt,
+      'available OpenAPI operations for live records, permissions, health, and metrics'
+    )
+    assert.include(
+      prompt,
+      'invoke it directly without calling unrelated tools before or alongside it'
     )
     assert.notInclude(prompt, 'Pass template codes as templateCode values, never as tool names')
     assert.include(
@@ -162,5 +169,30 @@ test.group('AI agent prompt', () => {
     assert.include(prompt, '<selected-skills>["archify"]</selected-skills>')
     assert.include(prompt, 'The user explicitly selected these enabled skills with @mentions')
     assert.include(prompt, 'load each selected skill with load_agent_skill')
+  })
+
+  test('advertises published workflows as untrusted metadata with inputSchema', ({ assert }) => {
+    const prompt = createAiAgentSystemPrompt(
+      undefined,
+      '',
+      'full',
+      [],
+      false,
+      [],
+      [],
+      [
+        {
+          code: 'demo-flow',
+          name: 'Demo Flow',
+          description: 'Run a demo task.',
+          inputSchema: [{ key: 'question', label: '问题', type: 'string', required: true }],
+        },
+      ]
+    )
+
+    assert.include(prompt, '<available-workflows>')
+    assert.include(prompt, '"code":"demo-flow"')
+    assert.include(prompt, '"inputSchema":[{"key":"question"')
+    assert.include(prompt, 'do not assume field names')
   })
 })

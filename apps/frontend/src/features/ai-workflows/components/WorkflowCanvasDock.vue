@@ -17,6 +17,7 @@ import {
   Redo2,
   Rocket,
   Save,
+  Trash2,
   Undo2,
   ZoomIn,
   ZoomOut,
@@ -38,12 +39,14 @@ defineProps<{
   hasUnpublishedChanges: boolean
   canUndo: boolean
   canRedo: boolean
+  canDelete: boolean
 }>()
 
 const emit = defineEmits<{
   addNode: [type: WorkflowNodeType, label: string]
   undo: []
   redo: []
+  deleteSelection: []
   autoLayout: []
   zoomOut: []
   zoomIn: []
@@ -116,9 +119,24 @@ const { t } = useI18n()
       <Redo2 class="size-4" />
     </Button>
 
+    <Button
+      v-if="canManage && canDelete"
+      type="button"
+      size="icon"
+      variant="ghost"
+      class="size-8 rounded-full text-destructive"
+      :disabled="running"
+      :title="t('ai_workflows.canvas.delete_selection')"
+      :aria-label="t('ai_workflows.canvas.delete_selection')"
+      @click="emit('deleteSelection')"
+    >
+      <Trash2 class="size-4" />
+    </Button>
+
     <div class="mx-0.5 h-4 w-px bg-border" />
 
     <Button
+      v-if="canManage"
       type="button"
       size="icon"
       variant="ghost"

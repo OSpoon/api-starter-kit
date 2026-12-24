@@ -21,6 +21,7 @@ import {
   DEFAULT_EDGE_STYLE,
   type ExpandableNodeField,
   findNonOverlappingPosition,
+  isWorkflowConnectionValid,
   mapWorkflowEdgesToFlow,
   mapWorkflowNodesToFlow,
   refreshUpstreamVariables,
@@ -34,7 +35,7 @@ type GraphSnapshot = {
 
 type VueFlowBindings = Pick<
   ReturnType<typeof useVueFlow>,
-  'addEdges' | 'fitView' | 'getSelectedEdges' | 'getSelectedNodes' | 'toObject'
+  'addEdges' | 'fitView' | 'getNodes' | 'getSelectedEdges' | 'getSelectedNodes' | 'toObject'
 >
 
 export type UseWorkflowCanvasGraphOptions = {
@@ -65,6 +66,14 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
   const redoStack = shallowRef<GraphSnapshot[]>([])
   const isDirty = ref(false)
   const saving = ref(false)
+
+  function canEdit() {
+    return options.canManage() && !options.isRunning()
+  }
+
+  function isValidConnection(connection: Connection) {
+    return canEdit() && isWorkflowConnectionValid(connection, nodes.value, edges.value)
+  }
 
   const callbacks = {
     onChange: handleNodeFieldChange,
@@ -108,6 +117,7 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
   }
 
   function handleUndo() {
+    if (!canEdit()) return
     const prev = undoStack.value.pop()
     if (!prev) return
     redoStack.value.push(captureSnapshot())
@@ -115,6 +125,7 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
   }
 
   function handleRedo() {
+    if (!canEdit()) return
     const next = redoStack.value.pop()
     if (!next) return
     undoStack.value.push(captureSnapshot())
@@ -150,6 +161,12 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
   }
 
   function handleNodeFieldChange(nodeId: string, patch: Partial<WorkflowNodeCardData>) {
+    if (!canEdit()) return
+    if (
+      Object.keys(patch).every((key) => key === 'formValid') &&
+      (nodes.value.find((node) => node.id === nodeId)?.data?.formValid ?? true) === patch.formValid
+    )
+      return
     const updated = nodes.value.map((node) => {
       if (node.id !== nodeId || !node.data) return node
       return {
@@ -162,10 +179,11 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
       }
     })
     nodes.value = refreshUpstreamVariables(updated, edges.value)
-    isDirty.value = true
+    if (Object.keys(patch).some((key) => key !== 'formValid')) isDirty.value = true
   }
 
   function handleConnect(connection: Connection) {
+    if (!isValidConnection(connection)) return
     pushHistory()
     const label =
       connection.sourceHandle === 'true'
@@ -179,7 +197,7 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
       {
         ...connection,
         id: `e-${connection.source}-${connection.sourceHandle ?? 'out'}-${connection.target}-${Date.now()}`,
-        type: 'default',
+        type: 'workflow',
         style:
           connection.sourceHandle === 'error'
             ? { stroke: 'var(--destructive)', strokeWidth: 1.75, strokeDasharray: '4 4' }
@@ -194,6 +212,7 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
   }
 
   function addNode(type: WorkflowNodeType, label: string, position?: { x: number; y: number }) {
+    if (!canEdit()) return
     pushHistory()
     const id = `${type}-${Date.now()}`
     let nextPosition: { x: number; y: number }
@@ -227,6 +246,10 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
           model: '',
           temperature: '',
           responseFormat: 'text',
+          outputSchema: '',
+          outputSource: 'text',
+          maxIterations: '3',
+          message: '{{lastError}}',
           outputKey: '',
           toolName: '',
           argsTemplate: '',
@@ -251,6 +274,7 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
   }
 
   function handleDuplicateNode(nodeId: string) {
+    if (!canEdit()) return
     const target = nodes.value.find((n) => n.id === nodeId)
     if (!target?.data || target.data.nodeType === 'start') return
     pushHistory()
@@ -279,6 +303,7 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
   }
 
   function handleDeleteNode(nodeId: string) {
+    if (!canEdit()) return
     const target = nodes.value.find((n) => n.id === nodeId)
     if (target?.data?.nodeType === 'start') return
     pushHistory()
@@ -290,6 +315,7 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
   }
 
   function handleDeleteEdge(edgeId: string) {
+    if (!canEdit()) return
     pushHistory()
     const nextEdges = edges.value.filter((edge) => edge.id !== edgeId)
     edges.value = nextEdges
@@ -297,9 +323,35 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
     options.onCloseContextMenu()
   }
 
-  function handleAutoLayout() {
+  function handleDeleteSelection() {
+    if (!canEdit()) return
+    const nodeIds = new Set(
+      options.vueFlow.getSelectedNodes.value
+        .filter((node) => node.data?.nodeType !== 'start')
+        .map((node) => node.id)
+    )
+    const edgeIds = new Set(options.vueFlow.getSelectedEdges.value.map((edge) => edge.id))
+    if (!nodeIds.size && !edgeIds.size) return
     pushHistory()
-    const nextPos = computeAutoLayoutPositions(nodes.value, edges.value)
+    const nextEdges = edges.value.filter(
+      (edge) => !edgeIds.has(edge.id) && !nodeIds.has(edge.source) && !nodeIds.has(edge.target)
+    )
+    edges.value = nextEdges
+    nodes.value = refreshUpstreamVariables(
+      nodes.value.filter((node) => !nodeIds.has(node.id)),
+      nextEdges
+    )
+    options.onCloseContextMenu()
+  }
+
+  function handleNodeDragStart() {
+    if (canEdit()) pushHistory()
+  }
+
+  function handleAutoLayout() {
+    if (!canEdit()) return
+    pushHistory()
+    const nextPos = computeAutoLayoutPositions(options.vueFlow.getNodes.value, edges.value)
     nodes.value = nodes.value.map((node) => ({
       ...node,
       position: nextPos.get(node.id) ?? node.position,
@@ -328,9 +380,21 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
     for (const node of currentNodes) {
       const data = node.data
       if (!data) continue
+      if (data.formValid === false) {
+        errors.set(node.id, t('ai_workflows.canvas.validation_node_form'))
+        continue
+      }
       if (data.nodeType !== 'start' && !incomingTargets.has(node.id)) {
         errors.set(node.id, t('ai_workflows.canvas.validation_orphan_node'))
         continue
+      }
+      if (data.nodeType === 'llm' && data.outputSchema?.trim()) {
+        try {
+          const schema: unknown = JSON.parse(data.outputSchema)
+          if (!schema || typeof schema !== 'object' || Array.isArray(schema)) throw new Error()
+        } catch {
+          errors.set(node.id, t('ai_workflows.canvas.validation_output_schema'))
+        }
       }
       if (data.nodeType === 'llm' && !data.prompt?.trim()) {
         errors.set(node.id, t('ai_workflows.canvas.validation_prompt_required'))
@@ -353,6 +417,11 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
           } catch {
             errors.set(node.id, t('ai_workflows.canvas.validation_transform_json'))
           }
+        }
+      } else if (data.nodeType === 'loop') {
+        const limit = Number(data.maxIterations ?? 3)
+        if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) {
+          errors.set(node.id, t('ai_workflows.canvas.validation_loop_limit'))
         }
       } else if (data.nodeType === 'condition' && !data.expression?.trim()) {
         errors.set(node.id, t('ai_workflows.canvas.validation_expression_required'))
@@ -383,6 +452,7 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
   }
 
   async function handleSave(skipValidation = false) {
+    if (!canEdit()) return
     if (!options.workflow.value) return
     if (!skipValidation && !validateWorkflowGraph()) return
     saving.value = true
@@ -416,6 +486,7 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
   }
 
   async function handleImportJsonFile(event: Event) {
+    if (!canEdit()) return
     const input = event.target as HTMLInputElement
     const file = input.files?.[0]
     input.value = ''
@@ -479,16 +550,9 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
     }
 
     if (event.key === 'Delete' || event.key === 'Backspace') {
-      if (!options.canManage()) return
-      const selectedNodes = options.vueFlow.getSelectedNodes.value.filter(
-        (n) => n.data?.nodeType !== 'start'
-      )
-      const selectedEdges = options.vueFlow.getSelectedEdges.value
-      if (selectedNodes.length || selectedEdges.length) {
-        event.preventDefault()
-        for (const n of selectedNodes) handleDeleteNode(n.id)
-        for (const e of selectedEdges) handleDeleteEdge(e.id)
-      }
+      if (!canEdit()) return
+      event.preventDefault()
+      handleDeleteSelection()
     }
   })
 
@@ -502,6 +566,9 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
     loadGraphFromWorkflow,
     handleNodeFieldChange,
     handleConnect,
+    isValidConnection,
+    handleDeleteSelection,
+    handleNodeDragStart,
     addNode,
     handleDuplicateNode,
     handleDeleteNode,
