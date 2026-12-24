@@ -4,6 +4,7 @@ import { isAbsolute } from 'node:path'
 import encryption from '@adonisjs/core/services/encryption'
 import db from '@adonisjs/lucid/services/db'
 
+import { closeAllAiAgentMcpClients, invalidateAiAgentMcpClient } from '#ai/agent/mcp/mcp_client'
 import { builtInAiAgentToolNames } from '#ai/core/ai_agent_tool_catalog'
 import AiAgentConfiguration, {
   type AiAgentMcpServerConfiguration,
@@ -335,7 +336,7 @@ export async function getAiAgentMcpConfiguration() {
 export async function replaceAiAgentMcpConfiguration(
   entries: Record<string, AiAgentMcpProcessConfiguration>
 ) {
-  return mutateMcpServers((servers) => {
+  const result = await mutateMcpServers((servers) => {
     const now = new Date().toISOString()
     const next: Record<string, AiAgentMcpServerConfiguration> = {}
     for (const [name, input] of Object.entries(entries)) {
@@ -437,16 +438,20 @@ export async function replaceAiAgentMcpConfiguration(
       .map((name) => ({ name, ...next[name]! }))
       .map(serializeAiAgentMcpServer)
   })
+  await closeAllAiAgentMcpClients()
+  return result
 }
 
 export async function updateAiAgentMcpServer(id: string, input: { enabled: boolean }) {
-  return mutateMcpServers((servers) => {
+  const result = await mutateMcpServers((servers) => {
     const server = serverFromConfiguration(servers, id)
     const configuration = servers[server.name]!
     configuration.enabled = input.enabled
     configuration.updatedAt = new Date().toISOString()
     return serializeAiAgentMcpServer(serverFromConfiguration(servers, id))
   })
+  await invalidateAiAgentMcpClient(id)
+  return result
 }
 
 export async function getAiAgentMcpServer(id: string) {

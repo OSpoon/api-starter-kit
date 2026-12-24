@@ -68,6 +68,7 @@ export type ScannedRoutes = {
     'ai_chat_messages.show_message_image': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'messageId': ParamValue} }
     'ai_chat_messages.steer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat_messages.follow_up': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_chat_messages.respond_extension_ui': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'requestId': ParamValue} }
     'ai_chat_confirmation.confirm_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'ai_chat_confirmation.cancel_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'ai_chat_confirmation.confirm_ai_agent_action_stream': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
@@ -85,6 +86,7 @@ export type ScannedRoutes = {
     'integrations.ai_chat.ai_chat_messages.show_message_image': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'messageId': ParamValue} }
     'integrations.ai_chat.ai_chat_messages.steer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'integrations.ai_chat.ai_chat_messages.follow_up': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'integrations.ai_chat.ai_chat_messages.respond_extension_ui': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'requestId': ParamValue} }
     'integrations.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'integrations.ai_chat.ai_chat_confirmation.cancel_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'integrations.ai_chat.ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -100,6 +102,7 @@ export type ScannedRoutes = {
     'embed.ai_chat.ai_chat_messages.show_message_image': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'messageId': ParamValue} }
     'embed.ai_chat.ai_chat_messages.steer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat_messages.follow_up': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'embed.ai_chat.ai_chat_messages.respond_extension_ui': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'requestId': ParamValue} }
     'embed.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'embed.ai_chat.ai_chat_confirmation.cancel_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'embed.ai_chat.ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -325,6 +328,7 @@ export type ScannedRoutes = {
     'ai_chat_messages.stop_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat_messages.steer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat_messages.follow_up': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_chat_messages.respond_extension_ui': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'requestId': ParamValue} }
     'ai_chat_confirmation.confirm_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'ai_chat_confirmation.cancel_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'ai_chat_confirmation.confirm_ai_agent_action_stream': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
@@ -336,6 +340,7 @@ export type ScannedRoutes = {
     'integrations.ai_chat.ai_chat_messages.stop_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'integrations.ai_chat.ai_chat_messages.steer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'integrations.ai_chat.ai_chat_messages.follow_up': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'integrations.ai_chat.ai_chat_messages.respond_extension_ui': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'requestId': ParamValue} }
     'integrations.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'integrations.ai_chat.ai_chat_confirmation.cancel_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'embed.ai_chat.ai_chat.store': { paramsTuple?: []; params?: {} }
@@ -345,6 +350,7 @@ export type ScannedRoutes = {
     'embed.ai_chat.ai_chat_messages.stop_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat_messages.steer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat_messages.follow_up': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'embed.ai_chat.ai_chat_messages.respond_extension_ui': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'requestId': ParamValue} }
     'embed.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'embed.ai_chat.ai_chat_confirmation.cancel_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'llm-config.legacy.test': { paramsTuple?: []; params?: {} }

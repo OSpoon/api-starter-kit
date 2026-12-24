@@ -36,10 +36,11 @@ export class AiAgentPiExtensionPackageOperationError extends Error {
   code = 'E_PI_PACKAGE_OPERATION'
   status = 502
 
-  constructor(operation: 'install' | 'remove', cause?: unknown) {
+  constructor(operation: 'install' | 'remove' | 'update', cause?: unknown) {
+    const label = operation === 'install' ? '安装' : operation === 'remove' ? '移除' : '更新'
     const detail =
       cause instanceof Error && cause.message.trim() ? cause.message.trim() : '未知错误'
-    super(`Pi 扩展包${operation === 'install' ? '安装' : '移除'}失败（${detail}）`)
+    super(`Pi 扩展包${label}失败（${detail}）`)
     this.name = 'AiAgentPiExtensionPackageOperationError'
   }
 }
@@ -118,16 +119,18 @@ function serializePackageMutation<T>(operation: () => Promise<T>) {
   return result
 }
 
-async function runPiPackageOperation(operation: 'install' | 'remove', source: string) {
+async function runPiPackageOperation(operation: 'install' | 'remove' | 'update', source?: string) {
   const { agentDir, packageManager } = createPackageManager()
   await mkdir(agentDir, { recursive: true, mode: 0o700 })
   const previousOffline = process.env.PI_OFFLINE
   delete process.env.PI_OFFLINE
   try {
     if (operation === 'install') {
-      await packageManager.installAndPersist(source)
+      await packageManager.installAndPersist(source!)
+    } else if (operation === 'remove') {
+      await packageManager.removeAndPersist(source!)
     } else {
-      await packageManager.removeAndPersist(source)
+      await packageManager.update(source)
     }
   } catch (error) {
     throw new AiAgentPiExtensionPackageOperationError(operation, error)
@@ -135,6 +138,11 @@ async function runPiPackageOperation(operation: 'install' | 'remove', source: st
     if (previousOffline === undefined) delete process.env.PI_OFFLINE
     else process.env.PI_OFFLINE = previousOffline
   }
+}
+
+export async function updateAiAgentPiExtensionPackage(source?: string) {
+  const normalized = source ? parsePinnedAiAgentPiExtensionSource(source).source : undefined
+  await serializePackageMutation(() => runPiPackageOperation('update', normalized))
 }
 
 export async function installAiAgentPiExtensionPackage(source: string) {

@@ -1,3 +1,4 @@
+import type { AiChatExtensionUiRequest } from '@api-starter-kit/ai-chat-contract'
 import type { Model, Usage } from '@earendil-works/pi-ai'
 import type { AttributeValue, StoredSpan, StoredTrace } from '@earendil-works/pi-telemetry'
 
@@ -121,6 +122,7 @@ export type AgentEvent =
       isError: boolean
     }
   | { type: 'confirmation_requested'; toolCallId: string; confirmation: unknown }
+  | { type: 'extension_ui_requested'; request: AiChatExtensionUiRequest }
   | { type: 'task_plan_updated'; steps: Array<Record<string, unknown>> }
 
 export type AgentSessionState = {
@@ -160,6 +162,18 @@ export type AgentRunOptions = {
   messages: AgentChatMessage[]
   sessionState?: unknown
   loadPiExtensions?: boolean
+  enableNativeSkills?: boolean
+  enabledSkillNames?: string[]
+  expandPromptTemplates?: boolean
+  sandboxWorkspace?: {
+    cwd: string
+    allowedToolNames?: string[]
+  }
+  requestExtensionUi?: (
+    request: Omit<AiChatExtensionUiRequest, 'requestId'>,
+    emitRequest: (request: AiChatExtensionUiRequest) => void,
+    signal?: AbortSignal
+  ) => Promise<string | boolean | undefined>
   initialPrompt?: string
   initialPromptMessageId?: number
   initialImage?: { data: string; mimeType: string }

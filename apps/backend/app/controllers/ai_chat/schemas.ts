@@ -223,6 +223,15 @@ export const aiChatQueuedMessageSchema: ApiSchema = {
   },
 }
 
+export const aiChatExtensionUiResponseSchema: ApiSchema = {
+  type: 'object',
+  required: ['resolved', 'requestId'],
+  properties: {
+    resolved: { type: 'boolean', enum: [true] },
+    requestId: { type: 'string', format: 'uuid' },
+  },
+}
+
 export const aiChatSchemas: { destroy: ApiSchema } = {
   destroy: {
     type: 'object',

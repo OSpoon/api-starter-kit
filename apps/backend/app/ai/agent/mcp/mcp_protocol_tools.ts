@@ -2,7 +2,7 @@ import type { CallToolResult } from '@earendil-works/pi-mcp'
 import { createMcpToolName } from '@earendil-works/pi-mcp'
 
 import type { AgentTool, AgentToolParameters } from '#ai/agent'
-import { configurationForAiAgentMcpServer, connectAiAgentMcpClient } from '#ai/agent/mcp/mcp_client'
+import { acquireAiAgentMcpClient } from '#ai/agent/mcp/mcp_client'
 import { readAiAgentMcpOutput, saveAiAgentMcpOutput } from '#ai/agent/mcp/mcp_output_store'
 import { toAiAgentMcpLlmContent } from '#ai/agent/mcp/mcp_result_content'
 import { redactAiAgentSensitiveText } from '#ai/core/ai_agent_sensitive_data'
@@ -48,7 +48,7 @@ function parametersFor(operation: ReadToolOperation): AgentToolParameters {
 }
 
 async function listPrompts(
-  client: Awaited<ReturnType<typeof connectAiAgentMcpClient>>,
+  client: Awaited<ReturnType<typeof acquireAiAgentMcpClient>>['client'],
   signal?: AbortSignal
 ) {
   const prompts: unknown[] = []
@@ -69,7 +69,7 @@ async function listPrompts(
 }
 
 async function callReadOperation(input: {
-  client: Awaited<ReturnType<typeof connectAiAgentMcpClient>>
+  client: Awaited<ReturnType<typeof acquireAiAgentMcpClient>>['client']
   operation: ReadToolOperation
   args: Record<string, unknown>
   signal?: AbortSignal
@@ -154,16 +154,13 @@ function createReadTool(input: {
           ? (args as Record<string, unknown>)
           : {}
       try {
-        const client = await connectAiAgentMcpClient(
-          configurationForAiAgentMcpServer(server),
-          signal
-        )
-        let result: CallToolResult
-        try {
-          result = await callReadOperation({ client, operation, args: inputArgs, signal })
-        } finally {
-          await client.close()
-        }
+        const pooled = await acquireAiAgentMcpClient(server, signal)
+        const result = await callReadOperation({
+          client: pooled.client,
+          operation,
+          args: inputArgs,
+          signal,
+        })
         await recordAuditEvent(context.auditContext, {
           actorUserId: context.userId,
           source: 'ai_agent',

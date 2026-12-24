@@ -775,6 +775,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['followUp']>>>
     }
   }
+  'ai_chat_messages.respond_extension_ui': {
+    methods: ["POST"]
+    pattern: '/api/v1/ai-chat/conversations/:id/extension-ui/:requestId'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').respondAiChatExtensionUiValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatExtensionUiRouteValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { id: ParamValue; requestId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').respondAiChatExtensionUiValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatExtensionUiRouteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['respondExtensionUi']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['respondExtensionUi']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'ai_chat_confirmation.confirm_ai_agent_action': {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/conversations/:id/confirmations/:confirmationId/confirm'
@@ -979,6 +991,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['followUp']>>>
     }
   }
+  'integrations.ai_chat.ai_chat_messages.respond_extension_ui': {
+    methods: ["POST"]
+    pattern: '/api/v1/integrations/ai-chat/conversations/:id/extension-ui/:requestId'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').respondAiChatExtensionUiValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatExtensionUiRouteValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { id: ParamValue; requestId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').respondAiChatExtensionUiValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatExtensionUiRouteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['respondExtensionUi']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['respondExtensionUi']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'integrations.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': {
     methods: ["POST"]
     pattern: '/api/v1/integrations/ai-chat/conversations/:id/confirmations/:confirmationId/confirm'
@@ -1157,6 +1181,18 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['followUp']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['followUp']>>>
+    }
+  }
+  'embed.ai_chat.ai_chat_messages.respond_extension_ui': {
+    methods: ["POST"]
+    pattern: '/api/v1/embed/ai-chat/conversations/:id/extension-ui/:requestId'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat').respondAiChatExtensionUiValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatExtensionUiRouteValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { id: ParamValue; requestId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat').respondAiChatExtensionUiValidator)>|InferInput<(typeof import('#validators/ai_chat').aiChatExtensionUiRouteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['respondExtensionUi']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/messages_controller').default['respondExtensionUi']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'embed.ai_chat.ai_chat_confirmation.confirm_ai_agent_action': {

@@ -118,6 +118,7 @@ export interface ApiDefinition {
     showMessageImage: typeof routes['ai_chat_messages.show_message_image']
     steer: typeof routes['ai_chat_messages.steer']
     followUp: typeof routes['ai_chat_messages.follow_up']
+    respondExtensionUi: typeof routes['ai_chat_messages.respond_extension_ui']
   }
   aiChatConfirmation: {
     confirmAiAgentAction: typeof routes['ai_chat_confirmation.confirm_ai_agent_action']
@@ -147,6 +148,7 @@ export interface ApiDefinition {
         showMessageImage: typeof routes['integrations.ai_chat.ai_chat_messages.show_message_image']
         steer: typeof routes['integrations.ai_chat.ai_chat_messages.steer']
         followUp: typeof routes['integrations.ai_chat.ai_chat_messages.follow_up']
+        respondExtensionUi: typeof routes['integrations.ai_chat.ai_chat_messages.respond_extension_ui']
       }
       aiChatConfirmation: {
         confirmAiAgentAction: typeof routes['integrations.ai_chat.ai_chat_confirmation.confirm_ai_agent_action']
@@ -176,6 +178,7 @@ export interface ApiDefinition {
         showMessageImage: typeof routes['embed.ai_chat.ai_chat_messages.show_message_image']
         steer: typeof routes['embed.ai_chat.ai_chat_messages.steer']
         followUp: typeof routes['embed.ai_chat.ai_chat_messages.follow_up']
+        respondExtensionUi: typeof routes['embed.ai_chat.ai_chat_messages.respond_extension_ui']
       }
       aiChatConfirmation: {
         confirmAiAgentAction: typeof routes['embed.ai_chat.ai_chat_confirmation.confirm_ai_agent_action']

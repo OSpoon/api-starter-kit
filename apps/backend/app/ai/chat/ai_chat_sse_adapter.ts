@@ -38,6 +38,7 @@ export type AiAgentToolFrame =
     }
   | { event: 'tool_completed'; data: { name: string; output: unknown } }
   | { event: 'agent_confirmation'; data: AiChatStreamEventMap['agent_confirmation'] }
+  | { event: 'agent_extension_ui'; data: AiChatStreamEventMap['agent_extension_ui'] }
 
 export type AiAgentTurnEvent =
   | { source: 'queued_user_message' }
@@ -361,6 +362,13 @@ export async function* streamAiAgentTurnEvents(
       yield {
         source: 'frame',
         value: { event: 'agent_confirmation', data: confirmation },
+      }
+      continue
+    }
+    if (event.type === 'extension_ui_requested') {
+      yield {
+        source: 'frame',
+        value: { event: 'agent_extension_ui', data: event.request },
       }
       continue
     }

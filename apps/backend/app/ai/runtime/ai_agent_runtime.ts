@@ -12,6 +12,7 @@ import {
   createAiAgentSystemPrompt,
 } from '#ai/policy/ai_agent_prompt_policy'
 import { createConfiguredAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
+import { createAiAgentExtensionUiRequest } from '#ai/runtime/ai_agent_run_registry'
 import { isAiTelemetryEnabled } from '#ai/runtime/ai_agent_telemetry_exporter'
 import AiWorkflow from '#models/ai_workflow'
 import { listEnabledAiAgentSkills } from '#services/ai_agent_skill_service'
@@ -145,6 +146,17 @@ export async function createAiAgentRuntime(
     messages: history,
     sessionState: input.agentContext,
     loadPiExtensions: input.capabilityMode === undefined || input.capabilityMode === 'full',
+    enableNativeSkills: input.capabilityMode === undefined || input.capabilityMode === 'full',
+    enabledSkillNames: availableSkills.map((skill) => skill.code),
+    expandPromptTemplates: input.capabilityMode === undefined || input.capabilityMode === 'full',
+    requestExtensionUi: (request, emitRequest, signal) =>
+      createAiAgentExtensionUiRequest({
+        conversationId: input.conversationId,
+        userId: input.userId,
+        request,
+        onRequest: emitRequest,
+        signal: signal ?? input.signal,
+      }),
     ...(lastMessage?.role === 'user'
       ? {
           initialPrompt: lastMessage.content || (lastMessage.image ? aiAgentImageOnlyPrompt : ''),

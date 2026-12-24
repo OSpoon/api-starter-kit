@@ -1,5 +1,7 @@
 import type { Ref } from 'vue'
 
+import type { AiChatExtensionUiRequest } from '@api-starter-kit/ai-chat-contract'
+
 import type {
   AiChatCredentialDisclosure,
   AiChatPendingConfirmation,
@@ -29,7 +31,8 @@ export function applyAiChatStreamEvent(
     runMeta: Ref<AiChatRunMeta | null>
   },
   updateAssistantMessage: () => void,
-  onConfirmation: (confirmation: AiChatPendingConfirmation) => void
+  onConfirmation: (confirmation: AiChatPendingConfirmation) => void,
+  onExtensionUi?: (request: AiChatExtensionUiRequest) => void
 ) {
   switch (event.type) {
     case 'delta':
@@ -125,6 +128,9 @@ export function applyAiChatStreamEvent(
       return true
     case 'agent_confirmation':
       onConfirmation(event)
+      return true
+    case 'agent_extension_ui':
+      onExtensionUi?.(event)
       return true
     default:
       return false
