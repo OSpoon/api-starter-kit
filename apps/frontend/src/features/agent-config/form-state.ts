@@ -17,6 +17,7 @@ export type LlmConfigurationDraft = {
   embeddingApiKey: string
   embeddingBaseUrl: string
   embeddingModel: string
+  embeddingDimensions: number
 }
 
 export function hasUnsavedLlmConfiguration(
@@ -50,7 +51,8 @@ export function hasUnsavedLlmConfiguration(
     embedding: Boolean(
       draft.embeddingApiKey ||
       draft.embeddingBaseUrl !== (saved.embedding.baseUrl ?? '') ||
-      draft.embeddingModel !== saved.embedding.model
+      draft.embeddingModel !== saved.embedding.model ||
+      Number(draft.embeddingDimensions) !== saved.embedding.dimensions
     ),
   }
 
@@ -86,7 +88,7 @@ export function buildLlmConfigurationUpdate(
         embeddingApiKey: draft.embeddingApiKey || undefined,
         embeddingBaseUrl: (draft.embeddingBaseUrl ?? saved.embedding.baseUrl ?? '') || null,
         embeddingModel: draft.embeddingModel ?? saved.embedding.model,
-        embeddingDimensions: 1024,
+        embeddingDimensions: Number(draft.embeddingDimensions ?? saved.embedding.dimensions),
       }
   }
 }

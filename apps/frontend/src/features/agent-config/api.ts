@@ -33,6 +33,8 @@ export interface LlmConfiguration {
     model: string
     dimensions: number
     apiKeyConfigured: boolean
+    reindexRequired?: boolean
+    staleDocumentCount?: number
   }
   updatedAt: string | null
 }
@@ -58,7 +60,7 @@ export type UpdateLlmConfigurationInput =
       embeddingApiKey?: string
       embeddingBaseUrl: string | null
       embeddingModel: string
-      embeddingDimensions: 1024
+      embeddingDimensions: number
     }
 
 export interface UpdateTtsConfigurationInput {
@@ -74,6 +76,10 @@ export type LlmServiceName = 'chat' | 'asr' | 'tts' | 'embedding'
 export interface LlmConnectionTestResult {
   ok: boolean
   failedServices: LlmServiceName[]
+  embedding?: {
+    nativeDimensions: number
+    supportedDimensions: number[]
+  }
 }
 
 export async function getLlmConfiguration(token: string | null) {

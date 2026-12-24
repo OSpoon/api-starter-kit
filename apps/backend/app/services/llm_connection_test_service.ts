@@ -16,7 +16,13 @@ export type LlmServiceName = 'chat' | 'asr' | 'tts' | 'embedding'
 export type LlmConnectionTestResult = {
   ok: boolean
   failedServices: LlmServiceName[]
+  embedding?: {
+    nativeDimensions: number
+    supportedDimensions: number[]
+  }
 }
+
+const CANDIDATE_EMBEDDING_DIMENSIONS = [256, 512, 768, 1024, 1536, 2048, 2560, 3072, 4000]
 
 function createTestWav() {
   const sampleRate = 8_000
@@ -104,7 +110,32 @@ async function testEmbeddingConnection(
     model: config.embedding.model,
     input: 'connection test',
   })
-  if (!response.data.length) throw new Error('Embedding service returned no vector')
+  const nativeDimensions = response.data[0]?.embedding?.length ?? 0
+  if (!nativeDimensions) throw new Error('Embedding service returned no vector')
+
+  const candidates = CANDIDATE_EMBEDDING_DIMENSIONS.filter(
+    (dim) => dim < nativeDimensions && dim <= 4000
+  )
+  const supported = new Set<number>()
+  if (nativeDimensions <= 4000) supported.add(nativeDimensions)
+  const probes = await Promise.allSettled(
+    candidates.map(async (dimensions) => {
+      const probe = await client.embeddings.create({
+        model: config.embedding.model,
+        input: 'connection test',
+        dimensions,
+      })
+      return probe.data[0]?.embedding?.length === dimensions ? dimensions : null
+    })
+  )
+  for (const probe of probes) {
+    if (probe.status === 'fulfilled' && probe.value) supported.add(probe.value)
+  }
+
+  return {
+    nativeDimensions,
+    supportedDimensions: [...supported].sort((a, b) => a - b),
+  }
 }
 
 async function testTtsConnection() {
@@ -115,11 +146,14 @@ export async function testLlmConnections(
   service?: LlmServiceName
 ): Promise<LlmConnectionTestResult> {
   const config = await readRuntimeLlmConfiguration()
+  let embeddingResult: LlmConnectionTestResult['embedding']
   const tests: Record<LlmServiceName, () => Promise<void>> = {
     chat: () => testChatConnection(config),
     asr: () => testAsrConnection(config),
     tts: testTtsConnection,
-    embedding: () => testEmbeddingConnection(config),
+    embedding: async () => {
+      embeddingResult = await testEmbeddingConnection(config)
+    },
   }
   const services = service ? [service] : (Object.keys(tests) as LlmServiceName[])
   const results = await Promise.allSettled(services.map((name) => tests[name]()))
@@ -130,5 +164,6 @@ export async function testLlmConnections(
   return {
     ok: failedServices.length === 0,
     failedServices,
+    ...(embeddingResult ? { embedding: embeddingResult } : {}),
   }
 }

@@ -13,7 +13,7 @@ import { recordAuditEvent } from '#services/audit_log'
 import {
   getLlmConfiguration,
   getTtsReferenceAudio,
-  serializeLlmConfiguration,
+  serializeLlmConfigurationWithStatus,
   updateLlmConfiguration,
   updateTtsConfiguration,
 } from '#services/llm_configuration_service'
@@ -42,7 +42,7 @@ export default class LlmConfigurationsController {
   @ApiResponse(unauthorizedResponses[0])
   @ApiResponse(unauthorizedResponses[1])
   async show({ serialize }: HttpContext) {
-    return serialize(serializeLlmConfiguration(await getLlmConfiguration()))
+    return serialize(await serializeLlmConfigurationWithStatus(await getLlmConfiguration()))
   }
 
   @ApiOperation({ summary: '试听已保存的 TTS 参考音频' })
@@ -95,10 +95,13 @@ export default class LlmConfigurationsController {
             }
           : payload.service === 'asr'
             ? { asrModel: config.asrModel }
-            : { embeddingModel: config.embeddingModel }),
+            : {
+                embeddingModel: config.embeddingModel,
+                embeddingDimensions: Number(config.embeddingDimensions || 1024),
+              }),
       },
     })
-    return serialize(serializeLlmConfiguration(config))
+    return serialize(await serializeLlmConfigurationWithStatus(config))
   }
 
   @ApiOperation({
@@ -164,7 +167,7 @@ export default class LlmConfigurationsController {
       targetId: 1,
       metadata: { ttsModel: config.ttsModel },
     })
-    return serialize(serializeLlmConfiguration(config))
+    return serialize(await serializeLlmConfigurationWithStatus(config))
   }
 
   @ApiOperation({

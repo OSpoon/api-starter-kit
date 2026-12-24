@@ -57,8 +57,10 @@ export const llmConfigurationResponseSchema: ApiSchema = dataEnvelope({
       properties: {
         baseUrl: { type: 'string', nullable: true, format: 'uri' },
         model: { type: 'string' },
-        dimensions: { type: 'integer' },
+        dimensions: { type: 'integer', minimum: 64, maximum: 4000 },
         apiKeyConfigured: { type: 'boolean' },
+        reindexRequired: { type: 'boolean' },
+        staleDocumentCount: { type: 'integer', minimum: 0 },
       },
     },
     updatedAt: { type: 'string', nullable: true, format: 'date-time' },
@@ -95,6 +97,13 @@ export const llmConfigurationsSchemas: { test: ApiSchema } = {
       failedServices: {
         type: 'array',
         items: { type: 'string', enum: ['chat', 'asr', 'tts', 'embedding'] },
+      },
+      embedding: {
+        type: 'object',
+        properties: {
+          nativeDimensions: { type: 'integer', minimum: 1 },
+          supportedDimensions: { type: 'array', items: { type: 'integer', minimum: 1 } },
+        },
       },
     },
   },

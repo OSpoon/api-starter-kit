@@ -121,6 +121,7 @@ const initialValues = {
   embeddingApiKey: '',
   embeddingBaseUrl: '',
   embeddingModel: '',
+  embeddingDimensions: 1024,
 }
 const optionalUrl = () =>
   z
@@ -174,6 +175,11 @@ const embeddingSchema = z.object({
   embeddingApiKey: z.string(),
   embeddingBaseUrl: optionalUrl(),
   embeddingModel: z.string().trim().max(160, t('llm_config.validation_model_max')),
+  embeddingDimensions: z.coerce
+    .number()
+    .int(t('llm_config.validation_integer'))
+    .min(64, t('llm_config.validation_dimensions_range'))
+    .max(4000, t('llm_config.validation_dimensions_range')),
 })
 const formSchema = computed(() =>
   toTypedSchema(
@@ -193,6 +199,12 @@ const form = useForm({
 const ttsReferenceAudioFile = ref<File | null>(null)
 const ttsReferenceAudioDirty = ref(false)
 const savedTtsReferenceText = ref('')
+const detectedEmbedding = ref<{ nativeDimensions: number; supportedDimensions: number[] } | null>(
+  null
+)
+const supportedEmbeddingDimensions = computed(
+  () => detectedEmbedding.value?.supportedDimensions ?? []
+)
 const ttsReferenceAudioPreviewUrl = ref<string | null>(null)
 const ttsReferenceAudioPreviewLoading = ref(false)
 const ttsReferenceAudioPreviewFailed = ref(false)
@@ -275,6 +287,7 @@ function applySavedConfiguration(
     values.embeddingApiKey = ''
     values.embeddingBaseUrl = config.embedding.baseUrl ?? ''
     values.embeddingModel = config.embedding.model
+    values.embeddingDimensions = config.embedding.dimensions
   }
   form.resetForm({ values })
   savedConfiguration.value = config
@@ -320,12 +333,24 @@ async function submit() {
             auth.token,
             buildLlmConfigurationUpdate(form.values, savedConfiguration.value, service)
           )
+    const previousEmbeddingModel = savedConfiguration.value.embedding.model
+    const previousEmbeddingDimensions = savedConfiguration.value.embedding.dimensions
     applySavedConfiguration(config, service, ttsReferenceText)
     if (service === 'tts') {
       savedTtsReferenceText.value = ttsReferenceText
       ttsReferenceAudioDirty.value = false
     }
     toast.success(t('llm_config.service_saved', { service: t(`llm_config.${service}_title`) }))
+    if (
+      service === 'embedding' &&
+      config.embedding.reindexRequired &&
+      (config.embedding.model !== previousEmbeddingModel ||
+        config.embedding.dimensions !== previousEmbeddingDimensions)
+    ) {
+      toast.warning(
+        t('llm_config.embedding_reindex_toast', { count: config.embedding.staleDocumentCount ?? 0 })
+      )
+    }
   } catch (error) {
     toast.error(error instanceof Error ? error.message : t('llm_config.save_failed'))
   } finally {
@@ -372,6 +397,15 @@ async function testConnection(service: LlmServiceName) {
         .join('、')
       toast.error(t('llm_config.test_failed_services', { services: labels }))
     } else {
+      if (service === 'embedding' && result.embedding) {
+        detectedEmbedding.value = result.embedding
+        const currentDimensions = Number(
+          (form.values as { embeddingDimensions?: unknown }).embeddingDimensions
+        )
+        if (!result.embedding.supportedDimensions.includes(currentDimensions)) {
+          form.setFieldValue('embeddingDimensions', result.embedding.nativeDimensions)
+        }
+      }
       toast.success(
         t('llm_config.service_test_success', { service: t(`llm_config.${service}_title`) })
       )
@@ -884,10 +918,68 @@ onMounted(load)
                   <FormMessage />
                 </FormItem>
               </FormField>
-              <div class="rounded-md border bg-muted/30 px-3 py-2 md:col-span-2">
-                <div class="text-sm font-medium">{{ t('llm_config.dimensions') }}</div>
-                <div class="mt-1 text-sm text-muted-foreground">1024</div>
-              </div>
+              <FormField
+                v-slot="{ componentField, value, handleChange }"
+                name="embeddingDimensions"
+                :validate-on-blur="false"
+                class="md:col-span-2"
+              >
+                <FormItem>
+                  <FormLabel>{{ t('llm_config.dimensions') }}</FormLabel>
+                  <FormControl>
+                    <Select
+                      v-if="supportedEmbeddingDimensions.length > 1"
+                      :model-value="String(value ?? '')"
+                      :disabled="saving || testing || !can('agent-config:update')"
+                      @update:model-value="(next) => handleChange(Number(next))"
+                    >
+                      <SelectTrigger class="w-full md:w-64">
+                        <SelectValue :placeholder="t('llm_config.dimensions_placeholder')" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem
+                          v-for="dim in supportedEmbeddingDimensions"
+                          :key="dim"
+                          :value="String(dim)"
+                        >
+                          {{ dim }}
+                          <span
+                            v-if="detectedEmbedding?.nativeDimensions === dim"
+                            class="ml-1 text-xs text-muted-foreground"
+                          >
+                            ({{ t('llm_config.dimensions_native') }})
+                          </span>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      v-else
+                      v-bind="componentField"
+                      type="number"
+                      min="64"
+                      max="4000"
+                      step="1"
+                      class="md:w-64"
+                      :disabled="saving || testing || !can('agent-config:update')"
+                      :placeholder="t('llm_config.dimensions_placeholder')"
+                    />
+                  </FormControl>
+                  <p class="text-xs text-muted-foreground">
+                    <template v-if="detectedEmbedding">
+                      {{
+                        t('llm_config.dimensions_detected', {
+                          native: detectedEmbedding.nativeDimensions,
+                          supported: supportedEmbeddingDimensions.join(' / '),
+                        })
+                      }}
+                    </template>
+                    <template v-else>
+                      {{ t('llm_config.dimensions_hint') }}
+                    </template>
+                  </p>
+                  <FormMessage />
+                </FormItem>
+              </FormField>
             </CardContent>
             <CardFooter class="justify-end gap-2">
               <Button
