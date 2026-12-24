@@ -160,6 +160,13 @@ export type AgentRunOptions = {
   messages: AgentChatMessage[]
   sessionState?: unknown
   loadPiExtensions?: boolean
+  enableNativeSkills?: boolean
+  enabledSkillNames?: string[]
+  expandPromptTemplates?: boolean
+  sandboxWorkspace?: {
+    cwd: string
+    allowedToolNames?: string[]
+  }
   initialPrompt?: string
   initialPromptMessageId?: number
   initialImage?: { data: string; mimeType: string }

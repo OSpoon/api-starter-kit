@@ -10,7 +10,6 @@ export const controllers = {
   },
   agentConfigurations: {
     AgentConfigurations: () => import('#controllers/agent_configurations/agent_configurations_controller'),
-    Extensions: () => import('#controllers/agent_configurations/extensions_controller'),
     Mcp: () => import('#controllers/agent_configurations/mcp_controller'),
     Schemas: () => import('#controllers/agent_configurations/schemas'),
     Skills: () => import('#controllers/agent_configurations/skills_controller'),

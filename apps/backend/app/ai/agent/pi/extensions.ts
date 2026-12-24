@@ -6,11 +6,13 @@ import type { Agent, AgentMessage, AgentTool } from '@earendil-works/pi-agent-co
 import type { Message } from '@earendil-works/pi-ai'
 import {
   AgentSession as PiSdkAgentSession,
+  createBashToolDefinition,
   DefaultResourceLoader,
   type Extension,
   type ModelRuntime,
   SessionManager,
   SettingsManager,
+  type ToolDefinition,
 } from '@earendil-works/pi-coding-agent'
 
 import { isRecord } from '#support/is_record'
@@ -18,6 +20,7 @@ import { isRecord } from '#support/is_record'
 import { assertPinnedPiPackages, parsePinnedAiAgentPiExtensionSource } from './package_source.js'
 import { isWithinDirectory, readVerifiedPiPackageManifest } from './package_verification.js'
 import { getPiAgentPath } from './paths.js'
+import { createSandboxedBashOperations } from './sandbox_bash.js'
 
 export { assertPinnedPiPackages }
 
@@ -145,6 +148,12 @@ export async function assertTrustedPiExtensionPaths(
 
 export async function createPiSdkSession(input: {
   loadExtensions?: boolean
+  enableNativeSkills?: boolean
+  enabledSkillNames?: string[]
+  sandboxWorkspace?: {
+    cwd: string
+    allowedToolNames?: string[]
+  }
   cwd: string
   systemPrompt: string
   agent: Agent
@@ -185,16 +194,27 @@ export async function createPiSdkSession(input: {
   }
   settingsManager.applyOverrides({ compaction: { enabled: false }, retry: { enabled: false } })
 
+  const enableNativeSkills = input.enableNativeSkills === true
+  const managedSkillsDir = getPiAgentPath('skills', '.agents', 'skills')
+  const allowedSkills = input.enabledSkillNames ? new Set(input.enabledSkillNames) : undefined
   const resourceLoader = new DefaultResourceLoader({
     cwd: input.cwd,
     agentDir,
     settingsManager,
     systemPrompt: input.systemPrompt,
-    noExtensions: !input.loadExtensions,
-    noSkills: true,
-    noPromptTemplates: true,
+    noExtensions: true,
+    noSkills: !enableNativeSkills,
+    additionalSkillPaths: enableNativeSkills ? [managedSkillsDir] : undefined,
+    skillsOverride:
+      enableNativeSkills && allowedSkills
+        ? (base) => ({
+            skills: base.skills.filter((skill) => allowedSkills.has(skill.name)),
+            diagnostics: base.diagnostics,
+          })
+        : undefined,
+    noPromptTemplates: !enableNativeSkills,
     noThemes: true,
-    noContextFiles: true,
+    noContextFiles: !enableNativeSkills,
   })
   await resourceLoader.reload()
   const extensionSet = resourceLoader.getExtensions()
@@ -210,17 +230,50 @@ export async function createPiSdkSession(input: {
   const toolNames = input.agent.state.tools.map((tool) => tool.name)
   if (input.loadExtensions)
     assertPiExtensionToolNamesDoNotConflict(extensionSet.extensions, toolNames)
+  const sandboxWorkspace = input.sandboxWorkspace
+  const appToolDefinitions: ToolDefinition[] = input.agent.state.tools.map(
+    (tool) =>
+      ({
+        name: tool.name,
+        label: tool.label ?? tool.name,
+        description: tool.description,
+        parameters: tool.parameters,
+        executionMode: tool.executionMode,
+        execute: (toolCallId, params, signal, onUpdate) =>
+          (tool as AgentTool).execute(toolCallId, params, signal, onUpdate),
+      }) as ToolDefinition
+  )
+  const customTools: ToolDefinition[] = [
+    ...appToolDefinitions,
+    ...(sandboxWorkspace
+      ? [
+          createBashToolDefinition(sandboxWorkspace.cwd, {
+            operations: createSandboxedBashOperations(),
+            exposeSessionEnvironment: false,
+          }) as unknown as ToolDefinition,
+        ]
+      : []),
+  ]
+  const extensionToolNames = [
+    ...new Set(extensionSet.extensions.flatMap(({ tools }) => [...tools.keys()])),
+  ]
+  const allowedToolNames = [
+    ...new Set([
+      ...toolNames,
+      ...extensionToolNames,
+      ...(sandboxWorkspace?.allowedToolNames ?? []),
+    ]),
+  ]
   const session = new PiSdkAgentSession({
     agent: input.agent,
     sessionManager,
     settingsManager,
-    cwd: input.cwd,
+    cwd: sandboxWorkspace?.cwd ?? input.cwd,
     resourceLoader,
     modelRuntime: input.modelRuntime,
-    baseToolsOverride: Object.fromEntries(
-      input.agent.state.tools.map((tool) => [tool.name, tool as AgentTool])
-    ),
-    initialActiveToolNames: toolNames,
+    customTools,
+    allowedToolNames,
+    initialActiveToolNames: allowedToolNames,
   })
   try {
     await session.bindExtensions({ mode: 'rpc' })

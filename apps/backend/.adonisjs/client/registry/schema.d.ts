@@ -1339,42 +1339,6 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/skills_controller').default['skills']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_extensions.extensions': {
-    methods: ["GET","HEAD"]
-    pattern: '/api/v1/system/agent-config/extensions'
-    types: {
-      body: {}
-      paramsTuple: []
-      params: {}
-      query: ExtractQueryForGet<InferInput<(typeof import('#validators/pagination').paginationSearchQueryValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['extensions']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['extensions']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
-  'agent_extensions.install_extension': {
-    methods: ["POST"]
-    pattern: '/api/v1/system/agent-config/extensions'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentPiExtensionPackageSourceValidator)>>
-      paramsTuple: []
-      params: {}
-      query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentPiExtensionPackageSourceValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['installExtension']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['installExtension']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
-  'agent_extensions.remove_extension': {
-    methods: ["DELETE"]
-    pattern: '/api/v1/system/agent-config/extensions'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentPiExtensionPackageSourceValidator)>>
-      paramsTuple: []
-      params: {}
-      query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentPiExtensionPackageSourceValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['removeExtension']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/extensions_controller').default['removeExtension']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
   'agent_skills.install_skills': {
     methods: ["POST"]
     pattern: '/api/v1/system/agent-config/skills'

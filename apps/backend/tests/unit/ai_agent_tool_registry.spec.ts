@@ -4,33 +4,8 @@ import {
   createAiAgentTools,
   createConfiguredAiAgentTools,
 } from '#ai/registry/ai_agent_tool_registry'
-import { createAgentSkillBashTool, createLoadAgentSkillTool } from '#ai/tools/agent_skills'
 
 test.group('AI agent tool registry', () => {
-  test('directs first skill loads to SKILL.md', ({ assert }) => {
-    const context = {
-      userId: 1,
-      conversationId: 1,
-      agentRunId: 'skill-run',
-    }
-    const loadTool = createLoadAgentSkillTool(context)
-    const bashTool = createAgentSkillBashTool(context)
-
-    assert.include(loadTool.description, 'omit resourcePath to read SKILL.md')
-    assert.include(loadTool.description, 'references/region-policy.json')
-    assert.include(bashTool.description, 'use load_agent_skill with code and resourcePath')
-    assert.include(
-      (loadTool.parameters.properties?.resourcePath as { description: string }).description,
-      'Omit on the first load to read SKILL.md'
-    )
-    const scriptDescription = (
-      bashTool.parameters.properties?.scriptPath as { description: string }
-    ).description
-    assert.include(scriptDescription, 'Python 3')
-    assert.include(scriptDescription, 'Bash')
-    assert.include(scriptDescription, 'relative to the skill directory')
-  })
-
   test('registers every Agent tool with an explicit name and description', ({ assert }) => {
     const tools = createAiAgentTools({
       userId: 1,

@@ -28,6 +28,11 @@ test.group('Pi extension trust boundary', (group) => {
     assert.throws(() => assertPinnedPiPackages(['npm:helper@^2.0.0']))
     assert.throws(() => assertPinnedPiPackages(['git:github.com/community/helper']))
     assert.throws(() => assertPinnedPiPackages({ source: 'npm:helper@1.2.3' }))
+    assert.doesNotThrow(() =>
+      assertPinnedPiPackages(['npm:helper@^2.0.0', 'git:github.com/community/helper'], {
+        allowUnpinned: true,
+      })
+    )
   })
 
   test('moves the legacy Pi directory without overwriting an existing home', async ({ assert }) => {

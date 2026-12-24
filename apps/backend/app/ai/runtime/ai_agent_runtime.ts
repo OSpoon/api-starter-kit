@@ -1,5 +1,6 @@
 import type { AgentEvent, AgentModelConfig, AgentModelUsage, AgentSession } from '#ai/agent'
 import { createPiAgentSession } from '#ai/agent/pi'
+import { getPiAgentPath } from '#ai/agent/pi/paths'
 import { getAiAgentSummarizationOptions } from '#ai/core/ai_agent_config'
 import type { AiAgentToolRequestContext } from '#ai/core/ai_agent_tool_context'
 import { isAiAgentTerminalToolResult } from '#ai/core/ai_agent_tool_errors'
@@ -144,7 +145,18 @@ export async function createAiAgentRuntime(
       }),
     messages: history,
     sessionState: input.agentContext,
-    loadPiExtensions: input.capabilityMode === undefined || input.capabilityMode === 'full',
+    loadPiExtensions: false,
+    enableNativeSkills: input.capabilityMode === undefined || input.capabilityMode === 'full',
+    enabledSkillNames: availableSkills.map((skill) => skill.code),
+    expandPromptTemplates: input.capabilityMode === undefined || input.capabilityMode === 'full',
+    sandboxWorkspace:
+      (input.capabilityMode === undefined || input.capabilityMode === 'full') &&
+      availableSkills.length > 0
+        ? {
+            cwd: getPiAgentPath('skills', '.agents', 'skills'),
+            allowedToolNames: ['read', 'bash'],
+          }
+        : undefined,
     ...(lastMessage?.role === 'user'
       ? {
           initialPrompt: lastMessage.content || (lastMessage.image ? aiAgentImageOnlyPrompt : ''),

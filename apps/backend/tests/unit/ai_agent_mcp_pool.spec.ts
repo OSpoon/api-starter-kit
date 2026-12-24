@@ -1,0 +1,137 @@
+import type { McpClient, Tool as McpTool } from '@earendil-works/pi-mcp'
+import { test } from '@japa/runner'
+
+import {
+  acquireAiAgentMcpClient,
+  closeAllAiAgentMcpClients,
+  invalidateAiAgentMcpClient,
+} from '#ai/agent/mcp/mcp_client'
+import type { AiAgentMcpServer } from '#services/ai_agent_mcp_configuration_service'
+
+function createFakeMcpClient(initialTools: McpTool[]) {
+  let tools = initialTools
+  let listToolsCalls = 0
+  let closed = false
+  const notificationListeners = new Map<string, Array<(params: unknown) => void>>()
+  const closeListeners: Array<() => void> = []
+
+  const client = {
+    get connectionState() {
+      return closed ? 'closed' : 'connected'
+    },
+    async listTools() {
+      listToolsCalls += 1
+      return tools
+    },
+    onNotification(method: string, listener: (params: unknown) => void) {
+      const list = notificationListeners.get(method) ?? []
+      list.push(listener)
+      notificationListeners.set(method, list)
+      return () => undefined
+    },
+    onClose(listener: () => void) {
+      closeListeners.push(listener)
+      return () => undefined
+    },
+    async close() {
+      if (closed) return
+      closed = true
+      for (const listener of closeListeners) listener()
+    },
+  } as unknown as McpClient
+
+  return {
+    client,
+    getListToolsCalls: () => listToolsCalls,
+    isClosed: () => closed,
+    setTools: (next: McpTool[]) => {
+      tools = next
+    },
+    emitNotification: (method: string, params?: unknown) => {
+      for (const listener of notificationListeners.get(method) ?? []) listener(params)
+    },
+  }
+}
+
+function makeServer(overrides: Partial<AiAgentMcpServer> = {}): AiAgentMcpServer {
+  return {
+    id: 'server-pool-test',
+    name: 'pool-test',
+    transport: 'http',
+    url: 'http://127.0.0.1:9999/mcp',
+    enabled: true,
+    updatedAt: new Date().toISOString(),
+    ...overrides,
+  }
+}
+
+test.group('AI agent MCP client pool', (group) => {
+  group.each.teardown(async () => {
+    await closeAllAiAgentMcpClients()
+  })
+
+  test('reuses a pooled client and invalidates cached tools on tools/list_changed', async ({
+    assert,
+  }) => {
+    let connectCalls = 0
+    const fake = createFakeMcpClient([
+      { name: 'tool_a', description: 'A', inputSchema: { type: 'object' } },
+    ])
+    const connector = async () => {
+      connectCalls += 1
+      return fake.client
+    }
+    const server = makeServer()
+
+    const first = await acquireAiAgentMcpClient(server, undefined, connector)
+    const second = await acquireAiAgentMcpClient(server, undefined, connector)
+    assert.equal(connectCalls, 1)
+    assert.strictEqual(first.client, second.client)
+
+    const tools1 = await first.listTools()
+    const tools2 = await second.listTools()
+    assert.equal(fake.getListToolsCalls(), 1)
+    assert.deepEqual(
+      tools1.map((t) => t.name),
+      ['tool_a']
+    )
+    assert.deepEqual(
+      tools2.map((t) => t.name),
+      ['tool_a']
+    )
+
+    fake.setTools([{ name: 'tool_b', description: 'B', inputSchema: { type: 'object' } }])
+    fake.emitNotification('notifications/tools/list_changed')
+
+    const tools3 = await second.listTools()
+    assert.equal(fake.getListToolsCalls(), 2)
+    assert.deepEqual(
+      tools3.map((t) => t.name),
+      ['tool_b']
+    )
+  })
+
+  test('reconnects when configuration changes or client is invalidated', async ({ assert }) => {
+    const fakes = [createFakeMcpClient([]), createFakeMcpClient([]), createFakeMcpClient([])]
+    let index = 0
+    const connector = async () => fakes[index++]!.client
+
+    const server = makeServer({ id: 'server-reconnect' })
+    await acquireAiAgentMcpClient(server, undefined, connector)
+    assert.equal(index, 1)
+
+    await acquireAiAgentMcpClient(
+      makeServer({ id: 'server-reconnect', url: 'http://127.0.0.1:8888/mcp' }),
+      undefined,
+      connector
+    )
+    assert.equal(index, 2)
+    assert.isTrue(fakes[0]!.isClosed())
+
+    await invalidateAiAgentMcpClient('server-reconnect')
+    assert.isTrue(fakes[1]!.isClosed())
+
+    await acquireAiAgentMcpClient(server, undefined, connector)
+    assert.equal(index, 3)
+  })
+})

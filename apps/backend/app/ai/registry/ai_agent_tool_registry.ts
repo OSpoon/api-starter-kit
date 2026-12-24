@@ -7,11 +7,6 @@ import {
 import type { AiAgentToolContext } from '#ai/core/ai_agent_tool_context'
 import { createOpenApiAgentTools } from '#ai/registry/ai_agent_openapi_tool_registry'
 import { createAiAgentToolSupport } from '#ai/registry/ai_agent_tool_helpers'
-import {
-  createAgentSkillBashTool,
-  createListAgentSkillsTool,
-  createLoadAgentSkillTool,
-} from '#ai/tools/agent_skills'
 import { createReadPdfAttachmentTool } from '#ai/tools/read_pdf_attachment'
 import { createRunAiWorkflowTool } from '#ai/tools/run_ai_workflow'
 import { createSearchKnowledgeTool } from '#ai/tools/search_knowledge'
@@ -95,11 +90,6 @@ export async function createConfiguredAiAgentTools(
     configuredInput,
     createAiAgentToolSupport(configuredInput)
   )
-  const skillTools = [
-    createListAgentSkillsTool(configuredInput),
-    createLoadAgentSkillTool(configuredInput),
-    createAgentSkillBashTool(configuredInput),
-  ]
   const mcpTools =
     input.capabilityMode === undefined || input.capabilityMode === 'full'
       ? await createConfiguredMcpAgentTools(await listEnabledAiAgentMcpServers(), configuredInput)
@@ -111,7 +101,6 @@ export async function createConfiguredAiAgentTools(
     taskPlanTool,
     workflowTool,
     ...(input.workflowRun ? createWorkflowOnlyTools(configuredInput) : []),
-    ...skillTools,
     ...mcpTools,
   ]
 }

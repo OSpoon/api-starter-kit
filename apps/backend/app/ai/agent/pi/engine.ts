@@ -473,8 +473,11 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
       : undefined,
   })
   const piSession = await createPiSdkSession({
-    loadExtensions: input.loadPiExtensions,
-    cwd: process.cwd(),
+    loadExtensions: false,
+    enableNativeSkills: input.enableNativeSkills,
+    enabledSkillNames: input.enabledSkillNames,
+    sandboxWorkspace: input.sandboxWorkspace,
+    cwd: input.sandboxWorkspace?.cwd ?? process.cwd(),
     systemPrompt: input.systemPrompt,
     agent,
     modelRuntime: models,
@@ -524,7 +527,7 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
         pendingSourceMessageId = sourceMessageId
         await piSession.prompt(content, {
           source: 'rpc',
-          expandPromptTemplates: false,
+          expandPromptTemplates: input.expandPromptTemplates === true,
           ...(image
             ? { images: [{ type: 'image' as const, data: image.data, mimeType: image.mimeType }] }
             : {}),

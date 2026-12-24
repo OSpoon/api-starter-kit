@@ -211,11 +211,6 @@ export interface ApiDefinition {
     updateSkill: typeof routes['agent_skills.update_skill']
     removeSkill: typeof routes['agent_skills.remove_skill']
   }
-  agentExtensions: {
-    extensions: typeof routes['agent_extensions.extensions']
-    installExtension: typeof routes['agent_extensions.install_extension']
-    removeExtension: typeof routes['agent_extensions.remove_extension']
-  }
   agentMcpConfigurations: {
     mcpServers: typeof routes['agent_mcp_configurations.mcp_servers']
     mcpConfiguration: typeof routes['agent_mcp_configurations.mcp_configuration']

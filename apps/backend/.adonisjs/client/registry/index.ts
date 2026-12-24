@@ -672,24 +672,6 @@ const routes = {
     tokens: [{"old":"/api/v1/system/agent-config/skills","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/skills","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/skills","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/skills","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/skills","type":0,"val":"skills","end":""}],
     types: placeholder as Registry['agent_skills.skills']['types'],
   },
-  'agent_extensions.extensions': {
-    methods: ["GET","HEAD"],
-    pattern: '/api/v1/system/agent-config/extensions',
-    tokens: [{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"extensions","end":""}],
-    types: placeholder as Registry['agent_extensions.extensions']['types'],
-  },
-  'agent_extensions.install_extension': {
-    methods: ["POST"],
-    pattern: '/api/v1/system/agent-config/extensions',
-    tokens: [{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"extensions","end":""}],
-    types: placeholder as Registry['agent_extensions.install_extension']['types'],
-  },
-  'agent_extensions.remove_extension': {
-    methods: ["DELETE"],
-    pattern: '/api/v1/system/agent-config/extensions',
-    tokens: [{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/extensions","type":0,"val":"extensions","end":""}],
-    types: placeholder as Registry['agent_extensions.remove_extension']['types'],
-  },
   'agent_skills.install_skills': {
     methods: ["POST"],
     pattern: '/api/v1/system/agent-config/skills',

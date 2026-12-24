@@ -6,7 +6,7 @@ import type { TSchema } from 'typebox'
 import { Type } from 'typebox'
 
 import type { AgentTool, AgentToolParameters } from '#ai/agent'
-import { configurationForAiAgentMcpServer, connectAiAgentMcpClient } from '#ai/agent/mcp/mcp_client'
+import { acquireAiAgentMcpClient, connectAiAgentMcpClient } from '#ai/agent/mcp/mcp_client'
 import { saveAiAgentMcpOutput } from '#ai/agent/mcp/mcp_output_store'
 import {
   type AiAgentMcpProtocolCapabilities,
@@ -58,25 +58,21 @@ export async function discoverAiAgentMcpTools(input: AiAgentMcpProcessConfigurat
 }
 
 export async function discoverAiAgentMcpServer(server: AiAgentMcpServer, signal?: AbortSignal) {
-  const client = await connectAiAgentMcpClient(configurationForAiAgentMcpServer(server), signal)
-  try {
-    const tools = await client.listTools({ signal })
-    return {
-      tools: tools.map(normalizeAiAgentMcpTool).map((tool) => ({
-        ...tool,
-        executionMode: resolveAiAgentMcpToolExecutionMode(
-          tool.readOnlyHint,
-          server.toolExecutionModes?.[tool.name]
-        ),
-      })),
-      capabilities: {
-        tools: Boolean(client.serverCapabilities?.tools),
-        resources: Boolean(client.serverCapabilities?.resources),
-        prompts: Boolean(client.serverCapabilities?.prompts),
-      } satisfies AiAgentMcpProtocolCapabilities,
-    }
-  } finally {
-    await client.close()
+  const pooled = await acquireAiAgentMcpClient(server, signal)
+  const tools = await pooled.listTools({ signal })
+  return {
+    tools: tools.map(normalizeAiAgentMcpTool).map((tool) => ({
+      ...tool,
+      executionMode: resolveAiAgentMcpToolExecutionMode(
+        tool.readOnlyHint,
+        server.toolExecutionModes?.[tool.name]
+      ),
+    })),
+    capabilities: {
+      tools: Boolean(pooled.client.serverCapabilities?.tools),
+      resources: Boolean(pooled.client.serverCapabilities?.resources),
+      prompts: Boolean(pooled.client.serverCapabilities?.prompts),
+    } satisfies AiAgentMcpProtocolCapabilities,
   }
 }
 
@@ -138,28 +134,21 @@ async function invokeMcpTool(input: {
   requireDirectExecution?: boolean
   signal?: AbortSignal
 }) {
-  const client = await connectAiAgentMcpClient(
-    configurationForAiAgentMcpServer(input.server),
-    input.signal
-  )
-  try {
-    const tools = await client.listTools({ signal: input.signal })
-    const tool = tools.map(normalizeAiAgentMcpTool).find(({ name }) => name === input.toolName)
-    if (!tool) throw new Error('MCP 服务未提供此工具')
-    if (
-      input.requireDirectExecution &&
-      resolveAiAgentMcpToolExecutionMode(
-        tool.readOnlyHint,
-        input.server.toolExecutionModes?.[tool.name]
-      ) !== 'direct'
-    ) {
-      throw new Error('MCP 工具当前执行方式要求确认')
-    }
-    const args = validateAiAgentMcpArguments(tool, input.args)
-    return await client.callTool(input.toolName, args, { signal: input.signal })
-  } finally {
-    await client.close()
+  const pooled = await acquireAiAgentMcpClient(input.server, input.signal)
+  const tools = await pooled.listTools({ signal: input.signal })
+  const tool = tools.map(normalizeAiAgentMcpTool).find(({ name }) => name === input.toolName)
+  if (!tool) throw new Error('MCP 服务未提供此工具')
+  if (
+    input.requireDirectExecution &&
+    resolveAiAgentMcpToolExecutionMode(
+      tool.readOnlyHint,
+      input.server.toolExecutionModes?.[tool.name]
+    ) !== 'direct'
+  ) {
+    throw new Error('MCP 工具当前执行方式要求确认')
   }
+  const args = validateAiAgentMcpArguments(tool, input.args)
+  return pooled.client.callTool(input.toolName, args, { signal: input.signal })
 }
 
 export async function callConfiguredAiAgentMcpTool(input: {

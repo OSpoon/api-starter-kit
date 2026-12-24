@@ -1,26 +1,13 @@
-import { execFile } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { promisify } from 'node:util'
 
 import { test } from '@japa/runner'
 
 import type { AgentEvent, AgentTool } from '#ai/agent'
 import { createPiAgentSession } from '#ai/agent/pi'
-import {
-  AiAgentPiExtensionPackageNotFoundError,
-  AiAgentPiExtensionPackageOperationError,
-  installAiAgentPiExtensionPackage,
-  listAiAgentPiExtensionPackages,
-  removeAiAgentPiExtensionPackage,
-} from '#services/ai_agent_pi_extension_service'
 import env from '#start/env'
-
-const execFileAsync = promisify(execFile)
 
 type MockReply =
   | { kind: 'text'; text: string }
@@ -238,98 +225,25 @@ test.group('Pi agent session lifecycle', (group) => {
     )
   })
 
-  test('preserves error detail in AiAgentPiExtensionPackageOperationError and rejects missing package', async ({
-    assert,
-  }) => {
-    const error = new AiAgentPiExtensionPackageOperationError('install', new Error('registry 404'))
-    assert.include(error.message, 'registry 404')
-    assert.equal(error.status, 502)
-
-    const agentHome = await mkdtemp(join(tmpdir(), 'api-pi-ext-test-'))
+  test('works with an isolated PI_AGENT_HOME without extension packages', async ({ assert }) => {
+    const agentHome = await mkdtemp(`${tmpdir()}/api-pi-clean-`)
     tempDirs.push(agentHome)
     process.env.PI_AGENT_HOME = agentHome
-
-    await assert.rejects(
-      () => removeAiAgentPiExtensionPackage('npm:@scope/missing@1.0.0'),
-      AiAgentPiExtensionPackageNotFoundError
-    )
-  })
-
-  test('installs, lists, and removes a pinned extension package via DefaultPackageManager', async ({
-    assert,
-  }) => {
-    const workDir = await mkdtemp(join(tmpdir(), 'api-pi-ext-e2e-'))
-    tempDirs.push(workDir)
-    const agentHome = join(workDir, 'pi-home')
-    const pkgDir = join(workDir, 'package')
-    const tgzPath = join(workDir, 'mock-pi-ext-1.0.0.tgz')
-    await mkdir(pkgDir, { recursive: true })
-    await writeFile(
-      join(pkgDir, 'package.json'),
-      JSON.stringify({ name: 'mock-pi-ext', version: '1.0.0', main: 'index.js' })
-    )
-    await writeFile(join(pkgDir, 'index.js'), 'export default function () {}\n')
-    await execFileAsync('tar', ['-czf', tgzPath, '-C', workDir, 'package'])
-    const tarball = await readFile(tgzPath)
-    const shasum = createHash('sha1').update(tarball).digest('hex')
-    const integrity = `sha512-${createHash('sha512').update(tarball).digest('base64')}`
-
-    const registry: Server = createServer((req, res) => {
-      if (req.url === '/mock-pi-ext-1.0.0.tgz') {
-        res.writeHead(200, { 'content-type': 'application/gzip' })
-        res.end(tarball)
-        return
-      }
-      if (req.url === '/mock-pi-ext') {
-        const { port } = registry.address() as AddressInfo
-        const base = `http://127.0.0.1:${port}`
-        res.writeHead(200, { 'content-type': 'application/json' })
-        res.end(
-          JSON.stringify({
-            name: 'mock-pi-ext',
-            'dist-tags': { latest: '1.0.0' },
-            versions: {
-              '1.0.0': {
-                name: 'mock-pi-ext',
-                version: '1.0.0',
-                main: 'index.js',
-                dist: { tarball: `${base}/mock-pi-ext-1.0.0.tgz`, shasum, integrity },
-              },
-            },
-          })
-        )
-        return
-      }
-      res.writeHead(404)
-      res.end()
+    const server = await startMockOpenAiServer([{ kind: 'text', text: 'clean-ok' }])
+    servers.push(server)
+    const session = await createPiAgentSession({
+      model: modelConfig(server.baseUrl),
+      systemPrompt: 'You are a test assistant.',
+      tools: [],
+      messages: [],
+      sessionId: `clean:${crypto.randomUUID()}`,
+      telemetry: { enabled: false },
     })
-    await new Promise<void>((resolve) => registry.listen(0, '127.0.0.1', resolve))
-    servers.push({
-      close: () =>
-        new Promise<void>((resolve, reject) => registry.close((e) => (e ? reject(e) : resolve()))),
-    })
-
-    const { port } = registry.address() as AddressInfo
-    const previousRegistry = process.env.npm_config_registry
-    process.env.PI_AGENT_HOME = agentHome
-    process.env.npm_config_registry = `http://127.0.0.1:${port}`
     try {
-      const source = 'npm:mock-pi-ext@1.0.0'
-      const installed = await installAiAgentPiExtensionPackage(source)
-      assert.equal(installed.source, source)
-
-      const listedAfterInstall = await listAiAgentPiExtensionPackages(1, 20)
-      assert.lengthOf(listedAfterInstall.items, 1)
-      assert.equal(listedAfterInstall.items[0]?.source, source)
-      assert.isTrue(listedAfterInstall.items[0]?.installed)
-      assert.equal(listedAfterInstall.items[0]?.installedVersion, '1.0.0')
-
-      await removeAiAgentPiExtensionPackage(source)
-      const listedAfterRemove = await listAiAgentPiExtensionPackages(1, 20)
-      assert.lengthOf(listedAfterRemove.items, 0)
+      await session.prompt('hi')
+      assert.equal(server.getRequestCount(), 1)
     } finally {
-      if (previousRegistry === undefined) delete process.env.npm_config_registry
-      else process.env.npm_config_registry = previousRegistry
+      session.dispose?.()
     }
   })
 })

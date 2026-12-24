@@ -115,9 +115,6 @@ export type ScannedRoutes = {
     'agent-config.llm.update-tts': { paramsTuple?: []; params?: {} }
     'agent-config.llm.test': { paramsTuple?: []; params?: {} }
     'agent_skills.skills': { paramsTuple?: []; params?: {} }
-    'agent_extensions.extensions': { paramsTuple?: []; params?: {} }
-    'agent_extensions.install_extension': { paramsTuple?: []; params?: {} }
-    'agent_extensions.remove_extension': { paramsTuple?: []; params?: {} }
     'agent_skills.install_skills': { paramsTuple?: []; params?: {} }
     'agent_skills.install_skill_zip': { paramsTuple?: []; params?: {} }
     'agent_skills.update_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
@@ -217,7 +214,6 @@ export type ScannedRoutes = {
     'agent-config.llm.show': { paramsTuple?: []; params?: {} }
     'agent-config.llm.tts-reference-audio': { paramsTuple?: []; params?: {} }
     'agent_skills.skills': { paramsTuple?: []; params?: {} }
-    'agent_extensions.extensions': { paramsTuple?: []; params?: {} }
     'agent_mcp_configurations.mcp_servers': { paramsTuple?: []; params?: {} }
     'agent_mcp_configurations.mcp_configuration': { paramsTuple?: []; params?: {} }
     'knowledge_documents.index': { paramsTuple?: []; params?: {} }
@@ -278,7 +274,6 @@ export type ScannedRoutes = {
     'agent-config.llm.show': { paramsTuple?: []; params?: {} }
     'agent-config.llm.tts-reference-audio': { paramsTuple?: []; params?: {} }
     'agent_skills.skills': { paramsTuple?: []; params?: {} }
-    'agent_extensions.extensions': { paramsTuple?: []; params?: {} }
     'agent_mcp_configurations.mcp_servers': { paramsTuple?: []; params?: {} }
     'agent_mcp_configurations.mcp_configuration': { paramsTuple?: []; params?: {} }
     'knowledge_documents.index': { paramsTuple?: []; params?: {} }
@@ -349,7 +344,6 @@ export type ScannedRoutes = {
     'embed.ai_chat.ai_chat_confirmation.cancel_ai_agent_action': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'confirmationId': ParamValue} }
     'llm-config.legacy.test': { paramsTuple?: []; params?: {} }
     'agent-config.llm.test': { paramsTuple?: []; params?: {} }
-    'agent_extensions.install_extension': { paramsTuple?: []; params?: {} }
     'agent_skills.install_skills': { paramsTuple?: []; params?: {} }
     'agent_skills.install_skill_zip': { paramsTuple?: []; params?: {} }
     'agent_mcp_tools.discover_mcp_tools': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -402,7 +396,6 @@ export type ScannedRoutes = {
     'ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'integrations.ai_chat.ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'agent_extensions.remove_extension': { paramsTuple?: []; params?: {} }
     'agent_skills.remove_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
     'knowledge_documents.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_management.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

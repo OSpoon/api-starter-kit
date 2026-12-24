@@ -155,7 +155,7 @@ const columns = computed<ColumnDef<AgentSkill>[]>(() => [
       h(
         'div',
         {
-          class: 'max-w-lg truncate text-sm text-muted-foreground',
+          class: 'min-w-0 truncate text-sm text-muted-foreground',
           title: row.original.description,
         },
         row.original.description
@@ -319,33 +319,31 @@ const columns = computed<ColumnDef<AgentSkill>[]>(() => [
 <style scoped>
 .skills-data-table :deep([data-slot='table']) {
   table-layout: fixed;
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
 }
 
 .skills-data-table :deep([data-slot='table'] th:nth-child(1)),
 .skills-data-table :deep([data-slot='table'] td:nth-child(1)) {
-  width: 14rem;
+  width: 11rem;
 }
 
 .skills-data-table :deep([data-slot='table'] th:nth-child(2)),
 .skills-data-table :deep([data-slot='table'] td:nth-child(2)) {
-  width: 24rem;
-  max-width: 24rem;
+  width: auto;
 }
 
 .skills-data-table :deep([data-slot='table'] th:nth-child(3)),
 .skills-data-table :deep([data-slot='table'] td:nth-child(3)) {
-  width: 13rem;
+  width: 10rem;
 }
 
 .skills-data-table :deep([data-slot='table'] th:nth-child(4)),
 .skills-data-table :deep([data-slot='table'] td:nth-child(4)) {
-  width: 7rem;
+  width: 4.5rem;
 }
 
 .skills-data-table :deep([data-slot='table'] th:nth-child(5)),
 .skills-data-table :deep([data-slot='table'] td:nth-child(5)) {
-  width: 5rem;
+  width: 4rem;
 }
 </style>

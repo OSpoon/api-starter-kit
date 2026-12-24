@@ -285,45 +285,6 @@ export async function listAgentSkills(token: string | null, page: number) {
   return readItem(response as unknown as ApiEnvelope<AgentModulePage<AgentSkill>>)
 }
 
-export async function listAgentPiExtensions(token: string | null, page: number) {
-  const response = await unwrapTuyau(
-    tuyau.api.agentExtensions.extensions({
-      query: { page, limit: 100 },
-      headers: tuyauAuthHeaders(token),
-    })
-  )
-  return readItem(response as unknown as ApiEnvelope<AgentModulePage<AgentPiExtensionPackage>>)
-}
-
-export async function installAgentPiExtension(token: string | null, source: string) {
-  const response = await unwrapTuyau(
-    tuyau.api.agentExtensions.installExtension({
-      body: { source },
-      headers: tuyauAuthHeaders(token),
-    })
-  )
-  return readItem(
-    response as unknown as ApiEnvelope<{ source: string; name: string; version: string }>
-  )
-}
-
-export async function removeAgentPiExtension(token: string | null, source: string) {
-  const response = await unwrapTuyau(
-    tuyau.api.agentExtensions.removeExtension({
-      body: { source },
-      headers: tuyauAuthHeaders(token),
-    })
-  )
-  return readItem(
-    response as unknown as ApiEnvelope<{
-      source: string
-      name: string
-      version: string
-      removed: true
-    }>
-  )
-}
-
 export async function listAgentMcpServers(token: string | null, page: number) {
   const response = await unwrapTuyau(
     tuyau.api.agentMcpConfigurations.mcpServers({

@@ -211,11 +211,25 @@ export function useAiChatTimeline(
       : activity.state === 'error' && activity.message && !awaitingConfirmation
         ? t('ai_chat.timeline.error_reason_separator', { message: activity.message })
         : ''
-    if (activity.displayName && !awaitingConfirmation && !cancelledConfirmation) {
-      return `${stateLabel.trim()} ${activity.displayName}${errorMessage}`.trim()
-    }
     if (activity.name === 'bash' && !toolNotRegistered) {
       return `${t(`ai_chat.timeline.bash_states.${activity.state}`)}${errorMessage}`
+    }
+    const localizedTool = localizedOrFallback(toolKey, '')
+    if (localizedTool && !awaitingConfirmation && !cancelledConfirmation) {
+      return `${stateLabel}${localizedTool}${errorMessage}`.trim()
+    }
+    if (
+      activity.displayName &&
+      !activity.displayName.startsWith('mcp__') &&
+      !awaitingConfirmation &&
+      !cancelledConfirmation
+    ) {
+      return `${stateLabel.trim()} ${activity.displayName}${errorMessage}`.trim()
+    }
+    if (activity.name.startsWith('mcp__') && !awaitingConfirmation && !cancelledConfirmation) {
+      const parts = activity.name.slice('mcp__'.length).split('__').filter(Boolean)
+      const readable = parts.map((part) => part.replaceAll('_', ' ').trim()).join(' · ')
+      return `${stateLabel.trim()} ${readable}${errorMessage}`.trim()
     }
     return `${stateLabel}${toolLabel}${errorMessage}`
   }
