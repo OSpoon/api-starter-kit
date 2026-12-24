@@ -1,8 +1,6 @@
-import { spawn } from 'node:child_process'
 import { mkdir, realpath } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-import app from '@adonisjs/core/services/app'
 import { DefaultPackageManager, SettingsManager } from '@earendil-works/pi-coding-agent'
 
 import {
@@ -38,10 +36,10 @@ export class AiAgentPiExtensionPackageOperationError extends Error {
   code = 'E_PI_PACKAGE_OPERATION'
   status = 502
 
-  constructor(operation: 'install' | 'remove', code: number | null, signal: NodeJS.Signals | null) {
-    super(
-      `Pi 扩展包${operation === 'install' ? '安装' : '移除'}失败（${code ?? signal ?? '未知错误'}）`
-    )
+  constructor(operation: 'install' | 'remove', cause?: unknown) {
+    const detail =
+      cause instanceof Error && cause.message.trim() ? cause.message.trim() : '未知错误'
+    super(`Pi 扩展包${operation === 'install' ? '安装' : '移除'}失败（${detail}）`)
     this.name = 'AiAgentPiExtensionPackageOperationError'
   }
 }
@@ -120,34 +118,28 @@ function serializePackageMutation<T>(operation: () => Promise<T>) {
   return result
 }
 
-async function runPiPackageCommand(operation: 'install' | 'remove', source: string) {
-  const { agentDir } = createPackageManager()
-  const cliPath = app.makePath('node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js')
+async function runPiPackageOperation(operation: 'install' | 'remove', source: string) {
+  const { agentDir, packageManager } = createPackageManager()
   await mkdir(agentDir, { recursive: true, mode: 0o700 })
-  const environment: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0' }
-  delete environment.PI_OFFLINE
-
-  const child = spawn(process.execPath, [cliPath, '--agent-dir', agentDir, operation, source], {
-    cwd: agentDir,
-    env: environment,
-    stdio: 'ignore',
-  })
-  const result = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
-    (resolveResult, reject) => {
-      child.once('error', reject)
-      child.once('close', (code, signal) => resolveResult({ code, signal }))
+  const previousOffline = process.env.PI_OFFLINE
+  delete process.env.PI_OFFLINE
+  try {
+    if (operation === 'install') {
+      await packageManager.installAndPersist(source)
+    } else {
+      await packageManager.removeAndPersist(source)
     }
-  ).catch(() => {
-    throw new AiAgentPiExtensionPackageOperationError(operation, null, null)
-  })
-  if (result.code !== 0) {
-    throw new AiAgentPiExtensionPackageOperationError(operation, result.code, result.signal)
+  } catch (error) {
+    throw new AiAgentPiExtensionPackageOperationError(operation, error)
+  } finally {
+    if (previousOffline === undefined) delete process.env.PI_OFFLINE
+    else process.env.PI_OFFLINE = previousOffline
   }
 }
 
 export async function installAiAgentPiExtensionPackage(source: string) {
   const packageSource = parsePinnedAiAgentPiExtensionSource(source)
-  await serializePackageMutation(() => runPiPackageCommand('install', packageSource.source))
+  await serializePackageMutation(() => runPiPackageOperation('install', packageSource.source))
   return packageSource
 }
 
@@ -159,7 +151,7 @@ export async function removeAiAgentPiExtensionPackage(source: string) {
       .listConfiguredPackages()
       .some((entry) => entry.scope === 'user' && entry.source === packageSource.source)
     if (!configured) throw new AiAgentPiExtensionPackageNotFoundError()
-    await runPiPackageCommand('remove', packageSource.source)
+    await runPiPackageOperation('remove', packageSource.source)
     return packageSource
   })
 }

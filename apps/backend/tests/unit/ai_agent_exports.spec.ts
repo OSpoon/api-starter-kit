@@ -1,9 +1,9 @@
 import { test } from '@japa/runner'
 
-import { piAgentEngine } from '#ai/agent/pi'
+import { createPiAgentSession } from '#ai/agent/pi'
 
 test.group('AI agent exports', () => {
-  test('exposes the current engine from the Pi entry point', ({ assert }) => {
-    assert.equal(piAgentEngine.id, 'pi')
+  test('exposes createPiAgentSession from the Pi entry point', ({ assert }) => {
+    assert.isFunction(createPiAgentSession)
   })
 })

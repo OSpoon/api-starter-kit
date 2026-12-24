@@ -1,3 +1,6 @@
+import type { Model, Usage } from '@earendil-works/pi-ai'
+import type { AttributeValue, StoredSpan, StoredTrace } from '@earendil-works/pi-telemetry'
+
 export type AgentTextPart = { type: 'text'; text: string }
 export type AgentToolCallPart = { type: 'toolCall'; id?: string; name: string; arguments?: unknown }
 export type AgentContentPart = AgentTextPart | AgentToolCallPart | Record<string, unknown>
@@ -32,46 +35,11 @@ export type AgentToolParameters = {
   [key: string]: unknown
 }
 
-export type AgentModelCost = {
-  input: number
-  output: number
-  cacheRead: number
-  cacheWrite: number
-}
-
-export type AgentTraceAttributeValue =
-  | string
-  | number
-  | boolean
-  | readonly string[]
-  | readonly number[]
-  | readonly boolean[]
-
-export type AgentTraceSpan = {
-  id: string
-  traceId: string
-  parentId?: string
-  name: string
-  startedMs: number
-  endedMs: number
-  attributes: Record<string, AgentTraceAttributeValue | undefined>
-  events: readonly {
-    name: string
-    timeMs: number
-    attributes: Record<string, AgentTraceAttributeValue | undefined>
-  }[]
-  links: readonly {
-    traceId: string
-    spanId: string
-    attributes?: Record<string, AgentTraceAttributeValue | undefined>
-  }[]
-  status: { status: 'ok' } | { status: 'error'; error?: { name: string; message: string } }
-}
-
-export type AgentTrace = {
-  traceId: string
-  spans: readonly AgentTraceSpan[]
-}
+export type AgentModelCost = Model<'openai-completions'>['cost']
+export type AgentTraceAttributeValue = AttributeValue
+export type AgentTraceSpan = StoredSpan
+export type AgentTrace = StoredTrace
+export type AgentUsage = Usage
 
 export type AgentTool = {
   name: string
@@ -86,15 +54,6 @@ export type AgentTool = {
     signal?: AbortSignal,
     onUpdate?: (partialResult: AgentToolResult) => void
   ) => Promise<AgentToolResult>
-}
-
-export type AgentUsage = {
-  input: number
-  output: number
-  cacheRead: number
-  cacheWrite: number
-  totalTokens: number
-  cost: { input: number; output: number; cacheRead: number; cacheWrite: number; total: number }
 }
 
 export type AgentModelConfig = {
@@ -191,6 +150,7 @@ export type AgentSession = {
   ): Promise<void>
   hasQueuedMessages(): boolean
   getSessionState(): AgentSessionState
+  dispose?(): void
 }
 
 export type AgentRunOptions = {
@@ -230,9 +190,4 @@ export type AgentRunOptions = {
   afterToolCall?: (input: { toolName: string; result: AgentToolResult; isError: boolean }) => {
     terminate: boolean
   }
-}
-
-export interface AgentEngine {
-  readonly id: string
-  createSession(input: AgentRunOptions): Promise<AgentSession>
 }

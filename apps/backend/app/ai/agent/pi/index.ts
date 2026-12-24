@@ -1,1 +1,1 @@
-export { piAgentEngine } from './engine.js'
+export { createPiAgentSession } from './engine.js'
