@@ -8,36 +8,34 @@
 flowchart TB
   A["HTTP / IM 输入"] --> B["controller / channel adapter"]
   B --> C["共享 Agent runtime"]
-  C --> D["Agent Engine contract"]
-  D --> E["Pi adapter"]
-  E --> F["注册工具"]
+  C --> D["createPiAgentSession"]
+  D --> E["Pi AgentSession"]
+  E --> F["注册工具 / MCP / 原生技能"]
   F --> G["查询 / 知识检索"]
   F --> H["变更提议"]
   H --> I["确认 API"]
   C --> J["SSE 或渠道响应"]
 ```
 
-- `apps/backend/app/ai/agent` 定义 Agent、Tool、Event 和 Session 契约；Pi Coding Agent SDK 提供会话与扩展运行时，Pi adapter 接入模型 API。
+- `apps/backend/app/ai/agent` 定义 Agent、Tool、Event 和 Session 契约，并复用 `@earendil-works/pi-ai` / `@earendil-works/pi-telemetry` 原生类型；`createPiAgentSession` 直接基于 Pi `AgentSession` 提供会话、原生技能加载与工具调用运行时。
 - Backend 管理会话编排、提示策略、授权、审计、工具注册和持久化；可复用的领域逻辑位于 `apps/backend/app/services`。
 - HTTP controller 处理会话归属、输入校验、消息持久化和 SSE 生命周期。渠道 adapter 将平台消息转换为共享 Agent 输入，不另建 AI runtime。
-- `ai_agent_runtime` 组合模型配置与 backend 工具；替换 Agent adapter 不应复制授权、审计或领域 service。
-- Pi SDK 提供会话、扩展生命周期和摘要生成；backend 保留摘要覆盖的消息边界、完整历史及数据库持久化。
-- 内置工具、查询、操作和技能通过现有 registry 接入；技能内容是非可信输入，不能定义权限或替代工具契约。
-- Pi 扩展在后端进程内运行，技能脚本单独隔离。目录、权限和扩展安装见[部署指南](deployment.md)。
-
-- MCP 支持管理员配置的 stdio 子进程和 Streamable HTTP。stdio 进程以 backend 用户身份运行且不经过技能 sandbox；HTTP 请求由 backend 发起。只配置可信程序和服务地址。每个工具可设置为直接执行或确认执行；新工具默认根据 `readOnlyHint` 初始化，之后以保存的逐工具策略为准。
+- `ai_agent_runtime` 组合模型配置与 backend 工具，并通过 Pi 原生 `customTools` 与 `allowedToolNames` 控制可见范围。
+- Pi SDK 提供会话与摘要生成；backend 保留摘要覆盖的消息边界、完整历史及数据库持久化。
+- 第三方 Pi 扩展包管理与扩展加载已禁用（`noExtensions: true`）；原生技能通过 `DefaultResourceLoader`（`skillsOverride` 与数据库启停状态同步）加载，并在 `full` 模式下将 `read` 与受 OS sandbox 隔离的 `bash`（`BashOperations`）作用域限定到托管技能目录。技能内容是非可信输入，不能定义权限或替代工具契约。
+- MCP 支持管理员配置的 stdio 子进程和 Streamable HTTP，运行时按 `serverId` 与配置指纹复用长连接，监听 `notifications/tools/list_changed` 自动失效工具缓存，并在配置变更、停用或进程退出时关闭连接。stdio 进程以 backend 用户身份运行且不经过技能 sandbox；HTTP 请求由 backend 发起。只配置可信程序和服务地址。每个工具可设置为直接执行或确认执行；新工具默认根据 `readOnlyHint` 初始化，之后以保存的逐工具策略为准。
 
 ## 提示词与工具描述的维护入口
 
-| 内容                             | 源码位置                                                                                                                                  |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Agent 系统、领域、渠道与摘要提示 | `apps/backend/app/ai/policy/ai_agent_prompt_policy.ts`                                                                                    |
-| 工作流工具适配与只读注册         | `apps/backend/app/ai/registry/ai_workflow_tool_adapters.ts`、`workflowToolProviders` in `ai_agent_tool_registry.ts`                       |
-| 工具描述与参数 schema            | `apps/backend/app/ai/registry/ai_agent_tool_registry.ts`、`apps/backend/app/ai/tools/`、`apps/backend/app/ai/agent/pi/tool_parameters.ts` |
-| 动态 OpenAPI 工具                | `apps/backend/app/ai/registry/ai_agent_openapi_tool_registry.ts`                                                                          |
-| 操作与确认续答                   | `apps/backend/app/ai/core/ai_agent_action_registry.ts`、`apps/backend/app/ai/chat/confirmed_tool_result_summary.ts`                       |
-| 知识元数据提示                   | `apps/backend/app/services/knowledge_metadata_service.ts`                                                                                 |
-| 界面文案与行为评估               | `apps/frontend/src/locales/`、`apps/backend/app/ai/evaluation/`、`apps/backend/tests/`                                                    |
+| 内容                             | 源码位置                                                                                                                         |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Agent 系统、领域、渠道与摘要提示 | `apps/backend/app/ai/policy/ai_agent_prompt_policy.ts`                                                                           |
+| 工作流工具适配与只读注册         | `apps/backend/app/ai/registry/ai_workflow_tool_adapters.ts`、`workflowToolProviders` in `ai_agent_tool_registry.ts`              |
+| 工具描述与参数 schema            | `apps/backend/app/ai/registry/ai_agent_tool_registry.ts`、`apps/backend/app/ai/tools/`、`apps/backend/app/ai/agent/pi/engine.ts` |
+| 动态 OpenAPI 工具                | `apps/backend/app/ai/registry/ai_agent_openapi_tool_registry.ts`                                                                 |
+| 操作与确认续答                   | `apps/backend/app/ai/core/ai_agent_action_registry.ts`、`apps/backend/app/ai/chat/confirmed_tool_result_summary.ts`              |
+| 知识元数据提示                   | `apps/backend/app/services/knowledge_metadata_service.ts`                                                                        |
+| 界面文案与 CLI 回归校验          | `apps/frontend/src/locales/`、`apps/backend/commands/ai_evaluate.ts`、`apps/backend/tests/`                                      |
 
 行为规则变更同步更新 backend 测试或评估用例；用户可见文案以 locale 源文件为准。工具、查询、操作和确认契约见 [`apps/backend/AGENTS.md`](../apps/backend/AGENTS.md)。
 
@@ -45,12 +43,12 @@ flowchart TB
 
 ### OpenAPI 工具
 
-| 环节     | 规则                                                                                                     |
-| -------- | -------------------------------------------------------------------------------------------------------- |
-| 注册     | 从内部契约读取带 Bearer 认证的 JSON 操作。排除登录、集成、嵌入、聊天、Agent 配置、账户安全和媒体接口。   |
-| 默认策略 | GET 直接执行，POST、PUT、PATCH 需确认，DELETE 禁用。破坏性操作、API Key 变更和自动化或评估写入仍需提议。 |
-| 请求     | 向固定的 `APP_URL` 转发当前用户的 Bearer Token。目标 API 负责认证、参数校验和授权。                      |
-| 输出     | 脱敏后限制在 96 KiB。个人资料仅传递角色和权限，审计日志移除 IP、User-Agent、metadata 和邮箱。            |
+| 环节     | 规则                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------ |
+| 注册     | 从内部契约读取带 Bearer 认证的 JSON 操作。排除登录、集成、嵌入、聊天、Agent 配置、账户安全和媒体接口。 |
+| 默认策略 | GET 直接执行，POST、PUT、PATCH 需确认，DELETE 禁用。破坏性操作、API Key 变更和自动化写入仍需提议。     |
+| 请求     | 向固定的 `APP_URL` 转发当前用户的 Bearer Token。目标 API 负责认证、参数校验和授权。                    |
+| 输出     | 脱敏后限制在 96 KiB。个人资料仅传递角色和权限，审计日志移除 IP、User-Agent、metadata 和邮箱。          |
 
 ### 模型请求脱敏
 
