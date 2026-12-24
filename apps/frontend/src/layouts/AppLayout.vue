@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import AiChatAssistant from '@api-starter-kit/ai-chat/components/AiChatAssistant.vue'
 import { useAiChat } from '@api-starter-kit/ai-chat/composables/useAiChat'
-import { usePermission } from '@api-starter-kit/api-client/permission'
 import { SidebarInset, SidebarProvider } from '@api-starter-kit/ui/sidebar'
 
 import AppSidebar from '@/components/AppSidebar.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
-import { importAiEvaluationMessages } from '@/features/ai-evaluations/api'
 
 const route = useRoute()
 const { t } = useI18n()
-const { can } = usePermission()
 
 const {
   aiConversations,
@@ -51,7 +48,7 @@ const {
   loadMoreAiConversations,
   loadOlderAiMessages,
   refreshAiUsage,
-} = useAiChat({ importEvaluationMessages: importAiEvaluationMessages })
+} = useAiChat()
 
 const assistantState = computed(() => ({
   conversation: {
@@ -109,7 +106,6 @@ const breadcrumbs = computed(() => {
       </div>
       <AiChatAssistant
         :assistant-state="assistantState"
-        :can-import-evaluation="can('ai-evaluations:manage')"
         @clear="handleAiNewChat"
         @copy-message="handleAiCopyMessage"
         @copy-messages-as-markdown="handleAiCopyMessagesAsMarkdown"

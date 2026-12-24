@@ -261,19 +261,6 @@ export interface ApiDefinition {
     resumeRun: typeof routes['ai_workflows.resume_run']
     cancelRun: typeof routes['ai_workflows.cancel_run']
   }
-  aiEvaluations: {
-    index: typeof routes['ai_evaluations.index']
-    importConversation: typeof routes['ai_evaluations.import_conversation']
-    store: typeof routes['ai_evaluations.store']
-    update: typeof routes['ai_evaluations.update']
-    destroy: typeof routes['ai_evaluations.destroy']
-  }
-  aiEvaluationRuns: {
-    runsIndex: typeof routes['ai_evaluation_runs.runs_index']
-    caseHistory: typeof routes['ai_evaluation_runs.case_history']
-    showRun: typeof routes['ai_evaluation_runs.show_run']
-    run: typeof routes['ai_evaluation_runs.run']
-  }
   dataSources: {
     index: typeof routes['data_sources.index']
     store: typeof routes['data_sources.store']

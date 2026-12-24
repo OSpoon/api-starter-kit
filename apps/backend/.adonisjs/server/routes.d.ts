@@ -153,15 +153,6 @@ export type ScannedRoutes = {
     'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_workflows.resume_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
     'ai_workflows.cancel_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
-    'ai_evaluations.index': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.runs_index': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.case_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluation_runs.show_run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluations.import_conversation': { paramsTuple?: []; params?: {} }
-    'ai_evaluations.store': { paramsTuple?: []; params?: {} }
-    'ai_evaluations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluations.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluation_runs.run': { paramsTuple?: []; params?: {} }
     'data_sources.index': { paramsTuple?: []; params?: {} }
     'data_sources.store': { paramsTuple?: []; params?: {} }
     'data_sources.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -224,10 +215,6 @@ export type ScannedRoutes = {
     'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluations.index': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.runs_index': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.case_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluation_runs.show_run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'data_sources.index': { paramsTuple?: []; params?: {} }
     'data_sources.export_metadata': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
@@ -284,10 +271,6 @@ export type ScannedRoutes = {
     'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluations.index': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.runs_index': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.case_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluation_runs.show_run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'data_sources.index': { paramsTuple?: []; params?: {} }
     'data_sources.export_metadata': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
@@ -360,9 +343,6 @@ export type ScannedRoutes = {
     'ai_workflows.run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_workflows.resume_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
     'ai_workflows.cancel_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
-    'ai_evaluations.import_conversation': { paramsTuple?: []; params?: {} }
-    'ai_evaluations.store': { paramsTuple?: []; params?: {} }
-    'ai_evaluation_runs.run': { paramsTuple?: []; params?: {} }
     'data_sources.store': { paramsTuple?: []; params?: {} }
     'data_sources.test': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'data_sources.refresh_schema': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -386,7 +366,6 @@ export type ScannedRoutes = {
     'knowledge_documents.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_management.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_workflows.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'data_sources.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   DELETE: {
@@ -400,7 +379,6 @@ export type ScannedRoutes = {
     'knowledge_documents.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_management.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_workflows.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_evaluations.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'data_sources.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PATCH: {

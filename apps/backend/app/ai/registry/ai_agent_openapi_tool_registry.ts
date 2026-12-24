@@ -228,9 +228,7 @@ function requiresConfirmationRegardlessOfMethod(operation: OpenApiOperation) {
     operation.path.startsWith('/api/v1/api-keys') ||
     operation.path.startsWith('/api/v1/system/users') ||
     operation.path.startsWith('/api/v1/system/roles') ||
-    operation.path.startsWith('/api/v1/system/ai-automations') ||
-    operation.path.startsWith('/api/v1/system/ai-evaluations') ||
-    operation.path.startsWith('/api/v1/system/ai-evaluation-runs')
+    operation.path.startsWith('/api/v1/system/ai-automations')
   )
 }
 
