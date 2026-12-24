@@ -1,3 +1,14 @@
+.ai-chat-message-timeline [data-slot='trace-line'] {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.ai-chat-message-timeline [data-slot='trace-icon'],
+.ai-chat-message-timeline [data-slot='trace-icon'] svg {
+  width: 14px;
+  height: 14px;
+}
+
 .assistant-chat-root .ai-chat-composer-input {
   box-sizing: border-box;
   field-sizing: content;
