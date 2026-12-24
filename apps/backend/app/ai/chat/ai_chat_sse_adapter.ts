@@ -1,7 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { AiChatPlanStep, AiChatStreamEventMap } from '@api-starter-kit/ai-chat-contract'
 
-import type { AgentAssistantMessage } from '#ai/agent'
 import type { createAiAgentStream } from '#ai/chat/ai_agent_service'
 import type { AiAgentConfirmationSummary } from '#ai/core/ai_agent_confirmation'
 import {
@@ -10,6 +9,21 @@ import {
 } from '#ai/core/ai_agent_sensitive_data'
 import { sanitizeAiAgentToolErrorMessage } from '#ai/core/ai_agent_tool_errors'
 import { summarizeAiAgentToolParameters } from '#ai/core/ai_agent_tool_summary'
+import {
+  getOpenApiAgentOperation,
+  isOpenApiAgentToolName,
+} from '#ai/registry/ai_agent_openapi_tool_registry'
+import { isRecord as isJsonRecord } from '#support/is_record'
+
+async function resolveToolDisplayName(toolName: string): Promise<string | undefined> {
+  if (!isOpenApiAgentToolName(toolName)) return undefined
+  try {
+    const operation = await getOpenApiAgentOperation(toolName)
+    return operation?.summary?.trim() || undefined
+  } catch {
+    return undefined
+  }
+}
 
 type AiAgentPlanStep = AiChatPlanStep
 
@@ -28,9 +42,8 @@ export type AiAgentToolFrame =
 export type AiAgentTurnEvent =
   | { source: 'queued_user_message' }
   | { source: 'message_start' }
-  | { source: 'message_candidate_delta'; value: string }
-  | { source: 'message_candidate_clear' }
   | { source: 'model_text_delta'; value: string }
+  | { source: 'thinking_delta'; value: string }
   | { source: 'message_delta'; value: string }
   | {
       source: 'message_end'
@@ -84,19 +97,20 @@ function isManagedActionTool(name: string) {
   )
 }
 
-function isActionPreparationTool(name: string) {
-  return isManagedActionTool(name)
-}
-
 function getManagedAction(name: string, input: unknown) {
   if (name === 'system_management_change') {
-    if (input && typeof input === 'object') {
-      const action = (input as Record<string, unknown>).action
-      if (typeof action === 'string') return action
-    }
+    if (isJsonRecord(input) && typeof input.action === 'string') return input.action
     return null
   }
   return MANAGED_ACTION_TOOL_ACTIONS[name] ?? null
+}
+
+function resolveTargetLabel(summary: Record<string, unknown> | null) {
+  if (!summary) return undefined
+  for (const key of ['name', 'fullName', 'email', 'code', 'toolName'] as const) {
+    if (typeof summary[key] === 'string' && summary[key]) return summary[key]
+  }
+  return undefined
 }
 
 function getAgentStatusDetail(
@@ -105,75 +119,97 @@ function getAgentStatusDetail(
   output?: unknown,
   confirmation?: AiAgentConfirmationSummary
 ) {
-  if (!input || typeof input !== 'object') return undefined
-  const values = input as Record<string, unknown>
-  const outputRecord =
-    output && typeof output === 'object' ? (output as Record<string, unknown>) : null
-  if (name === 'run_registered_query' && typeof values.templateCode === 'string' && !confirmation) {
+  if (!isJsonRecord(input)) return undefined
+  const values = input
+  const outputRecord = isJsonRecord(output) ? output : null
+  const parameterSummary = summarizeAiAgentToolParameters(values)
+  const action = getManagedAction(name, values)
+  if (confirmation || (isManagedActionTool(name) && action)) {
+    const targetSummary =
+      confirmation && isJsonRecord(confirmation.targetSummary) ? confirmation.targetSummary : null
+    const targetLabel = resolveTargetLabel(targetSummary)
+    return {
+      action: confirmation?.action ?? action!,
+      parameterSummary,
+      ...(confirmation ? { confirmationId: confirmation.id } : {}),
+      ...(confirmation?.targetType ? { targetType: confirmation.targetType } : {}),
+      ...(confirmation?.targetId ? { targetId: confirmation.targetId } : {}),
+      ...(name === 'run_registered_query' && typeof values.templateCode === 'string'
+        ? { templateCode: values.templateCode }
+        : {}),
+      ...(targetLabel ? { targetLabel } : {}),
+      ...(typeof targetSummary?.toolName === 'string' ? { toolName: targetSummary.toolName } : {}),
+    }
+  }
+  if (name === 'run_registered_query' && typeof values.templateCode === 'string') {
     return {
       templateCode: values.templateCode,
-      parameterSummary: summarizeAiAgentToolParameters(values),
+      parameterSummary,
       ...(outputRecord?.kind === 'query_result' && Array.isArray(outputRecord.rows)
         ? { resultCount: outputRecord.rows.length }
         : {}),
     }
   }
-  const action = getManagedAction(name, input)
-  if (isManagedActionTool(name) && action) {
-    const targetSummary =
-      confirmation?.targetSummary && typeof confirmation.targetSummary === 'object'
-        ? confirmation.targetSummary
-        : null
-    const targetLabel =
-      (typeof targetSummary?.name === 'string' && targetSummary.name) ||
-      (typeof targetSummary?.fullName === 'string' && targetSummary.fullName) ||
-      (typeof targetSummary?.email === 'string' && targetSummary.email) ||
-      (typeof targetSummary?.code === 'string' && targetSummary.code)
-    return {
-      action,
-      parameterSummary: summarizeAiAgentToolParameters(values),
-      ...(confirmation ? { confirmationId: confirmation.id } : {}),
-      ...(confirmation?.targetType ? { targetType: confirmation.targetType } : {}),
-      ...(confirmation?.targetId ? { targetId: confirmation.targetId } : {}),
-      ...(targetLabel ? { targetLabel } : {}),
-      ...(typeof targetSummary?.toolName === 'string' ? { toolName: targetSummary.toolName } : {}),
-    }
-  }
-  if (confirmation) {
-    const targetSummary = confirmation.targetSummary
-    const targetLabel =
-      (typeof targetSummary.name === 'string' && targetSummary.name) ||
-      (typeof targetSummary.toolName === 'string' && targetSummary.toolName)
-    return {
-      action: confirmation.action,
-      parameterSummary: summarizeAiAgentToolParameters(values),
-      targetType: confirmation.targetType,
-      targetId: confirmation.targetId,
-      confirmationId: confirmation.id,
-      ...(name === 'run_registered_query' && typeof values.templateCode === 'string'
-        ? { templateCode: values.templateCode }
-        : {}),
-      ...(targetLabel ? { targetLabel } : {}),
-      ...(typeof targetSummary.toolName === 'string' ? { toolName: targetSummary.toolName } : {}),
-    }
-  }
   if (typeof outputRecord?.toolName === 'string') {
     return {
       toolName: outputRecord.toolName,
-      parameterSummary: summarizeAiAgentToolParameters(values),
+      parameterSummary,
       ...(isJsonRecord(outputRecord.resultSummary)
         ? { resultSummary: outputRecord.resultSummary }
         : {}),
     }
   }
   if (name === 'diagnose_my_access' && typeof values.permissionCode === 'string') {
-    return {
-      permissionCode: values.permissionCode,
-      parameterSummary: summarizeAiAgentToolParameters(values),
-    }
+    return { permissionCode: values.permissionCode, parameterSummary }
   }
-  const parameterSummary = summarizeAiAgentToolParameters(values)
   return parameterSummary.length ? { parameterSummary } : undefined
+}
+
+function formatBoundedJsonPreview(value: unknown, maxChars: number): string | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value === 'string') {
+    const safe = redactAiAgentSensitiveText(value)
+    return safe.length > maxChars ? `${safe.slice(0, maxChars)}…[已截断]` : safe
+  }
+  if (!isJsonRecord(value) && !Array.isArray(value)) return undefined
+  if (isJsonRecord(value) && Object.keys(value).length === 0) return undefined
+  try {
+    const safe = redactAiAgentSensitiveValue(value)
+    const text = JSON.stringify(safe, null, 2)
+    return text.length > maxChars ? `${text.slice(0, maxChars)}…[已截断]` : text
+  } catch {
+    return undefined
+  }
+}
+
+function extractResultCount(output: unknown): number | undefined {
+  if (!isJsonRecord(output)) return undefined
+  if (Array.isArray(output.items)) return output.items.length
+  if (Array.isArray(output.rows)) return output.rows.length
+  const data = isJsonRecord(output.data) ? output.data : undefined
+  if (data) {
+    if (Array.isArray(data.items)) return data.items.length
+    if (Array.isArray(data.rows)) return data.rows.length
+    const nested = isJsonRecord(data.data) ? data.data : undefined
+    if (nested && Array.isArray(nested.items)) return nested.items.length
+    if (nested && Array.isArray(nested.rows)) return nested.rows.length
+  }
+  return undefined
+}
+
+function getGenericToolOutputPreview(output: unknown): string | undefined {
+  if (!isJsonRecord(output)) return undefined
+  if (output.credential !== undefined || output.credentialCreated !== undefined) return undefined
+  if (output.kind === 'action_error') return undefined
+  if (output.kind === 'api_result') {
+    const status = typeof output.status === 'number' ? `HTTP ${output.status}` : undefined
+    const bodyPreview = formatBoundedJsonPreview(output.data, 3_600)
+    const header = [status, output.truncated === true ? '已截断' : undefined]
+      .filter(Boolean)
+      .join(' · ')
+    return [header, bodyPreview].filter(Boolean).join('\n') || undefined
+  }
+  return formatBoundedJsonPreview(output, 3_600)
 }
 
 function getSkillToolInputPreview(name: string, input: unknown) {
@@ -218,17 +254,13 @@ function getSkillToolOutputPreview(output: unknown) {
   return preview
 }
 
-function isJsonRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 function getAgentStatusPhase(
   name: string,
   state: 'running' | 'done' | 'error',
   awaitingConfirmation = false
 ) {
   if (awaitingConfirmation) return 'awaiting_confirmation'
-  if (isActionPreparationTool(name)) {
+  if (isManagedActionTool(name)) {
     if (state === 'running') return 'preparing_action'
     return undefined
   }
@@ -293,14 +325,6 @@ function getToolErrorMessage(result: unknown, output: unknown) {
   return sanitizeAiAgentToolErrorMessage(artifact?.message || resultContent)
 }
 
-function assistantText(message: AgentAssistantMessage) {
-  return message.text
-}
-
-function assistantMessageHasToolCall(message: AgentAssistantMessage) {
-  return message.hasToolCall
-}
-
 function getAssistantTextDeltas(finalText: string, streamedText: string, deltas: string[]) {
   if (deltas.length === 0) return finalText ? [finalText] : []
   if (!finalText.startsWith(streamedText)) return [finalText || streamedText]
@@ -317,56 +341,23 @@ export async function* streamAiAgentTurnEvents(
     streamTextAfterToolExecution?: boolean
     hasPriorToolExecution?: boolean
     turn?: number
+    resolveDisplayName?: (toolName: string) => Promise<string | undefined>
   } = {}
 ): AsyncGenerator<AiAgentTurnEvent> {
-  const plan: AiAgentPlanStep[] = [
-    { key: 'identify_target', state: 'running', startedAt: Date.now() },
-    { key: 'prepare_action', state: 'pending' },
-    { key: 'await_confirmation', state: 'pending' },
-  ]
-  const finishPlanStep = (index: number, finishedAt = Date.now()) => {
-    const step = plan[index]
-    if (!step) return
-    if (step.startedAt !== undefined) {
-      step.durationMs = Math.max(0, finishedAt - step.startedAt)
-    }
-    step.state = 'done'
-  }
-  const startPlanStep = (index: number, startedAt = Date.now()) => {
-    const step = plan[index]
-    if (!step) return
-    step.state = 'running'
-    step.startedAt = startedAt
-    delete step.durationMs
-  }
-  const planFrame = (): AiAgentToolFrame => ({
-    event: 'agent_plan',
-    data: {
-      ...(options.turn === undefined ? {} : { turn: options.turn }),
-      planType: 'confirmation',
-      steps: plan.map((step) => ({ ...step })),
-    },
-  })
   const toolStartedAt = new Map<string, number>()
+  const toolDisplayNames = new Map<string, string>()
   const toolInputs = new Map<string, unknown>()
   const pendingConfirmations = new Map<string, AiAgentConfirmationSummary>()
   let assistantTextBuffer = ''
   let assistantTextDeltas: string[] = []
   let toolCallStarted = false
   let emittedModelTextDeltas = 0
-  let toolExecuted = options.hasPriorToolExecution === true
-  let candidateTextStreamed = false
   let userMessagesSeen = 0
   for await (const event of run.session.events) {
     if (signal.aborted) throw new DOMException('AI request was cancelled', 'AbortError')
     if (event.type === 'confirmation_requested') {
       const confirmation = event.confirmation as AiAgentConfirmationSummary
       pendingConfirmations.set(event.toolCallId, confirmation)
-      const requestedAt = Date.now()
-      finishPlanStep(0, requestedAt)
-      finishPlanStep(1, requestedAt)
-      startPlanStep(2, requestedAt)
-      yield { source: 'frame', value: planFrame() }
       yield {
         source: 'frame',
         value: { event: 'agent_confirmation', data: confirmation },
@@ -390,7 +381,6 @@ export async function* streamAiAgentTurnEvents(
     if (event.type === 'message_start' && event.role === 'user') {
       userMessagesSeen += 1
       if (userMessagesSeen > 1) {
-        toolExecuted = false
         yield { source: 'queued_user_message' }
       }
       continue
@@ -400,19 +390,20 @@ export async function* streamAiAgentTurnEvents(
       assistantTextDeltas = []
       toolCallStarted = false
       emittedModelTextDeltas = 0
-      candidateTextStreamed = false
       yield { source: 'message_start' }
       continue
     }
     if (event.type === 'tool_call_start' && options.captureModelText && !toolCallStarted) {
-      if (candidateTextStreamed) {
-        yield { source: 'message_candidate_clear' }
-        candidateTextStreamed = false
-      }
       toolCallStarted = true
       while (emittedModelTextDeltas < assistantTextDeltas.length) {
         const delta = assistantTextDeltas[emittedModelTextDeltas++]
         if (delta) yield { source: 'model_text_delta', value: delta }
+      }
+      continue
+    }
+    if (event.type === 'thinking_delta') {
+      if (event.delta) {
+        yield { source: 'thinking_delta', value: redactAiAgentSensitiveText(event.delta) }
       }
       continue
     }
@@ -421,9 +412,6 @@ export async function* streamAiAgentTurnEvents(
       assistantTextDeltas.push(event.delta)
       if (options.streamText) {
         yield { source: 'message_delta', value: event.delta }
-      } else if (options.streamTextAfterToolExecution && toolExecuted && !toolCallStarted) {
-        candidateTextStreamed = true
-        yield { source: 'message_candidate_delta', value: event.delta }
       } else if (options.captureModelText && toolCallStarted) {
         emittedModelTextDeltas = assistantTextDeltas.length
         yield { source: 'model_text_delta', value: event.delta }
@@ -431,29 +419,15 @@ export async function* streamAiAgentTurnEvents(
       continue
     }
     if (event.type === 'message_end') {
-      const hasToolCall = assistantMessageHasToolCall(event.message)
-      const finalText = assistantText(event.message) || assistantTextBuffer
-      if (hasToolCall && candidateTextStreamed) {
-        yield { source: 'message_candidate_clear' }
-        candidateTextStreamed = false
-      }
+      const { hasToolCall, text: rawText } = event.message
+      const finalText = rawText || assistantTextBuffer
       if (!hasToolCall && !options.streamText) {
-        let deltas: string[]
-        if (candidateTextStreamed && !finalText.startsWith(assistantTextBuffer)) {
-          yield { source: 'message_candidate_clear' }
-          candidateTextStreamed = false
-          deltas = [finalText || assistantTextBuffer]
-        } else if (candidateTextStreamed) {
-          const suffix = finalText.slice(assistantTextBuffer.length)
-          deltas = suffix ? [suffix] : []
-        } else {
-          deltas = getAssistantTextDeltas(finalText, assistantTextBuffer, assistantTextDeltas)
-        }
-        for (const delta of deltas) {
-          yield {
-            source: candidateTextStreamed ? 'message_candidate_delta' : 'message_delta',
-            value: delta,
-          }
+        for (const delta of getAssistantTextDeltas(
+          finalText,
+          assistantTextBuffer,
+          assistantTextDeltas
+        )) {
+          yield { source: 'message_delta', value: delta }
         }
       } else if (!hasToolCall && options.streamText) {
         const finalTextSuffix = finalText.startsWith(assistantTextBuffer)
@@ -479,7 +453,7 @@ export async function* streamAiAgentTurnEvents(
           modelId: event.message.modelId,
           baseUrl: run.model.baseUrl,
           hasToolCall,
-          text: assistantText(event.message),
+          text: rawText,
           inputTokens: event.message.usage.input,
           outputTokens: event.message.usage.output,
           cacheReadTokens: event.message.usage.cacheRead,
@@ -501,13 +475,12 @@ export async function* streamAiAgentTurnEvents(
       const startedAt = Date.now()
       toolStartedAt.set(event.toolCallId, startedAt)
       toolInputs.set(event.toolCallId, event.args)
-      if (isActionPreparationTool(event.toolName)) {
-        finishPlanStep(0, startedAt)
-        startPlanStep(1, startedAt)
-        yield { source: 'frame', value: planFrame() }
-      }
       const runningDetail = getAgentStatusDetail(event.toolName, event.args)
       const runningPhase = getAgentStatusPhase(event.toolName, 'running')
+      const displayName = await (options.resolveDisplayName ?? resolveToolDisplayName)(
+        event.toolName
+      )
+      if (displayName) toolDisplayNames.set(event.toolCallId, displayName)
       yield {
         source: 'frame',
         value: {
@@ -517,6 +490,7 @@ export async function* streamAiAgentTurnEvents(
             callId: event.toolCallId,
             state: 'running',
             startedAt,
+            ...(displayName ? { displayName } : {}),
             ...(runningDetail ? { detail: runningDetail } : {}),
             ...(runningPhase ? { phase: runningPhase } : {}),
           },
@@ -528,6 +502,7 @@ export async function* streamAiAgentTurnEvents(
       if (event.toolName === 'update_task_plan') continue
       const progressDetail = getToolProgressDetail(event.partialResult)
       const runningDetail = getAgentStatusDetail(event.toolName, event.args)
+      const displayName = toolDisplayNames.get(event.toolCallId)
       yield {
         source: 'frame',
         value: {
@@ -537,6 +512,7 @@ export async function* streamAiAgentTurnEvents(
             callId: event.toolCallId,
             state: 'running',
             startedAt: toolStartedAt.get(event.toolCallId),
+            ...(displayName ? { displayName } : {}),
             ...(runningDetail || progressDetail
               ? { detail: { ...runningDetail, ...progressDetail } }
               : {}),
@@ -548,7 +524,6 @@ export async function* streamAiAgentTurnEvents(
     }
     if (event.type === 'tool_end') {
       if (event.toolName === 'update_task_plan') continue
-      toolExecuted = true
       const output = event.result?.details ?? event.result
       const confirmation = pendingConfirmations.get(event.toolCallId)
       const toolArtifact = readAgentToolArtifact(output)
@@ -560,23 +535,30 @@ export async function* streamAiAgentTurnEvents(
         output,
         confirmation
       )
-      const skillInputPreview = getSkillToolInputPreview(
-        event.toolName,
-        toolInputs.get(event.toolCallId)
-      )
-      const skillOutputPreview = getSkillToolOutputPreview(output)
+      const inputPreview =
+        getSkillToolInputPreview(event.toolName, toolInputs.get(event.toolCallId)) ??
+        formatBoundedJsonPreview(toolInputs.get(event.toolCallId), 2_000)
+      const outputPreview =
+        getSkillToolOutputPreview(output) ??
+        (confirmation ? undefined : getGenericToolOutputPreview(output))
+      const resultCount =
+        typeof (completedDetail as { resultCount?: unknown } | undefined)?.resultCount === 'number'
+          ? undefined
+          : extractResultCount(output)
       const visibleCompletedDetail =
-        skillInputPreview || skillOutputPreview
+        inputPreview || outputPreview || resultCount !== undefined
           ? {
               ...completedDetail,
-              ...(skillInputPreview ? { inputPreview: skillInputPreview } : {}),
-              ...(skillOutputPreview ? { outputPreview: skillOutputPreview } : {}),
+              ...(inputPreview ? { inputPreview } : {}),
+              ...(outputPreview ? { outputPreview } : {}),
+              ...(resultCount !== undefined ? { resultCount } : {}),
             }
           : completedDetail
       const completedState =
         confirmation || toolErrorCode === 'permission_denied' || (!event.isError && !toolArtifact)
           ? 'done'
           : 'error'
+      const displayName = toolDisplayNames.get(event.toolCallId)
       yield {
         source: 'frame',
         value: {
@@ -587,6 +569,7 @@ export async function* streamAiAgentTurnEvents(
             state: completedState,
             startedAt: toolStartedAt.get(event.toolCallId),
             durationMs: Date.now() - (toolStartedAt.get(event.toolCallId) ?? Date.now()),
+            ...(displayName ? { displayName } : {}),
             ...(visibleCompletedDetail ? { detail: visibleCompletedDetail } : {}),
             ...(getAgentStatusPhase(event.toolName, completedState, Boolean(confirmation))
               ? {
@@ -598,20 +581,14 @@ export async function* streamAiAgentTurnEvents(
           },
         },
       }
-      if (confirmation) {
-        if (plan[2]?.state !== 'running') startPlanStep(2)
-        yield { source: 'frame', value: planFrame() }
-      } else if (!event.isError) {
-        if (isActionPreparationTool(event.toolName)) {
-          finishPlanStep(1)
-          yield { source: 'frame', value: planFrame() }
-        }
+      if (!confirmation && !event.isError) {
         yield {
           source: 'frame',
           value: { event: 'tool_completed', data: { name: event.toolName, output } },
         }
       }
       toolStartedAt.delete(event.toolCallId)
+      toolDisplayNames.delete(event.toolCallId)
       toolInputs.delete(event.toolCallId)
       pendingConfirmations.delete(event.toolCallId)
     }

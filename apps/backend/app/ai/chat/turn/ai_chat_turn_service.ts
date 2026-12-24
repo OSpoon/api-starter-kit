@@ -98,8 +98,6 @@ export async function runAiChatAssistantTurn(input: {
   let modelResponseIndex = 0
   let activeModelResponse: { callId: string; startedAt: number } | undefined
   const pendingModelText = new Map<string, string>()
-  let pendingAssistantCandidate = ''
-  let pendingAssistantCandidateCallId: string | undefined
   const attachedConfirmations: Array<
     Awaited<ReturnType<typeof attachAgentRunConfirmations>>[number] & { messageId: number }
   > = []
@@ -165,25 +163,24 @@ export async function runAiChatAssistantTurn(input: {
     )
   }
 
+  const upsertRuntimeDetail = (
+    detail: AiChatRuntimeDetail,
+    match: (item: AiChatRuntimeDetail) => boolean
+  ) => {
+    const existingIndex = runtimeDetails.findIndex(match)
+    if (existingIndex >= 0) runtimeDetails[existingIndex] = detail
+    else runtimeDetails.push(detail)
+  }
+
   const emitRuntimePhase = async (phase: {
     name: 'preparing_agent' | 'model_response'
     state: 'running' | 'done' | 'error'
     callId: string
     startedAt: number
     durationMs?: number
-    serverName?: string
-    toolCount?: number
-    tools?: Array<{ name: string; mode?: 'read' | 'confirm' }>
     outcome?: 'tool_call' | 'final_response'
   }) => {
-    const detail: AiChatRuntimeDetail = { kind: 'phase', ...phase }
-    const existingIndex = runtimeDetails.findIndex(
-      (item) => item.kind === 'phase' && item.callId === phase.callId
-    )
-    if (existingIndex >= 0) runtimeDetails[existingIndex] = detail
-    else runtimeDetails.push(detail)
     logAgentPhase(phase.name, phase.state, phase.durationMs, phase.outcome)
-    await emit('agent_phase', phase)
   }
 
   const startModelResponse = async () => {
@@ -286,32 +283,6 @@ export async function runAiChatAssistantTurn(input: {
       await persistAssistantMessage()
     }
     await emit('delta', { content })
-  }
-
-  const clearPendingAssistantCandidate = async () => {
-    if (pendingAssistantCandidateCallId) {
-      await emit('agent_candidate_clear', { callId: pendingAssistantCandidateCallId })
-    }
-    pendingAssistantCandidate = ''
-    pendingAssistantCandidateCallId = undefined
-  }
-
-  const commitPendingAssistantCandidate = async () => {
-    const streamed = pendingAssistantCandidate
-    const callId = pendingAssistantCandidateCallId
-    const candidate = streamed
-    pendingAssistantCandidate = ''
-    pendingAssistantCandidateCallId = undefined
-    if (!candidate) return Boolean(streamed)
-
-    assistantContent += candidate
-    if (callId && candidate === streamed) {
-      await emit('agent_candidate_commit', { callId })
-    } else {
-      if (callId) await emit('agent_candidate_clear', { callId })
-      await emit('delta', { content: candidate })
-    }
-    return Boolean(streamed)
   }
 
   let stopKeepalive: (() => void) | undefined
@@ -475,11 +446,10 @@ export async function runAiChatAssistantTurn(input: {
             ...(status.errorCode ? { errorCode: status.errorCode } : {}),
             ...(status.detail ? { detail: status.detail } : {}),
           }
-          const existingIndex = runtimeDetails.findIndex(
+          upsertRuntimeDetail(
+            detail,
             (item) => item.kind === 'tool' && item.callId === detail.callId
           )
-          if (existingIndex >= 0) runtimeDetails[existingIndex] = detail
-          else runtimeDetails.push(detail)
         }
         if (event.value.event === 'agent_plan') {
           const planType = event.value.data.planType ?? 'confirmation'
@@ -490,14 +460,13 @@ export async function runAiChatAssistantTurn(input: {
             planType,
             steps: event.value.data.steps.map((step) => ({ ...step })),
           }
-          const existingIndex = runtimeDetails.findIndex(
+          upsertRuntimeDetail(
+            planDetail,
             (item) =>
               item.kind === 'plan' &&
               (item.planType ?? 'confirmation') === planType &&
               (item.turn === turn || (turn === 1 && item.turn === undefined))
           )
-          if (existingIndex >= 0) runtimeDetails[existingIndex] = planDetail
-          else runtimeDetails.push(planDetail)
         }
         if (event.value.event === 'tool_completed') {
           const { name, output } = event.value.data
@@ -568,7 +537,6 @@ export async function runAiChatAssistantTurn(input: {
         knowledgeCitations.clear()
         runtimeDetails.splice(0)
         pendingModelText.clear()
-        await clearPendingAssistantCandidate()
         toolActivity = false
         pendingConfirmation = false
         await emit('assistant_segment_start', {})
@@ -576,6 +544,18 @@ export async function runAiChatAssistantTurn(input: {
       }
       if (event.source === 'message_start') {
         await startModelResponse()
+        continue
+      }
+      if (event.source === 'thinking_delta') {
+        if (!event.value || !activeModelResponse || isChannelTurn) continue
+        const thinkingCallId = `${activeModelResponse.callId}:thinking`
+        const previousText = pendingModelText.get(thinkingCallId) ?? ''
+        const text = `${previousText}${event.value}`
+        pendingModelText.set(thinkingCallId, text)
+        if (text.trim()) {
+          const append = Boolean(previousText.trim())
+          await updateModelTextDetail(thinkingCallId, append ? event.value : text, true, append)
+        }
         continue
       }
       if (event.source === 'model_text_delta') {
@@ -594,26 +574,6 @@ export async function runAiChatAssistantTurn(input: {
             append
           )
         }
-        continue
-      }
-      if (event.source === 'message_candidate_delta') {
-        if (!event.value || !activeModelResponse) continue
-        if (
-          pendingAssistantCandidateCallId &&
-          pendingAssistantCandidateCallId !== activeModelResponse.callId
-        ) {
-          await clearPendingAssistantCandidate()
-        }
-        pendingAssistantCandidateCallId = activeModelResponse.callId
-        pendingAssistantCandidate += event.value
-        await emit('agent_candidate_delta', {
-          callId: activeModelResponse.callId,
-          content: event.value,
-        })
-        continue
-      }
-      if (event.source === 'message_candidate_clear') {
-        await clearPendingAssistantCandidate()
         continue
       }
       if (event.source === 'message_delta') {
@@ -642,24 +602,14 @@ export async function runAiChatAssistantTurn(input: {
             pendingModelText.delete(modelCallId)
             if (partialText) await updateModelTextDetail(modelCallId, partialText, false)
           }
-          if (pendingAssistantCandidate) {
-            await commitPendingAssistantCandidate()
-            await persistAssistantMessage()
-          }
           throw event.value.error
-        }
-        const candidateWasStreamed = event.value.hasToolCall
-          ? false
-          : await commitPendingAssistantCandidate()
-        if (event.value.hasToolCall && pendingAssistantCandidate) {
-          await clearPendingAssistantCandidate()
         }
         if (captureModelText && modelCallId && responseText.trim() && !pendingConfirmation) {
           pendingModelText.delete(modelCallId)
           if (event.value.hasToolCall) {
             await updateModelTextDetail(modelCallId, responseText, false)
             await persistAssistantMessage(true)
-          } else if (isChannelTurn && !candidateWasStreamed) {
+          } else if (isChannelTurn) {
             await removeModelTextDetail(modelCallId)
             const separator = assistantContent.trim()
               ? assistantContent.endsWith('\n\n')
@@ -676,6 +626,15 @@ export async function runAiChatAssistantTurn(input: {
         if (captureModelText && modelCallId && !event.value.hasToolCall) {
           pendingModelText.delete(modelCallId)
           await removeModelTextDetail(modelCallId)
+        }
+        if (modelCallId) {
+          const thinkingCallId = `${modelCallId}:thinking`
+          const thinkingText = pendingModelText.get(thinkingCallId)
+          if (thinkingText !== undefined) {
+            pendingModelText.delete(thinkingCallId)
+            if (thinkingText.trim())
+              await updateModelTextDetail(thinkingCallId, thinkingText, false)
+          }
         }
         await persistAssistantMessage()
       }
@@ -804,10 +763,6 @@ export async function runAiChatAssistantTurn(input: {
     return assistantMessage
   } catch (error) {
     await finishModelResponse('error')
-    if (pendingAssistantCandidate) {
-      await commitPendingAssistantCandidate()
-      await persistAssistantMessage()
-    }
     for (const [callId, text] of pendingModelText) {
       if (text.trim()) await updateModelTextDetail(callId, text, false)
     }

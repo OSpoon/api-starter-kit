@@ -39,6 +39,7 @@ type OpenApiDocument = Awaited<ReturnType<typeof openapi.buildDocument>>
 type OpenApiRecord = Record<string, unknown>
 
 const responseLimitBytes = 96 * 1024
+const maxReadBytes = 2 * 1024 * 1024
 const timeoutMs = 30_000
 const excludedPaths = [
   '/api/v1/auth/',
@@ -580,13 +581,65 @@ async function readLimitedResponse(response: Response) {
     const { done, value } = await reader.read()
     if (done) break
     size += value.byteLength
-    if (size > responseLimitBytes) {
+    if (size > maxReadBytes) {
       await reader.cancel()
       throw new Error('API 响应超过工具结果上限，请缩小查询范围')
     }
     chunks.push(value)
   }
   return Buffer.concat(chunks).toString('utf8')
+}
+
+function truncateValueForToolLimit(value: unknown, maxString: number, maxArray: number): unknown {
+  if (typeof value === 'string') {
+    return value.length > maxString ? `${value.slice(0, maxString)}…[已截断]` : value
+  }
+  if (Array.isArray(value)) {
+    const items = value
+      .slice(0, maxArray)
+      .map((item) => truncateValueForToolLimit(item, maxString, maxArray))
+    if (value.length > maxArray) {
+      items.push(`[已省略其余 ${value.length - maxArray} 项]`)
+    }
+    return items
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key,
+        truncateValueForToolLimit(item, maxString, maxArray),
+      ])
+    )
+  }
+  return value
+}
+
+function boundRedactedToolPayload(redacted: unknown): {
+  data: unknown
+  truncated: boolean
+  hint?: string
+} {
+  const serialized = JSON.stringify(redacted)
+  const originalBytes = Buffer.byteLength(serialized, 'utf8')
+  if (originalBytes <= responseLimitBytes) {
+    return { data: redacted, truncated: false }
+  }
+  const hint = '响应内容超过 96 KB，已自动截断。请减小 limit 或按 ID 查询单条详情以获取完整数据。'
+  for (const [maxString, maxArray] of [
+    [2_000, 20],
+    [500, 10],
+    [200, 5],
+  ] as const) {
+    const candidate = truncateValueForToolLimit(redacted, maxString, maxArray)
+    if (Buffer.byteLength(JSON.stringify(candidate), 'utf8') <= responseLimitBytes) {
+      return { data: candidate, truncated: true, hint }
+    }
+  }
+  return {
+    data: { preview: serialized.slice(0, 16_000), originalBytes },
+    truncated: true,
+    hint,
+  }
 }
 
 function errorMessage(payload: unknown, status: number) {
@@ -791,11 +844,13 @@ export async function executeOpenApiAgentOperation(input: {
     if (credential && input.onCredentialDisclosure) {
       await input.onCredentialDisclosure(credential)
     }
+    const bounded = boundRedactedToolPayload(redactAiAgentSensitiveValue(resultPayload))
     return {
       kind: 'api_result',
       operation: operation.operationId,
       status,
-      data: redactAiAgentSensitiveValue(resultPayload),
+      data: bounded.data,
+      ...(bounded.truncated ? { truncated: true, hint: bounded.hint } : {}),
       ...(credential && input.onCredentialDisclosure
         ? { credentialCreated: { kind: credential.kind, label: credential.label } }
         : credential

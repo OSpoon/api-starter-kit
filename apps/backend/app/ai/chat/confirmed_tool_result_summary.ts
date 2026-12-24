@@ -6,7 +6,7 @@ import { runAiChatAssistantTurn } from '#ai/chat/turn/ai_chat_turn_service'
 import { getAiRequestTimeout } from '#ai/core/ai_agent_config'
 import { listConversationConfirmations } from '#ai/core/ai_agent_confirmation'
 import type AiChatConversation from '#models/ai_chat_conversation'
-import AiChatMessage, { type AiChatCitation } from '#models/ai_chat_message'
+import AiChatMessage, { isCitation } from '#models/ai_chat_message'
 import {
   serializeAiChatConversation,
   serializeAiChatMessage,
@@ -74,7 +74,6 @@ export async function summarizeConfirmedToolResult(input: {
   signal?: AbortSignal
 }) {
   let reply = ''
-  let candidateReply = ''
   let message = input.assistantMessage
   const resolutions = input.resolutions ?? []
   let needsFallback = input.confirmationBatchResolved !== true
@@ -133,15 +132,6 @@ export async function summarizeConfirmedToolResult(input: {
             }
             return
           }
-          if (event === 'agent_candidate_delta' && data && typeof data === 'object') {
-            const content = (data as Record<string, unknown>).content
-            if (typeof content === 'string') candidateReply += content
-          } else if (event === 'agent_candidate_clear') {
-            candidateReply = ''
-          } else if (event === 'agent_candidate_commit') {
-            reply += candidateReply
-            candidateReply = ''
-          }
           if (event === 'done' && data && typeof data === 'object') {
             const resultConfirmations = (data as { confirmations?: unknown }).confirmations
             if (Array.isArray(resultConfirmations)) confirmations = resultConfirmations
@@ -156,18 +146,9 @@ export async function summarizeConfirmedToolResult(input: {
       if (Array.isArray(sources)) {
         message.citations = [
           ...new Map(
-            [
-              ...message.citations,
-              ...sources.filter(
-                (source): source is AiChatCitation =>
-                  source !== null &&
-                  typeof source === 'object' &&
-                  typeof (source as AiChatCitation).documentId === 'number' &&
-                  typeof (source as AiChatCitation).chunkId === 'number' &&
-                  typeof (source as AiChatCitation).title === 'string' &&
-                  typeof (source as AiChatCitation).excerpt === 'string'
-              ),
-            ].map((citation) => [`${citation.documentId}:${citation.chunkId}`, citation] as const)
+            [...message.citations, ...sources.filter(isCitation)].map(
+              (citation) => [`${citation.documentId}:${citation.chunkId}`, citation] as const
+            )
           ).values(),
         ]
         await message.save()

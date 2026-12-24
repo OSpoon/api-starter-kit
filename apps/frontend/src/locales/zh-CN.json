@@ -753,58 +753,58 @@
       "error": "查询失败"
     },
     "timeline": {
-      "title": "运行详情",
+      "title": "处理过程",
       "turn_section": "第 {turn} 轮",
-      "plan": "执行计划",
+      "plan": "处理计划",
       "plan_progress": "{total} 步中已完成 {completed} 步",
-      "run": "运行完成 · {duration} 秒",
-      "run_failed": "运行失败 · {duration} 秒",
-      "run_usage": "{calls} 次模型调用 · {tokens} Token",
-      "compaction_calls": "{count} 次上下文压缩调用",
-      "model_text": "模型中间输出",
-      "query_template": "查询模板：{code}",
+      "run": "已完成 · {duration} 秒",
+      "run_failed": "处理失败 · {duration} 秒",
+      "run_usage": "思考 {calls} 次 · {tokens} Token",
+      "compaction_calls": "整理上下文 {count} 次",
+      "model_text": "思考过程",
+      "query_template": "查询：{code}",
       "tool_parameters": "参数：{parameters}",
-      "inputPreview": "输入摘要",
-      "outputPreview": "输出摘要",
-      "run_waiting_confirmation": "本轮已暂停 · {duration} 秒",
-      "elapsed": "已运行 {duration} 秒",
+      "inputPreview": "请求参数",
+      "outputPreview": "返回结果",
+      "run_waiting_confirmation": "等待确认 · {duration} 秒",
+      "elapsed": "已用 {duration} 秒",
       "duration_seconds": "{duration} 秒",
-      "tool_not_registered": "当前运行中未注册此工具",
+      "tool_not_registered": "当前暂不支持该操作",
       "phases": {
         "preparing_agent": {
-          "running": "正在准备工具",
-          "done": "工具已就绪",
-          "error": "工具准备失败"
+          "running": "正在准备",
+          "done": "已就绪",
+          "error": "准备失败"
         },
         "model_response": {
-          "running": "正在等待响应",
-          "done": "模型响应完成",
-          "final_response": "最终回复生成完成",
-          "tool_call": "已生成工具调用",
-          "error": "模型响应失败"
+          "running": "正在思考",
+          "done": "思考完成",
+          "final_response": "已生成回复",
+          "tool_call": "正在调用操作",
+          "error": "生成回复失败"
         }
       },
       "states": {
         "running": "正在",
         "done": "已完成",
-        "error": "执行失败："
+        "error": "失败："
       },
       "bash_states": {
-        "running": "正在运行技能脚本",
-        "done": "已运行技能脚本",
-        "error": "技能脚本运行失败"
+        "running": "正在运行脚本",
+        "done": "已运行脚本",
+        "error": "脚本运行失败"
       },
       "error_reason_separator": "：{message}",
       "tools": {
         "confirmation_execution": "执行已确认操作",
-        "confirmation_execution_with_tool": "执行工具：{toolName}",
+        "confirmation_execution_with_tool": "执行操作：{toolName}",
         "skill_named": "加载技能：{name}",
-        "action_awaiting_confirmation": "等待确认...：{action}",
+        "action_awaiting_confirmation": "等待确认：{action}",
         "action_cancelled": "已取消：{action}",
-        "list_agent_skills": "发现技能",
+        "list_agent_skills": "查找可用技能",
         "read_pdf_attachment": "读取 PDF 附件",
         "load_agent_skill": "加载技能",
-        "bash": "运行技能命令",
+        "bash": "运行脚本",
         "run_registered_query": "查询数据",
         "search_knowledge": "检索文档内容",
         "search_knowledge_catalog": "查找知识文档",
@@ -813,17 +813,17 @@
         "revoke_api_key": "吊销 API Key",
         "delete_api_key": "删除 API Key",
         "create_api_key": "创建 API Key",
-        "system_management_change": "系统管理变更",
+        "system_management_change": "系统设置变更",
         "send_wecom_message": "发送企业微信消息",
-        "generic": "执行工具"
+        "generic": "执行操作"
       },
       "merged_tool": {
         "executing": "正在执行...",
         "cancelled": "已取消"
       },
-      "tools_count": "{count} 个工具",
+      "tools_count": "{count} 步操作",
       "steps_count": "{count} 个步骤",
-      "results_count": "返回 {count} 条"
+      "results_count": "找到 {count} 条"
     },
     "permissions": {
       "dashboard:view": "查看仪表盘",
