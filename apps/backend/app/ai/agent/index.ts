@@ -3,7 +3,6 @@ export type {
   AgentChatMessage,
   AgentContentPart,
   AgentControl,
-  AgentEngine,
   AgentEvent,
   AgentModelConfig,
   AgentModelCost,

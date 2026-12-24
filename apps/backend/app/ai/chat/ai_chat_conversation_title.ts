@@ -3,8 +3,9 @@ import { randomUUID } from 'node:crypto'
 import logger from '@adonisjs/core/services/logger'
 
 import type { AgentAssistantMessage } from '#ai/agent'
+import { createPiAgentSession } from '#ai/agent/pi'
 import { aiAgentConversationTitlePrompt } from '#ai/policy/ai_agent_prompt_policy'
-import { getAiAgentEngine, getAiAgentModelConfig } from '#ai/runtime/ai_agent_runtime'
+import { getAiAgentModelConfig } from '#ai/runtime/ai_agent_runtime'
 import { recordAiUsageEvent } from '#services/ai_usage_service'
 
 export function createAiChatConversationTitle(content: string) {
@@ -23,7 +24,7 @@ export async function generateAiChatConversationTitleFromImage(input: {
 }) {
   const model = await getAiAgentModelConfig()
   const agentRunId = randomUUID()
-  const session = await getAiAgentEngine().createSession({
+  const session = await createPiAgentSession({
     model,
     systemPrompt: aiAgentConversationTitlePrompt,
     tools: [],

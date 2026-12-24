@@ -1,5 +1,7 @@
 import { DateTime } from 'luxon'
 
+import type { AgentSession } from '#ai/agent'
+import { createPiAgentSession } from '#ai/agent/pi'
 import { createAiAgentSystemPrompt } from '#ai/chat/ai_agent_service'
 import { redactAiAgentSensitiveText } from '#ai/core/ai_agent_sensitive_data'
 import {
@@ -7,7 +9,7 @@ import {
   getLatestEvaluationAssistantText,
   scoreAiEvaluationAnswer,
 } from '#ai/evaluation/ai_evaluation'
-import { getAiAgentEngine, getAiAgentModelConfig } from '#ai/runtime/ai_agent_runtime'
+import { getAiAgentModelConfig } from '#ai/runtime/ai_agent_runtime'
 import AiEvaluationCase from '#models/ai_evaluation_case'
 import type { AiEvaluationRunResult } from '#models/ai_evaluation_run'
 import AiEvaluationRun from '#models/ai_evaluation_run'
@@ -62,8 +64,9 @@ async function executeAiEvaluationRun(runId: number) {
       const calledTools: string[] = []
       let actualAnswer = ''
       let error: string | undefined
+      let session: AgentSession | undefined
       try {
-        const session = await getAiAgentEngine().createSession({
+        session = await createPiAgentSession({
           model,
           systemPrompt: createAiAgentSystemPrompt(),
           tools: createAiEvaluationTools(
@@ -89,6 +92,8 @@ async function executeAiEvaluationRun(runId: number) {
         actualAnswer = answers.join('\n\n')
       } catch {
         error = '模型调用失败，请检查模型配置和服务状态。'
+      } finally {
+        session?.dispose?.()
       }
 
       const score = scoreAiEvaluationAnswer({

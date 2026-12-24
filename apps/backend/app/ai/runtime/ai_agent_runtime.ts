@@ -1,11 +1,5 @@
-import type {
-  AgentEngine,
-  AgentEvent,
-  AgentModelConfig,
-  AgentModelUsage,
-  AgentSession,
-} from '#ai/agent'
-import { piAgentEngine } from '#ai/agent/pi'
+import type { AgentEvent, AgentModelConfig, AgentModelUsage, AgentSession } from '#ai/agent'
+import { createPiAgentSession } from '#ai/agent/pi'
 import { getAiAgentSummarizationOptions } from '#ai/core/ai_agent_config'
 import type { AiAgentToolRequestContext } from '#ai/core/ai_agent_tool_context'
 import { isAiAgentTerminalToolResult } from '#ai/core/ai_agent_tool_errors'
@@ -23,10 +17,6 @@ import AiWorkflow from '#models/ai_workflow'
 import { listEnabledAiAgentSkills } from '#services/ai_agent_skill_service'
 import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
 import { resolveModelsDevPricing } from '#services/models_dev_pricing_service'
-
-export function getAiAgentEngine(): AgentEngine {
-  return piAgentEngine
-}
 
 export function shouldStopAgentAfterTurn(input: {
   stopReason: string
@@ -134,7 +124,7 @@ export async function createAiAgentRuntime(
       ? []
       : getAiAgentMentionedSkills(lastMessage.content, availableWorkflows)
 
-  return getAiAgentEngine().createSession({
+  return createPiAgentSession({
     model,
     systemPrompt: createAiAgentSystemPrompt(
       input.context,
