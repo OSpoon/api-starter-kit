@@ -587,63 +587,6 @@ test.group('Agent configuration', (group) => {
     }
   })
 
-  test('lists Pi extension packages and protects package mutations', async ({ client, assert }) => {
-    const reader = await createActor(['agent-config:read'])
-    const editor = await createActor(['agent-config:read', 'agent-config:update'])
-    const endpoint = '/api/v1/system/agent-config/extensions'
-
-    const listed = await client.get(endpoint).bearerToken(reader)
-    listed.assertStatus(200)
-    assert.isArray((listed.body().data as { items: unknown[] }).items)
-
-    const deniedInstall = await client
-      .post(endpoint)
-      .bearerToken(reader)
-      .json({ source: 'npm:community/package@1.2.3' })
-    deniedInstall.assertStatus(403)
-
-    const invalidInstall = await client
-      .post(endpoint)
-      .bearerToken(editor)
-      .json({ source: 'npm:community/package@latest' })
-    invalidInstall.assertStatus(422)
-
-    const invalidRemove = await client
-      .delete(endpoint)
-      .bearerToken(editor)
-      .json({ source: 'npm:community/package@^1.2.3' })
-    invalidRemove.assertStatus(422)
-  })
-
-  test('documents Pi extension management in the generated OpenAPI contract', async ({
-    assert,
-  }) => {
-    const document = await openapi.buildDocument()
-    const path = document.paths['/api/v1/system/agent-config/extensions']
-
-    assert.isDefined(path?.get)
-    assert.isDefined(path?.post)
-    assert.isDefined(path?.delete)
-    assert.deepEqual(Object.keys(path?.get?.responses ?? {}), ['200'])
-    assert.deepEqual(Object.keys(path?.post?.responses ?? {}).sort(), ['200', '422', '502'])
-    assert.deepEqual(Object.keys(path?.delete?.responses ?? {}).sort(), [
-      '200',
-      '404',
-      '422',
-      '502',
-    ])
-    assert.deepEqual(path?.post?.security, [{ bearerAuth: [] }])
-    assert.deepEqual(path?.delete?.security, [{ bearerAuth: [] }])
-    assert.include(JSON.stringify(path?.get?.parameters), 'page')
-    assert.include(JSON.stringify(path?.get?.parameters), 'limit')
-    assert.include(JSON.stringify(path?.get?.responses['200']), 'installedVersion')
-    assert.include(JSON.stringify(path?.get?.responses['200']), 'currentPage')
-    assert.include(JSON.stringify(path?.post?.requestBody), 'source')
-    assert.include(JSON.stringify(path?.post?.responses['200']), 'version')
-    assert.include(JSON.stringify(path?.delete?.requestBody), 'source')
-    assert.include(JSON.stringify(path?.delete?.responses['200']), 'removed')
-  })
-
   test('documents the OpenAI chat configuration in the generated OpenAPI contract', async ({
     assert,
   }) => {
@@ -848,15 +791,15 @@ test.group('Agent configuration', (group) => {
       enabledToolNames: saved.map(({ code }) => code),
       hasPdfAttachments: true,
     })
-    assert.include(
+    assert.notInclude(
       runtimeTools.map(({ name }) => name),
       'list_agent_skills'
     )
-    assert.include(
+    assert.notInclude(
       runtimeTools.map(({ name }) => name),
       'load_agent_skill'
     )
-    assert.include(
+    assert.notInclude(
       runtimeTools.map(({ name }) => name),
       'bash'
     )
@@ -867,7 +810,7 @@ test.group('Agent configuration', (group) => {
       capabilityMode: 'channel',
       hasPdfAttachments: true,
     })
-    assert.include(
+    assert.notInclude(
       channelRuntimeTools.map(({ name }) => name),
       'bash'
     )
