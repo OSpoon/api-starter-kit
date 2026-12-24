@@ -24,7 +24,7 @@ test.group('permission catalog', (group) => {
     const sources = await Promise.all(
       [
         new URL('../../start/routes.ts', import.meta.url),
-        new URL('../../app/ai/tools/nl2sql_tools.ts', import.meta.url),
+        new URL('../../app/nl2sql/tools/workflow_tools.ts', import.meta.url),
         new URL('../../../../packages/nl2sql/src/routes.ts', import.meta.url),
         ...backendRouteFiles
           .filter((file) => file.endsWith('.ts'))

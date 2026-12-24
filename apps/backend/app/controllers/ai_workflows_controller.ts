@@ -42,7 +42,42 @@ import {
 const workflowGraphSchema = {
   type: 'object' as const,
   properties: {
-    nodes: { type: 'array' as const, items: { type: 'object' as const } },
+    nodes: {
+      type: 'array' as const,
+      items: {
+        type: 'object' as const,
+        properties: {
+          id: { type: 'string' as const, minLength: 1, maxLength: 120 },
+          type: {
+            type: 'string' as const,
+            enum: [
+              'start',
+              'llm',
+              'tool',
+              'transform',
+              'condition',
+              'loop',
+              'fail',
+              'confirm',
+              'end',
+            ],
+          },
+          label: { type: 'string' as const, maxLength: 120 },
+          position: {
+            type: 'object' as const,
+            properties: { x: { type: 'number' as const }, y: { type: 'number' as const } },
+            required: ['x', 'y'],
+          },
+          data: {
+            type: 'object' as const,
+            additionalProperties: true,
+            description:
+              '节点配置。loop.maxIterations 为 1–10 的整数（默认 3），outputKey 绑定计数；fail.message 为失败信息模板；tool.outputSource 可选 text（默认）或 details（结构化结果，错误转入 error 分支）；llm.responseFormat=json 时解析 JSON 并按可选 outputSchema 校验。',
+          },
+        },
+        required: ['id', 'type', 'position'],
+      },
+    },
     edges: { type: 'array' as const, items: { type: 'object' as const } },
     viewport: {
       type: 'object' as const,
@@ -71,7 +106,8 @@ const workflowDtoSchema = {
   type: 'object' as const,
   properties: {
     id: { type: 'integer' as const },
-    userId: { type: 'integer' as const },
+    userId: { type: 'integer' as const, nullable: true },
+    isBuiltin: { type: 'boolean' as const },
     code: { type: 'string' as const },
     name: { type: 'string' as const },
     description: { type: 'string' as const, nullable: true },
@@ -88,6 +124,7 @@ const workflowDtoSchema = {
   required: [
     'id',
     'userId',
+    'isBuiltin',
     'code',
     'name',
     'status',
@@ -196,6 +233,7 @@ function serializeWorkflow(workflow: AiWorkflow, metrics?: WorkflowMetrics) {
   return {
     id: workflow.id,
     userId: workflow.userId,
+    isBuiltin: workflow.isBuiltin === true,
     code: workflow.code,
     name: workflow.name,
     description: workflow.description,
@@ -672,7 +710,7 @@ export default class AiWorkflowsController {
   @ApiOperation({
     tags: ['AI Workflows'],
     summary: '删除可视化工作流',
-    description: '软删除指定的可视化工作流。',
+    description: '软删除指定的可视化工作流；系统内置流程不可删除。',
   })
   @ApiParam({ name: 'id', schema: { type: 'integer', minimum: 1 } })
   @ApiResponse({
@@ -687,7 +725,11 @@ export default class AiWorkflowsController {
   @ApiResponse({ status: 401, description: '未认证', schema: errorResponseSchema })
   @ApiResponse({ status: 403, description: '无管理权限', schema: errorResponseSchema })
   @ApiResponse({ status: 404, description: '工作流不存在', schema: errorResponseSchema })
-  @ApiResponse({ status: 409, description: '工作流正被定时助手引用', schema: errorResponseSchema })
+  @ApiResponse({
+    status: 409,
+    description: '系统内置流程不可删除，或工作流正被定时助手引用',
+    schema: errorResponseSchema,
+  })
   async destroy(ctx: HttpContext) {
     const { auth, params, response } = ctx
     const user = auth.getUserOrFail()
@@ -695,6 +737,10 @@ export default class AiWorkflowsController {
       .where('id', params.id)
       .whereNull('deleted_at')
       .firstOrFail()
+
+    if (workflow.isBuiltin) {
+      return response.conflict({ message: '系统内置流程不可删除' })
+    }
 
     const referencingAutomation = await AiAutomation.query()
       .where('workflow_id', workflow.id)

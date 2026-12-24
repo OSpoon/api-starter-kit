@@ -32,6 +32,7 @@ flowchart TB
 | 内容                             | 源码位置                                                                                                                                  |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Agent 系统、领域、渠道与摘要提示 | `apps/backend/app/ai/policy/ai_agent_prompt_policy.ts`                                                                                    |
+| 工作流工具适配与只读注册         | `apps/backend/app/ai/registry/ai_workflow_tool_adapters.ts`、`workflowToolProviders` in `ai_agent_tool_registry.ts`                       |
 | 工具描述与参数 schema            | `apps/backend/app/ai/registry/ai_agent_tool_registry.ts`、`apps/backend/app/ai/tools/`、`apps/backend/app/ai/agent/pi/tool_parameters.ts` |
 | 动态 OpenAPI 工具                | `apps/backend/app/ai/registry/ai_agent_openapi_tool_registry.ts`                                                                          |
 | 操作与确认续答                   | `apps/backend/app/ai/core/ai_agent_action_registry.ts`、`apps/backend/app/ai/chat/confirmed_tool_result_summary.ts`                       |

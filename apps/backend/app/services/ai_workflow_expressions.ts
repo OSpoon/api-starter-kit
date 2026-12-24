@@ -1,3 +1,6 @@
+import type { TSchema } from 'typebox'
+import { Check } from 'typebox/value'
+
 import type { WorkflowInputField } from '#models/ai_workflow'
 
 /**
@@ -183,4 +186,25 @@ export function applyStartInputSchema(
   }
 
   return next
+}
+
+export function parseWorkflowJson(content: string, schema: unknown): unknown {
+  const value: unknown = JSON.parse(content)
+  if (schema !== undefined && schema !== null && schema !== '') {
+    const parsed: unknown = typeof schema === 'string' ? JSON.parse(schema) : schema
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('输出 Schema 必须是 JSON 对象')
+    }
+    if (!Check(parsed as TSchema, value)) throw new Error('模型输出不符合输出 Schema')
+  }
+  return value
+}
+
+export function advanceWorkflowLoop(current: unknown, maxIterations: unknown) {
+  const limit = Number(maxIterations ?? 3)
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) {
+    throw new Error('循环次数必须是 1 到 10 的整数')
+  }
+  const iteration = Number(current ?? 0) + 1
+  return { iteration, passed: iteration <= limit }
 }

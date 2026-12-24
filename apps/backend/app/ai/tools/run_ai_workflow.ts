@@ -13,24 +13,17 @@ export function createRunAiWorkflowTool(context: AiAgentToolContext): AgentTool 
     name: 'run_ai_workflow',
     label: '运行可视化工作流',
     description:
-      '运行已发布的可视化工作流。可传入工作流编码 code 和可选输入对象 input；若不传 code 则列出当前所有已发布工作流供选择。',
+      '列出或运行已发布的可视化工作流。先省略 code 查看工作流编码及开始节点 inputSchema，再按该 Schema 填写 input 并传入对应 code；input 字段原样传递给开始节点。',
     parameters: {
       type: 'object',
       properties: {
         code: {
           type: 'string',
-          description: '已发布工作流的唯一编码（可选；省略时返回已发布工作流列表）',
+          description: '已发布工作流的唯一编码（省略时列出流程及开始节点入参 Schema）',
         },
         input: {
           type: 'object',
-          description:
-            '传给工作流开始节点的 JSON 输入参数。请务必将用户的原始请求或问题放入 input.prompt 字段。',
-          properties: {
-            prompt: {
-              type: 'string',
-              description: '用户的原始问题或待处理文本，将注入为工作流内的 {{prompt}} 变量',
-            },
-          },
+          description: '按所选工作流返回的 inputSchema 传入开始节点参数；字段名和值原样传递。',
           additionalProperties: true,
         },
       },
@@ -57,7 +50,6 @@ export function createRunAiWorkflowTool(context: AiAgentToolContext): AgentTool 
       const args = (rawArgs && typeof rawArgs === 'object' ? rawArgs : {}) as {
         code?: string
         input?: Record<string, unknown>
-        prompt?: string
       }
 
       if (!args.code?.trim()) {
@@ -72,6 +64,9 @@ export function createRunAiWorkflowTool(context: AiAgentToolContext): AgentTool 
           code: wf.code,
           name: wf.name,
           description: wf.description,
+          inputSchema:
+            (wf.publishedGraph ?? wf.graph)?.nodes?.find((node) => node.type === 'start')?.data
+              ?.inputSchema ?? [],
         }))
 
         return {
@@ -79,7 +74,7 @@ export function createRunAiWorkflowTool(context: AiAgentToolContext): AgentTool 
             {
               type: 'text',
               text: list.length
-                ? `当前可用已发布工作流：\n${list.map((w) => `- ${w.name} (${w.code})${w.description ? `：${w.description}` : ''}`).join('\n')}`
+                ? `当前可用已发布工作流：\n${list.map((w) => `- ${w.name} (${w.code})${w.description ? `：${w.description}` : ''}；入参：${JSON.stringify(w.inputSchema)}`).join('\n')}`
                 : '当前没有已发布的可视化工作流。',
             },
           ],
@@ -100,21 +95,7 @@ export function createRunAiWorkflowTool(context: AiAgentToolContext): AgentTool 
         }
       }
 
-      const normalizedInput: Record<string, unknown> = { ...(args.input ?? {}) }
-      if (typeof normalizedInput.prompt !== 'string' || !normalizedInput.prompt.trim()) {
-        const fallbackPrompt = [
-          args.prompt,
-          normalizedInput.query,
-          normalizedInput.question,
-          normalizedInput.text,
-          normalizedInput.message,
-          normalizedInput.content,
-          normalizedInput.topic,
-        ].find((v): v is string => typeof v === 'string' && v.trim().length > 0)
-        if (fallbackPrompt) {
-          normalizedInput.prompt = fallbackPrompt.trim()
-        }
-      }
+      const normalizedInput = args.input ?? {}
 
       const run = await startWorkflowRun(workflow, user.id, normalizedInput, {
         usePublished: true,

@@ -89,7 +89,13 @@ test.group('AI Workflows (Production E2E)', (group) => {
       status: 'enabled',
       graph: {
         nodes: [
-          { id: 'start-1', type: 'start', label: '开始', position: { x: 80, y: 180 }, data: {} },
+          {
+            id: 'start-1',
+            type: 'start',
+            label: '开始',
+            position: { x: 80, y: 180 },
+            data: { inputSchema: [{ key: 'status', label: 'status', type: 'string' }] },
+          },
           {
             id: 'cond-1',
             type: 'condition',
@@ -194,6 +200,10 @@ test.group('AI Workflows (Production E2E)', (group) => {
         listToolResult.content[0]?.type === 'text' ? listToolResult.content[0].text : '',
         code
       )
+      const listed = (
+        listToolResult.details as { items: Array<{ code: string; inputSchema: unknown[] }> }
+      ).items.find((item) => item.code === code)
+      assert.deepEqual(listed?.inputSchema, [{ key: 'status', type: 'string', label: 'status' }])
       const runToolResult = await azheTool.execute('call-run', {
         code,
         input: { status: 'fail' },
