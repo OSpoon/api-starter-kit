@@ -25,15 +25,7 @@ import { getAiChatMessageImageDataUrl } from '../message-image'
 import type { DisplayAiChatMessage, LocalAiChatMessage } from '../types'
 import { useCopyText } from '@api-starter-kit/ui/lib/clipboard'
 
-export interface UseAiChatOptions {
-  importEvaluationMessages?: (
-    token: string | null,
-    conversationId: number,
-    messageIds: number[]
-  ) => Promise<unknown>
-}
-
-export function useAiChat(options: UseAiChatOptions = {}) {
+export function useAiChat() {
   const route = useRoute()
   const { t } = useI18n()
   const auth = useAuthStore()
@@ -242,30 +234,6 @@ export function useAiChat(options: UseAiChatOptions = {}) {
     }
   }
 
-  async function handleAiImportMessages(messages: DisplayAiChatMessage[]) {
-    const conversation = aiConversation.value
-    const messageIds = messages.map((message) => Number(message.id))
-    if (
-      !conversation ||
-      messageIds.length < 2 ||
-      messageIds.some((id) => !Number.isSafeInteger(id) || id <= 0)
-    ) {
-      toast.error(t('ai_chat.evaluation_import_selection_invalid'))
-      return
-    }
-
-    if (!options.importEvaluationMessages) {
-      return
-    }
-
-    try {
-      await options.importEvaluationMessages(auth.token, conversation.id, messageIds)
-      toast.success(t('ai_chat.evaluation_import_success'))
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('ai_chat.evaluation_import_failed'))
-    }
-  }
-
   async function handleAiCopyCredential(credential: AiChatCredentialDisclosure) {
     try {
       await copyText(credential.value)
@@ -471,7 +439,6 @@ export function useAiChat(options: UseAiChatOptions = {}) {
     handleAiStop,
     handleAiCopyMessage,
     handleAiCopyMessagesAsMarkdown,
-    handleAiImportMessages,
     handleAiCopyCredential,
     presentLatestAiConfirmation,
     dismissAiConfirmation,

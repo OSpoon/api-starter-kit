@@ -1,10 +1,3 @@
-// Kept for the historical seed migration; this help example is not an active permission.
-export const todoBoardReadPermission = {
-  code: 'todo-board:read',
-  name: '查看 Todo 看板',
-  groupName: '帮助工具',
-} as const
-
 export const permissionCatalog = [
   { code: 'dashboard:view', name: '查看仪表盘', groupName: '工作台' },
   { code: 'api-keys:read', name: '查看 API 密钥', groupName: '系统管理' },

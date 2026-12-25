@@ -1,10 +1,13 @@
 import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
+import openapi from '@foadonis/openapi/services/main'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
+import { generateSecret, generateSync } from 'otplib'
 
 import GithubIdentity from '#models/github_identity'
 import User from '#models/user'
+import { encryptRecoveryCodes, encryptTwoFactorSecret } from '#security/two_factor_secret_store'
 import { createGithubLoginChallenge } from '#services/github_oauth'
 
 test.group('auth api', (group) => {
@@ -130,6 +133,106 @@ test.group('auth api', (group) => {
     assert.isNotNull(await GithubIdentity.findBy('userId', user.id))
   })
 
+  test('documents binding and second factor errors', async ({ assert }) => {
+    const document = await openapi.buildDocument()
+    for (const path of ['/api/v1/auth/github/complete', '/api/v1/auth/2fa/verify']) {
+      const operation = document.paths[path]?.post
+      if (!operation) throw new Error(path)
+      assert.include(JSON.stringify(operation.requestBody), 'code')
+      for (const status of ['200', '401', '409', '422'])
+        assert.include(JSON.stringify(operation.responses[status]), 'application/json')
+    }
+  })
+
+  test('shares password lockout across GitHub completion and local login', async ({
+    client,
+    assert,
+  }) => {
+    const email = 'locked-github@example.com'
+    const password = 'password123'
+    const user = await User.create({ email, password })
+    const code = await createGithubLoginChallenge({
+      githubId: '981211',
+      githubLogin: 'locked',
+      email,
+    })
+    for (let i = 0; i < 5; i++) {
+      const failed = await client
+        .post('/api/v1/auth/github/complete')
+        .json({ email, code, password: 'wrong' })
+      failed.assertStatus(401)
+    }
+    for (const path of ['login', 'github/complete']) {
+      const locked = await client.post('/api/v1/auth/' + path).json({ email, password, code })
+      locked.assertStatus(401)
+      locked.assertBodyContains({ code: 'E_AUTH_ACCOUNT_LOCKED' })
+    }
+    assert.isNull(await GithubIdentity.findBy('userId', user.id))
+  })
+
+  test('binds GitHub only once after successful second factor verification', async ({
+    client,
+    assert,
+  }) => {
+    const email = 'second-factor-github@example.com'
+    const password = 'password123'
+    const secret = generateSecret()
+    const user = await User.create({
+      email,
+      password,
+      twoFactorEnabled: true,
+      twoFactorSecret: encryptTwoFactorSecret(secret),
+      twoFactorRecoveryCodes: encryptRecoveryCodes([]),
+    })
+    const code = await createGithubLoginChallenge({
+      githubId: '981212',
+      githubLogin: 'second-factor',
+      email,
+    })
+    const start = await client.post('/api/v1/auth/github/complete').json({ email, password, code })
+    start.assertStatus(200)
+    const data = start.body().data
+    if (!('tempToken' in data)) throw new Error('Expected 2FA')
+    const verify = (value: string) =>
+      client.post('/api/v1/auth/2fa/verify').json({ tempToken: data.tempToken, code: value })
+    assert.isNull(await GithubIdentity.findBy('userId', user.id))
+    const invalid = await verify('00000000')
+    invalid.assertStatus(401)
+    assert.isNull(await GithubIdentity.findBy('userId', user.id))
+    const otp = generateSync({ secret })
+    const results = await Promise.all([verify(otp), verify(otp)])
+    assert.sameMembers(
+      results.map((result) => result.status()),
+      [200, 401]
+    )
+    assert.isNotNull(await GithubIdentity.findBy('userId', user.id))
+    assert.lengthOf(await User.accessTokens.all(user), 1)
+  })
+
+  test('rolls back challenge consumption on binding conflict', async ({ client, assert }) => {
+    const email = 'conflict-github@example.com'
+    const password = 'password123'
+    const user = await User.create({ email, password })
+    const existing = await GithubIdentity.create({
+      userId: user.id,
+      githubId: '981213',
+      githubLogin: 'original',
+    })
+    const code = await createGithubLoginChallenge({
+      githubId: '981214',
+      githubLogin: 'conflict',
+      email,
+    })
+    const complete = () =>
+      client.post('/api/v1/auth/github/complete').json({ email, password, code })
+    const conflict = await complete()
+    conflict.assertStatus(409)
+    assert.lengthOf(await User.accessTokens.all(user), 0)
+    await existing.delete()
+    const retry = await complete()
+    retry.assertStatus(200)
+  })
+
   test('logs in with valid credentials', async ({ client, assert }) => {
     const email = `login-${Date.now()}@example.com`
     const password = 'violet-solar-eclipse-canyon-9281!'
@@ -170,13 +273,14 @@ test.group('auth api', (group) => {
       password,
     })
 
-    for (let index = 0; index < 5; index += 1) {
-      const failed = await client.post('/api/v1/auth/login').json({
-        email,
-        password: 'wrong-password',
+    await Promise.all(
+      Array.from({ length: 5 }, async () => {
+        const failed = await client
+          .post('/api/v1/auth/login')
+          .json({ email, password: 'wrong-password' })
+        failed.assertStatus(401)
       })
-      failed.assertStatus(401)
-    }
+    )
 
     const failedUser = await User.findByOrFail('email', email)
     assert.equal(failedUser.failedLoginAttempts, 5)

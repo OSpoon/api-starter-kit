@@ -7,6 +7,7 @@ import { DateTime } from 'luxon'
 import Permission from '#models/permission'
 import Role from '#models/role'
 import User from '#models/user'
+import { issueLoginToken } from '#security/user_credentials'
 
 function uniqueEmail(prefix: string) {
   return `${prefix}-${randomUUID()}@example.com`
@@ -34,6 +35,19 @@ async function createUserWithPermissions(codes: string[], password = 'Strong#Pas
 
 test.group('Auth security hardening', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('rejects a login verified before a concurrent password reset', async ({ assert }) => {
+    const { user } = await createUserWithPermissions([])
+    const verified = await User.findOrFail(user.id)
+    user.password = 'Changed#Password!2026A'
+    await user.save()
+    try {
+      await issueLoginToken(verified)
+      assert.fail('Issued a token for outdated credentials')
+    } catch (error) {
+      assert.propertyVal(error, 'code', 'E_INVALID_CREDENTIALS')
+    }
+  })
 
   test('locks login after 5 consecutive failed attempts and blocks valid password until unlocked', async ({
     client,

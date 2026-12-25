@@ -124,14 +124,13 @@ export type AgentEvent =
   | { type: 'task_plan_updated'; steps: Array<Record<string, unknown>> }
 
 export type AgentSessionState = {
-  engineId: string
   version: 1
   messages: AgentSessionMessage[]
 }
 
 export type AgentControl = {
-  steer(content: string): void
-  followUp(content: string): void
+  steer(content: string, sourceMessageId: number): Promise<void>
+  followUp(content: string, sourceMessageId: number): Promise<void>
   abort(): void
 }
 

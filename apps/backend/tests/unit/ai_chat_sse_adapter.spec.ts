@@ -641,52 +641,6 @@ test.group('AI chat SSE adapter', () => {
     assert.equal((done.detail as Record<string, unknown>).confirmationId, 9)
   })
 
-  test('derives the action from the dedicated API Key tool name', async ({ assert }) => {
-    const { writes, response } = createFakeResponse()
-    const confirmation = {
-      id: 8,
-      action: 'revoke_api_key',
-      impact: { scope: 'single_user' },
-      targetType: 'api_key',
-      targetId: '19',
-      targetSummary: { name: '测试密钥', prefix: 'tk' },
-      changeSummary: [{ field: 'result', value: 'revoked' }],
-      expiresAt: null,
-    }
-    const run = createFakeRun([
-      {
-        name: 'revoke_api_key',
-        callId: 'call-5',
-        input: { apiKeyId: 19 },
-        status: Promise.resolve('finished'),
-        output: Promise.resolve(null),
-        confirmation,
-      },
-    ])
-
-    const result = await streamAiAgentToolStatuses(run, response, new AbortController().signal)
-    const frames = parseSse(writes)
-
-    assert.deepEqual(
-      frames.map((frame) => frame.event),
-      ['agent_status', 'agent_confirmation', 'agent_status']
-    )
-
-    const running = frames[0].data as Record<string, unknown>
-    assert.equal(running.state, 'running')
-    assert.equal((running.detail as Record<string, unknown>).action, 'revoke_api_key')
-    assert.equal(running.phase, 'preparing_action')
-
-    const done = frames[2].data as Record<string, unknown>
-    assert.equal(done.state, 'done')
-    assert.equal((done.detail as Record<string, unknown>).targetType, 'api_key')
-    assert.equal((done.detail as Record<string, unknown>).targetId, '19')
-    assert.equal((done.detail as Record<string, unknown>).targetLabel, '测试密钥')
-
-    assert.deepEqual(frames[1].data, confirmation)
-    assert.isFalse(result.has('revoke_api_key'))
-  })
-
   test('keeps a denied proposal terminal frame as done with its error code', async ({ assert }) => {
     const { writes, response } = createFakeResponse()
     const run = createFakeRun([
@@ -805,8 +759,8 @@ test.group('AI chat SSE adapter', () => {
     assert,
   }) => {
     const events: AgentEvent[] = [
-      toolStart('call-cred', 'create_api_key', { name: 'CI Key' }),
-      toolEnd('call-cred', 'create_api_key', {
+      toolStart('call-cred', 'credential_tool', { name: 'CI Key' }),
+      toolEnd('call-cred', 'credential_tool', {
         kind: 'api_result',
         status: 201,
         credential: { kind: 'api_key', value: 'sk-super-secret', label: 'CI Key' },

@@ -112,22 +112,8 @@ watch(
 )
 
 const actionMarker = /\[\[action:([A-Za-z0-9_-]+)\]\]/g
-const legacyConfirmationNotice = '此操作需要确认，请在确认卡片中确认后继续。'
 
 const isWelcomeMessage = computed(() => props.message.id === 'welcome')
-
-function hasConfirmation(message: AiChatMessageItemData) {
-  return Boolean(
-    message.timeline?.some(
-      (item) =>
-        item.kind === 'confirmation' ||
-        (item.kind === 'tool' &&
-          ['awaiting_confirmation', 'cancelled', 'confirmed', 'failed', 'expired'].includes(
-            item.phase ?? ''
-          ))
-    )
-  )
-}
 
 function isAwaitingConfirmation(message: AiChatMessageItemData) {
   return message.timeline?.some(
@@ -145,11 +131,7 @@ function isMessageInProgress(message: AiChatMessageItemData) {
 }
 
 function getMessageContent(message: AiChatMessageItemData) {
-  let content = message.content.replace(actionMarker, '')
-  if (message.role === 'assistant' && hasConfirmation(message)) {
-    content = content.replaceAll(legacyConfirmationNotice, '')
-  }
-  content = content.trim()
+  const content = message.content.replace(actionMarker, '').trim()
   if (content || !hasAiChatAssistantFailure(message)) return content
   if (isMessageInProgress(message)) return ''
   return t('ai_chat.message_content_fallback')

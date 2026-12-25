@@ -6,8 +6,6 @@ import { isRecord } from '#support/is_record'
 
 import type { AgentContentPart, AgentSessionMessage, AgentSessionState } from './agent.js'
 
-type ChatMessage = { id: number; role: 'user' | 'assistant'; content: string }
-
 function isSessionMessage(value: unknown): value is AgentSessionMessage {
   if (
     !isRecord(value) ||
@@ -55,14 +53,9 @@ function copySafeMessage(message: AgentSessionMessage): AgentSessionMessage {
 
 export function restoreAgentSessionState(
   value: unknown,
-  coveredThroughMessageId?: number | null,
-  legacyEngineId = 'pi'
+  coveredThroughMessageId?: number | null
 ): AgentSessionState {
-  const engineId =
-    isRecord(value) && value.version === 1 && typeof value.engineId === 'string'
-      ? value.engineId
-      : legacyEngineId
-  const rawMessages = Array.isArray(value) ? value : isRecord(value) ? value.messages : undefined
+  const rawMessages = isRecord(value) && value.version === 1 ? value.messages : undefined
   const messages = Array.isArray(rawMessages)
     ? rawMessages.filter(isSessionMessage).filter((message) => {
         if (message.isContextSummary) return false
@@ -72,7 +65,7 @@ export function restoreAgentSessionState(
         return true
       })
     : []
-  return { engineId, version: 1, messages }
+  return { version: 1, messages }
 }
 
 export function upsertAgentToolResult(
@@ -103,27 +96,6 @@ export function upsertAgentToolResult(
   return state
 }
 
-function getUserText(message: AgentSessionMessage) {
-  if (message.role !== 'user') return undefined
-  if (typeof message.content === 'string') return message.content
-  return message.content
-    .filter((part) => isRecord(part) && part.type === 'text' && typeof part.text === 'string')
-    .map((part) => (part as { text: string }).text)
-    .join('')
-}
-
-function getAssistantIdForUser(chatMessages: ChatMessage[], userId: number) {
-  const userIndex = chatMessages.findIndex((message) => message.id === userId)
-  if (userIndex < 0) return undefined
-  const nextUserIndex = chatMessages.findIndex(
-    (message, index) => index > userIndex && message.role === 'user'
-  )
-  const assistant = chatMessages
-    .slice(userIndex + 1, nextUserIndex < 0 ? undefined : nextUserIndex)
-    .find((message) => message.role === 'assistant')
-  return assistant?.id
-}
-
 export function createFinalResponseState(value: unknown, userMessageId: number) {
   const state = restoreAgentSessionState(value)
   const userIndex = state.messages.findLastIndex(
@@ -150,53 +122,16 @@ export function createFinalResponseState(value: unknown, userMessageId: number) 
   return state
 }
 
-export function snapshotAgentSessionState(
-  value: unknown,
-  chatMessages: ChatMessage[],
-  fallbackAssistantId: number
-) {
+export function snapshotAgentSessionState(value: AgentSessionState, assistantMessageId: number) {
   const state = restoreAgentSessionState(value)
-  const availableUserIds = new Map<string, number[]>()
-  for (const message of chatMessages) {
-    if (message.role !== 'user') continue
-    const ids = availableUserIds.get(message.content) ?? []
-    ids.push(message.id)
-    availableUserIds.set(message.content, ids)
-  }
-
-  const usedUserIds = new Set<number>()
-  let currentUserId: number | undefined
-  const snapshot: AgentSessionMessage[] = []
+  const messages: AgentSessionMessage[] = []
   for (const message of state.messages) {
-    if (message.isContextSummary) continue
     const copy = copySafeMessage(message)
-    if (copy.role === 'user') {
-      let sourceMessageId =
-        Number.isSafeInteger(copy.sourceMessageId) && copy.sourceMessageId! > 0
-          ? copy.sourceMessageId
-          : undefined
-      if (!sourceMessageId) {
-        sourceMessageId = availableUserIds
-          .get(getUserText(copy) ?? '')
-          ?.find((id) => !usedUserIds.has(id))
-      }
-      if (!sourceMessageId) continue
-      usedUserIds.add(sourceMessageId)
-      currentUserId = sourceMessageId
-      copy.sourceMessageId = sourceMessageId
-      snapshot.push(copy)
-      continue
+    if (!Number.isSafeInteger(copy.sourceMessageId) || (copy.sourceMessageId ?? 0) <= 0) {
+      if (copy.role === 'user') continue
+      copy.sourceMessageId = assistantMessageId
     }
-
-    const existingSourceId =
-      Number.isSafeInteger(copy.sourceMessageId) && copy.sourceMessageId! > 0
-        ? copy.sourceMessageId
-        : undefined
-    copy.sourceMessageId =
-      existingSourceId ??
-      (currentUserId ? getAssistantIdForUser(chatMessages, currentUserId) : undefined) ??
-      fallbackAssistantId
-    snapshot.push(copy)
+    messages.push(copy)
   }
-  return { ...state, messages: snapshot }
+  return { ...state, messages }
 }

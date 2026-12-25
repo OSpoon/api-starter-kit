@@ -1,11 +1,12 @@
 import testUtils from '@adonisjs/core/services/test_utils'
+import db from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
 
 import GithubIdentity from '#models/github_identity'
 import User from '#models/user'
 import {
+  completeGithubBinding,
   consumeGithubLinkState,
-  consumeGithubLoginChallenge,
   consumeGithubLoginExchange,
   createGithubLinkState,
   createGithubLoginChallenge,
@@ -14,6 +15,7 @@ import {
   githubFrontendLoginUrl,
   githubOAuthErrors,
   linkGithubIdentity,
+  readGithubLoginChallenge,
 } from '#services/github_oauth'
 
 async function assertGithubError(
@@ -134,18 +136,15 @@ test.group('GitHub OAuth account binding', (group) => {
       githubLogin: 'pending-account',
       email: 'pending@example.com',
     })
-    const identity = await consumeGithubLoginChallenge(
-      `${code}?code=stale&iss=https%3A%2F%2Fgithub.com`
-    )
+    const id = await readGithubLoginChallenge(`${code}?code=stale&iss=https%3A%2F%2Fgithub.com`)
 
-    assert.deepEqual(identity, {
-      githubId: '10006',
-      githubLogin: 'pending-account',
-      email: 'pending@example.com',
-    })
+    const user = await User.create({ email: 'pending@example.com', password: 'Test-password-123!' })
+    await db.transaction((trx) => completeGithubBinding(user, id, trx))
+    const linked = await GithubIdentity.findByOrFail('userId', user.id)
+    assert.equal(linked.githubLogin, 'pending-account')
     await assertGithubError(
       assert,
-      () => consumeGithubLoginChallenge(code),
+      () => readGithubLoginChallenge(code),
       githubOAuthErrors.invalidExchange.code
     )
   })

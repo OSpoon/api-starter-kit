@@ -152,6 +152,36 @@ test.group('two-factor auth', (group) => {
     reuse.assertStatus(401)
   })
 
+  test('rejects pending challenges after lockout or password reset', async ({ client }) => {
+    const { user, plainPassword, bearerToken } = await createAdmin()
+    const generate = await client.post('/api/v1/account/2fa/generate').bearerToken(bearerToken)
+    const secret = generate.body().data.secret
+    const code = generateSync({ secret })
+    const enable = await client
+      .post('/api/v1/account/2fa/enable')
+      .bearerToken(bearerToken)
+      .json({ secret, token: code })
+    enable.assertStatus(200)
+    const login = await client
+      .post('/api/v1/auth/login')
+      .json({ email: user.email, password: plainPassword })
+    const data = login.body().data
+    if (!('tempToken' in data)) throw new Error('Expected a two-factor challenge')
+    const challenge = { tempToken: data.tempToken, code }
+    await db
+      .from('users')
+      .where('id', user.id)
+      .update({ locked_until: new Date(Date.now() + 60000) })
+    const locked = await client.post('/api/v1/auth/2fa/verify').json(challenge)
+    locked.assertStatus(401)
+    await db
+      .from('users')
+      .where('id', user.id)
+      .update({ locked_until: null, password_changed_at: new Date() })
+    const stale = await client.post('/api/v1/auth/2fa/verify').json(challenge)
+    stale.assertStatus(401)
+  })
+
   test('rejects 2FA verify with an invalid temp token', async ({ client }) => {
     const verify = await client.post('/api/v1/auth/2fa/verify').json({
       tempToken: 'invalid-token',

@@ -94,7 +94,7 @@ HTTPS overlay 默认只为管理端配置 Caddy 站点。助手 Web 是独立的
 
 | 位置                           | 用途                                                                         |
 | ------------------------------ | ---------------------------------------------------------------------------- |
-| 本地 `apps/backend/storage/pi` | 默认根目录。Ace 迁移旧配置时遇到目录冲突会停止，需手动合并。                 |
+| 本地 `apps/backend/storage/pi` | 默认根目录，需可写并持久化。                                                 |
 | Compose `/data/pi`             | 挂载宿主机 `PI_AGENT_DIR`，默认 `./apps/backend/config/pi`。需可写并持久化。 |
 | `agent/`                       | 设置及扩展包。                                                               |
 | `skills/`                      | 应用管理的技能，多个服务共享 `assistant-skills` 卷。                         |

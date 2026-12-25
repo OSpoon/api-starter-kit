@@ -136,7 +136,7 @@ export default class AiChatMessagesController {
       role: 'user',
       content: payload.content,
     })
-    run.control[mode](payload.content)
+    await run.control[mode](payload.content, userMessage.id)
     return serialize({
       queued: true,
       mode,

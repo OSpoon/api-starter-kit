@@ -17,58 +17,14 @@ type BrowserPreferences = {
 }
 
 const storageKey = 'api-starter-kit:preferences'
-const legacyPreferenceKey = 'api-starter-kit:table-preferences'
 const defaultPagination: PaginationState = { pageIndex: 0, pageSize: 10 }
-const legacyTableKeys = [
-  'api-keys-table',
-  'rbac-users-table',
-  'rbac-roles-table',
-  'rbac-permissions-table',
-  'rbac-permissions-tree',
-  'audit-logs-table',
-]
-
-function parseStorageValue<T>(key: string): T | null {
-  const value = localStorage.getItem(key)
-  if (!value) return null
-
-  try {
-    return JSON.parse(value) as T
-  } catch {
-    return null
+const preferences = useLocalStorage<BrowserPreferences>(
+  storageKey,
+  { version: 1, tables: {} },
+  {
+    mergeDefaults: true,
   }
-}
-
-function migrateLegacyPreferences(): BrowserPreferences {
-  const existing = parseStorageValue<Partial<BrowserPreferences>>(legacyPreferenceKey)
-  const tables = { ...existing?.tables }
-
-  for (const key of legacyTableKeys) {
-    const visibility = parseStorageValue<VisibilityState>(key)
-    const pagination = parseStorageValue<PaginationState>(`${key}-pagination`)
-    const activeKey = key === 'rbac-permissions-tree' ? 'rbac-permissions-table' : key
-
-    if (visibility && Object.keys(visibility).length > 0) {
-      tables[activeKey] = { ...tables[activeKey], columnVisibility: visibility }
-    }
-    if (pagination && (pagination.pageIndex !== 0 || pagination.pageSize !== 10)) {
-      tables[activeKey] = { ...tables[activeKey], pagination }
-    }
-
-    localStorage.removeItem(key)
-    localStorage.removeItem(`${key}-pagination`)
-  }
-
-  const locale = localStorage.getItem('locale') ?? existing?.locale
-  localStorage.removeItem('locale')
-  localStorage.removeItem(legacyPreferenceKey)
-
-  return { version: 1, locale: locale ?? undefined, tables }
-}
-
-const preferences = useLocalStorage<BrowserPreferences>(storageKey, migrateLegacyPreferences(), {
-  mergeDefaults: true,
-})
+)
 
 function updateTablePreference(
   tableKey: string,

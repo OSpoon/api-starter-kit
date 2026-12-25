@@ -13,10 +13,10 @@ import {
   assertGrantableRoleIds,
   createManagedUser,
   deleteManagedUser,
+  resetManagedUserPassword,
   setManagedUserDisabled,
   updateManagedUser,
 } from '#services/access_control_mutations'
-import { recordAuditEvent } from '#services/audit_log'
 import { isInternalUser } from '#services/channel_guest_principal'
 import { isSuperAdmin } from '#services/super_admin_access'
 
@@ -66,14 +66,12 @@ const resetUserPasswordAction: AiAgentActionImplementation = {
     if (user.id === actor.id) throw new Error('请通过个人资料页面修改当前账号的密码')
     await ensureSuperAdminTargetAccess(actor.id, user, '仅超级管理员可以重置超级管理员的密码')
     const password = generateInitialPassword()
-    user.password = password
-    await user.save()
-    await recordAuditEvent(ctx, {
+    await resetManagedUserPassword({
+      ctx,
       actorUserId: actor.id,
-      action: 'user.password_reset',
-      targetType: 'user',
-      targetId: user.id,
-      metadata: { source: 'ai_agent' },
+      userId: user.id,
+      initialPassword: password,
+      source: 'ai_agent',
     })
     return { credential: { kind: 'password', value: password, label: user.email } }
   },

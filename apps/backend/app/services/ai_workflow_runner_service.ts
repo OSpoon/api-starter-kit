@@ -365,13 +365,7 @@ async function invokeConfiguredLlm(options: LlmInvokeOptions): Promise<LlmInvoke
   }
 }
 
-const INTERNAL_AGENT_ONLY_TOOLS = new Set([
-  'update_task_plan',
-  'list_agent_skills',
-  'load_agent_skill',
-  'bash',
-  'run_ai_workflow',
-])
+const INTERNAL_AGENT_ONLY_TOOLS = new Set(['update_task_plan', 'bash', 'run_ai_workflow'])
 
 export async function listAvailableWorkflowTools(userId: number) {
   const tools = await createConfiguredAiAgentTools({

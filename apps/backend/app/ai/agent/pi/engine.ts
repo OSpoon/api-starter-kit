@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+
 import {
   Agent,
   type AgentTool as PiTool,
@@ -37,7 +39,21 @@ import { createPiModels } from './provider.js'
 import { toAgentTrace } from './trace.js'
 import type { PiAgentMessage } from './types.js'
 
-const PI_ENGINE_ID = 'pi'
+// Pi expands queued input asynchronously and may deliver steering before earlier follow-ups.
+const queuedSourceId = new AsyncLocalStorage<number>()
+
+class ChatAgent extends Agent {
+  override steer(message: PiAgentMessage) {
+    if (message.role === 'user') message.sourceMessageId = queuedSourceId.getStore()
+    super.steer(message)
+  }
+
+  override followUp(message: PiAgentMessage) {
+    if (message.role === 'user') message.sourceMessageId = queuedSourceId.getStore()
+    super.followUp(message)
+  }
+}
+
 const EMPTY_USAGE: Usage = {
   input: 0,
   output: 0,
@@ -301,38 +317,35 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
   const tools = typeof input.tools === 'function' ? await input.tools(emit) : input.tools
   const sessionState = restoreAgentSessionState(
     input.sessionState,
-    input.summary?.coveredThroughMessageId,
-    PI_ENGINE_ID
+    input.summary?.coveredThroughMessageId
   )
   // Seed known values before context compaction can remove their structured source.
   privacy.prepareContext({ messages: [...input.messages, ...sessionState.messages] })
-  const hasPiState =
-    Array.isArray(input.sessionState) ||
-    (isRecord(input.sessionState) && input.sessionState.engineId === PI_ENGINE_ID)
   const historicalMessages = new Map<number, AgentRunOptions['messages'][number]>()
   for (const message of input.messages) {
     if (message.id !== undefined) historicalMessages.set(message.id, message)
   }
-  const priorMessages = hasPiState
-    ? (sessionState.messages
-        .filter((message) => message.role !== 'system')
-        .map((message) => {
-          if (message.role !== 'user' || message.sourceMessageId === undefined) return message
-          const historyMessage = historicalMessages.get(message.sourceMessageId)
-          if (!historyMessage?.image) return message
-          return {
-            ...message,
-            content: [
-              { type: 'text', text: messageText(message.content) || historyMessage.content },
-              {
-                type: 'image',
-                data: historyMessage.image.data,
-                mimeType: historyMessage.image.mimeType,
-              },
-            ],
-          }
-        }) as PiAgentMessage[])
-    : toPiMessages(input.messages, input.model.providerId, input.model.api)
+  const priorMessages =
+    sessionState.messages.length > 0
+      ? (sessionState.messages
+          .filter((message) => message.role !== 'system')
+          .map((message) => {
+            if (message.role !== 'user' || message.sourceMessageId === undefined) return message
+            const historyMessage = historicalMessages.get(message.sourceMessageId)
+            if (!historyMessage?.image) return message
+            return {
+              ...message,
+              content: [
+                { type: 'text', text: messageText(message.content) || historyMessage.content },
+                {
+                  type: 'image',
+                  data: historyMessage.image.data,
+                  mimeType: historyMessage.image.mimeType,
+                },
+              ],
+            }
+          }) as PiAgentMessage[])
+      : toPiMessages(input.messages, input.model.providerId, input.model.api)
   const summaryOptions = input.summary ?? {
     enabled: false,
     maxInputTokens: 0,
@@ -365,7 +378,7 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
     ...priorMessages,
   ]
   let hasQueuedMessages = () => false
-  const agent = new Agent({
+  const agent = new ChatAgent({
     initialState: {
       systemPrompt: input.systemPrompt,
       model,
@@ -505,11 +518,11 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
   const session: AgentSession = {
     events,
     control: {
-      steer(content) {
-        void piSession.steer(content)
+      async steer(content, id) {
+        await queuedSourceId.run(id, () => piSession.steer(content))
       },
-      followUp(content) {
-        void piSession.followUp(content)
+      async followUp(content, id) {
+        await queuedSourceId.run(id, () => piSession.followUp(content))
       },
       abort() {
         void piSession.abort()
@@ -538,7 +551,6 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
     },
     hasQueuedMessages: () => piSession.pendingMessageCount > 0,
     getSessionState: () => ({
-      engineId: PI_ENGINE_ID,
       version: 1,
       messages: piSession.messages.filter(
         (message) => message.role !== 'system'

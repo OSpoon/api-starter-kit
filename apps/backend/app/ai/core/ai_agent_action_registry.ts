@@ -4,7 +4,6 @@ import { accessControlActions } from '#ai/actions/access_control_actions'
 import { aiAgentBuiltInToolActions } from '#ai/actions/ai_agent_builtin_tool_actions'
 import { aiAgentMcpActions } from '#ai/actions/ai_agent_mcp_actions'
 import { aiWorkflowActions } from '#ai/actions/ai_workflow_actions'
-import { apiKeyActions } from '#ai/actions/api_key_actions'
 import { userActions } from '#ai/actions/user_actions'
 import type { AiAgentActionDefinition, AiAgentActionName } from '#ai/core/ai_agent_action_contracts'
 import { getAiAgentActor } from '#ai/core/ai_agent_action_helpers'
@@ -21,12 +20,10 @@ export {
   aiAgentActionNames,
   type AiAgentActionPreparation,
   aiAgentChangeSchema,
-  aiApiKeyChangeSchema,
   genericProposalActionNames,
 } from '#ai/core/ai_agent_action_contracts'
 
 const aiAgentActions = {
-  ...apiKeyActions,
   ...userActions,
   ...accessControlActions,
   ...aiAgentBuiltInToolActions,

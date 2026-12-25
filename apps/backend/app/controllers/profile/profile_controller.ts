@@ -76,18 +76,9 @@ export default class ProfileController {
       })
     }
 
-    // User's auth finder hashes dirty passwords before persistence. Keep every
-    // credential write path (creation, reset, and self-service change) on the
-    // same raw-password contract to avoid hashing an already-hashed value.
-    user.password = payload.password
-    user.passwordChangedAt = DateTime.now()
-    await user.save()
-    await this.revokeOtherTokens(user)
-    await recordAuditEvent(ctx, {
-      actorUserId: user.id,
-      action: 'account.password_changed',
-      targetType: 'user',
-      targetId: user.id,
+    await this.updateSecurity(ctx, verifiedUser, 'account.password_changed', (current) => {
+      current.password = payload.password
+      current.passwordChangedAt = DateTime.now()
     })
 
     return serialize(await this.profilePayload(user))
@@ -115,16 +106,10 @@ export default class ProfileController {
       return response.badRequest({ message: '密码不正确' })
     }
 
-    user.twoFactorEnabled = false
-    user.twoFactorSecret = null
-    user.twoFactorRecoveryCodes = null
-    await user.save()
-    await this.revokeOtherTokens(user)
-    await recordAuditEvent(ctx, {
-      actorUserId: user.id,
-      action: 'account.two_factor_disabled',
-      targetType: 'user',
-      targetId: user.id,
+    await this.updateSecurity(ctx, verifiedUser, 'account.two_factor_disabled', (current) => {
+      current.twoFactorEnabled = false
+      current.twoFactorSecret = null
+      current.twoFactorRecoveryCodes = null
     })
 
     return serialize(await this.profilePayload(user))
@@ -172,12 +157,36 @@ export default class ProfileController {
     return serialize(await this.profilePayload(user))
   }
 
-  private async revokeOtherTokens(user: User) {
-    const query = db.from('auth_access_tokens').where('tokenable_id', user.id)
-    if (user.currentAccessToken) {
-      query.whereNot('id', String(user.currentAccessToken.identifier))
-    }
-    await query.delete()
+  private async updateSecurity(
+    ctx: HttpContext,
+    verified: User,
+    action: 'account.password_changed' | 'account.two_factor_disabled',
+    update: (current: User) => void
+  ) {
+    const user = ctx.auth.getUserOrFail()
+    await db.transaction(async (trx) => {
+      const current = await User.query({ client: trx })
+        .where('id', user.id)
+        .forUpdate()
+        .firstOrFail()
+      if (
+        current.disabledAt ||
+        current.id !== verified.id ||
+        current.password !== verified.password
+      )
+        throw { code: 'E_INVALID_CREDENTIALS', status: 401 }
+      update(current)
+      await current.save()
+      const tokens = trx.from('auth_access_tokens').where('tokenable_id', user.id)
+      if (user.currentAccessToken) tokens.whereNot('id', String(user.currentAccessToken.identifier))
+      await tokens.delete()
+      await recordAuditEvent(
+        ctx,
+        { actorUserId: user.id, action, targetType: 'user', targetId: user.id },
+        trx
+      )
+    })
+    await user.refresh()
   }
 
   private async profilePayload(user: User) {

@@ -1,16 +1,22 @@
 import encryption from '@adonisjs/core/services/encryption'
 
 interface TwoFactorPendingPayload {
+  githubChallengeId?: number
   userId: number
   type: '2fa_pending'
-  timestamp: number
+  passwordChangedAt: number | null
 }
 
-export function createTwoFactorTempToken(userId: number) {
+export function createTwoFactorTempToken(
+  userId: number,
+  passwordChangedAt: number | null,
+  githubChallengeId?: number
+) {
   const payload: TwoFactorPendingPayload = {
     userId,
+    githubChallengeId,
     type: '2fa_pending',
-    timestamp: Date.now(),
+    passwordChangedAt,
   }
 
   return encryption.encrypt(payload, '5m')

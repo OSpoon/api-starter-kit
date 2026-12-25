@@ -9,13 +9,13 @@ import {
 test.group('AI agent run registry', () => {
   test('isolates active Pi controls by conversation and user', ({ assert }) => {
     const firstControl = {
-      steer: () => undefined,
-      followUp: () => undefined,
+      steer: async () => undefined,
+      followUp: async () => undefined,
       abort: () => undefined,
     }
     const secondControl = {
-      steer: () => undefined,
-      followUp: () => undefined,
+      steer: async () => undefined,
+      followUp: async () => undefined,
       abort: () => undefined,
     }
 

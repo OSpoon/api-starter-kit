@@ -17,6 +17,7 @@ import {
 } from '#security/two_factor_secret_store'
 import { parseTwoFactorTempToken } from '#security/two_factor_token'
 import { recordAuditEvent } from '#services/audit_log'
+import { completeGithubBinding } from '#services/github_oauth'
 import { loadUserAccess } from '#services/user_access'
 import UserTransformer from '#transformers/user_transformer'
 import { enableTwoFactorValidator, verifyTwoFactorValidator } from '#validators/user'
@@ -111,9 +112,10 @@ export default class TwoFactorAuthController {
   })
   @ApiResponse({
     status: 401,
-    description: '临时会话过期或验证码无效',
+    description: '临时会话或 GitHub 凭据失效、账号锁定或验证码无效',
     schema: errorResponseSchema,
   })
+  @ApiResponse({ status: 409, description: 'GitHub 绑定冲突', schema: errorResponseSchema })
   @ApiResponse({ status: 422, description: '2FA 验证字段无效', schema: errorResponseSchema })
   async verify(ctx: HttpContext) {
     const { request, response, serialize } = ctx
@@ -132,12 +134,15 @@ export default class TwoFactorAuthController {
       return response.unauthorized({ message: '会话已过期，请重新登录' })
     }
 
-    const user = await db.transaction(async (trx) => {
+    const login = await db.transaction(async (trx) => {
       const candidate = await User.query({ client: trx })
         .where('id', pending.userId)
         .forUpdate()
         .first()
       if (!candidate || candidate.disabledAt || !candidate.twoFactorEnabled) return null
+      if (candidate.lockedUntil && candidate.lockedUntil.toMillis() > Date.now()) return null
+      if ((candidate.passwordChangedAt?.toMillis() ?? null) !== pending.passwordChangedAt)
+        return null
       if (!candidate.twoFactorSecret) throw new Error('Enabled 2FA secret is missing')
       const secret = decryptTwoFactorSecret(candidate.twoFactorSecret)
       if (!secret) throw new Error('Enabled 2FA secret is missing')
@@ -164,10 +169,16 @@ export default class TwoFactorAuthController {
         }
       }
 
-      return valid ? candidate : null
+      if (!valid) return null
+      candidate.failedLoginAttempts = 0
+      candidate.lockedUntil = null
+      await candidate.save()
+      if (pending.githubChallengeId !== undefined)
+        await completeGithubBinding(candidate, pending.githubChallengeId, trx)
+      return { user: candidate, token: await candidate.issueToken(trx) }
     })
 
-    if (!user) {
+    if (!login) {
       await recordAuditEvent(ctx, {
         actorUserId: null,
         actorType: 'anonymous',
@@ -180,7 +191,7 @@ export default class TwoFactorAuthController {
       return response.unauthorized({ message: '验证码无效' })
     }
 
-    const token = await User.accessTokens.create(user)
+    const { user, token } = login
     await recordAuditEvent(ctx, {
       actorUserId: user.id,
       action: 'auth.login_succeeded',

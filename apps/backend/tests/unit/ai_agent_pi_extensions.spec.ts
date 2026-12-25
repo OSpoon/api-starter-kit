@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -11,7 +11,6 @@ import {
   assertTrustedPiExtensionPaths,
   ensurePiHostPackageAliases,
 } from '#ai/agent/pi/extensions'
-import { migrateLegacyPiAgentHome, migrateLegacyPiSkillsDirectory } from '#ai/agent/pi/paths'
 
 test.group('Pi extension trust boundary', (group) => {
   const workspaces: string[] = []
@@ -33,53 +32,6 @@ test.group('Pi extension trust boundary', (group) => {
         allowUnpinned: true,
       })
     )
-  })
-
-  test('moves the legacy Pi directory without overwriting an existing home', async ({ assert }) => {
-    const root = await mkdtemp(join(tmpdir(), 'api-pi-home-'))
-    workspaces.push(root)
-    const legacyHome = join(root, 'config', 'pi')
-    const agentHome = join(root, 'storage', 'pi')
-    await mkdir(join(legacyHome, 'agent'), { recursive: true })
-    await writeFile(join(legacyHome, 'agent', 'settings.json'), '{}')
-
-    await migrateLegacyPiAgentHome(legacyHome, agentHome)
-    assert.equal(await readFile(join(agentHome, 'agent', 'settings.json'), 'utf8'), '{}')
-    await assert.rejects(() => realpath(legacyHome))
-
-    await mkdir(legacyHome, { recursive: true })
-    await writeFile(join(legacyHome, 'legacy.txt'), 'preserved')
-    await assert.rejects(
-      () => migrateLegacyPiAgentHome(legacyHome, agentHome),
-      /Both legacy and current Pi agent directories exist/
-    )
-    assert.equal(await readFile(join(legacyHome, 'legacy.txt'), 'utf8'), 'preserved')
-  })
-
-  test('moves legacy Pi skills to the managed skills directory without overwriting', async ({
-    assert,
-  }) => {
-    const agentHome = await mkdtemp(join(tmpdir(), 'api-pi-skills-'))
-    workspaces.push(agentHome)
-    const legacySkill = join(agentHome, 'skills', '.agents', 'system-info')
-    const managedSkill = join(agentHome, 'skills', '.agents', 'skills', 'system-info')
-    await mkdir(legacySkill, { recursive: true })
-    await writeFile(join(legacySkill, 'SKILL.md'), '---\nname: system-info\n---')
-
-    await migrateLegacyPiSkillsDirectory(agentHome)
-    assert.equal(
-      await readFile(join(managedSkill, 'SKILL.md'), 'utf8'),
-      '---\nname: system-info\n---'
-    )
-    await assert.rejects(() => realpath(legacySkill))
-
-    await mkdir(legacySkill, { recursive: true })
-    await writeFile(join(legacySkill, 'SKILL.md'), 'preserved')
-    await assert.rejects(
-      () => migrateLegacyPiSkillsDirectory(agentHome),
-      /Legacy and current Pi skill directories both exist/
-    )
-    assert.equal(await readFile(join(legacySkill, 'SKILL.md'), 'utf8'), 'preserved')
   })
 
   test('prevents extension tools from replacing application tools', ({ assert }) => {
