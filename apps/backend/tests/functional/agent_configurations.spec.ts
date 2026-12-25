@@ -234,9 +234,11 @@ test.group('Agent configuration', (group) => {
     client,
     assert,
   }) => {
-    const existing = await AiAgentConfiguration.findOrFail(1)
-    existing.toolModes = {}
-    await existing.save()
+    const existing = await AiAgentConfiguration.find(1)
+    if (existing) {
+      existing.toolModes = {}
+      await existing.save()
+    }
     const token = await createActor(['agent-config:read', 'agent-config:update'])
     const endpoint = '/api/v1/system/agent-config'
     const current = await client.get(endpoint).bearerToken(token)
