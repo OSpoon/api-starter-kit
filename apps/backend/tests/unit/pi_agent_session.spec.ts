@@ -5,7 +5,12 @@ import { tmpdir } from 'node:os'
 
 import { test } from '@japa/runner'
 
-import type { AgentEvent, AgentTool } from '#ai/agent'
+import {
+  type AgentEvent,
+  type AgentTool,
+  restoreAgentSessionState,
+  snapshotAgentSessionState,
+} from '#ai/agent'
 import { createPiAgentSession } from '#ai/agent/pi'
 import env from '#start/env'
 
@@ -52,13 +57,14 @@ function writeSseReply(res: import('node:http').ServerResponse, reply: MockReply
   res.end()
 }
 
-async function startMockOpenAiServer(replies: MockReply[]) {
+async function startMockOpenAiServer(replies: MockReply[], onFirstRequest?: () => Promise<void>) {
   let index = 0
   let requestCount = 0
   const server: Server = createServer((req, res) => {
     req.resume()
-    req.on('end', () => {
+    req.on('end', async () => {
       requestCount += 1
+      if (requestCount === 1) await onFirstRequest?.()
       const reply = replies[index++] ?? { kind: 'text', text: `reply-${requestCount}` }
       writeSseReply(res, reply)
     })
@@ -97,6 +103,38 @@ test.group('Pi agent session lifecycle', (group) => {
     else process.env.PI_AGENT_HOME = previousPiHome
     await Promise.all(servers.splice(0).map((server) => server.close()))
     await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
+  })
+
+  test('keeps identical queued prompts tied to their IDs in Pi delivery order', async ({
+    assert,
+  }) => {
+    const server = await startMockOpenAiServer([], async () => {
+      await session.control.followUp('same', 12)
+      await session.control.steer('same', 13)
+    })
+    servers.push(server)
+    const session = await createPiAgentSession({
+      model: modelConfig(server.baseUrl),
+      systemPrompt: 'Test',
+      tools: [],
+      messages: [],
+      sessionId: crypto.randomUUID(),
+      telemetry: { enabled: false },
+    })
+    try {
+      await session.prompt('same', 10)
+      const snapshot = snapshotAgentSessionState(session.getSessionState(), 11)
+      assert.deepEqual(
+        snapshot.messages.filter((m) => m.role === 'user').map((m) => m.sourceMessageId),
+        [10, 13, 12]
+      )
+      assert.deepEqual(
+        restoreAgentSessionState(snapshot, 11).messages.map((m) => m.sourceMessageId),
+        [13, 12]
+      )
+    } finally {
+      session.dispose?.()
+    }
   })
 
   test('supports multi-turn prompt() calls before explicit dispose()', async ({ assert }) => {

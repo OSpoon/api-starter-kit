@@ -718,17 +718,9 @@ export async function runAiChatAssistantTurn(input: {
       )
     }
 
-    let chatMessages: AiChatMessage[] = []
-    try {
-      await conversation.load('messages', (query) => query.orderBy('created_at', 'asc'))
-      chatMessages = conversation.messages
-    } catch (error) {
-      logger.error({ err: error, conversationId: conversation.id }, 'AI conversation reload failed')
-    }
     try {
       assistantMessage.agentContext = snapshotAgentSessionState(
         sessionRun.session.getSessionState(),
-        chatMessages,
         assistantMessage.id
       )
       await assistantMessage.save()

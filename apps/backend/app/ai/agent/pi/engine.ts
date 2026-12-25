@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+
 import {
   Agent,
   type AgentTool as PiTool,
@@ -36,6 +38,21 @@ import { createAiPrivacySession } from './privacy_boundary.js'
 import { createPiModels } from './provider.js'
 import { toAgentTrace } from './trace.js'
 import type { PiAgentMessage } from './types.js'
+
+// Pi expands queued input asynchronously and may deliver steering before earlier follow-ups.
+const queuedSourceId = new AsyncLocalStorage<number>()
+
+class ChatAgent extends Agent {
+  override steer(message: PiAgentMessage) {
+    if (message.role === 'user') message.sourceMessageId = queuedSourceId.getStore()
+    super.steer(message)
+  }
+
+  override followUp(message: PiAgentMessage) {
+    if (message.role === 'user') message.sourceMessageId = queuedSourceId.getStore()
+    super.followUp(message)
+  }
+}
 
 const EMPTY_USAGE: Usage = {
   input: 0,
@@ -361,7 +378,7 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
     ...priorMessages,
   ]
   let hasQueuedMessages = () => false
-  const agent = new Agent({
+  const agent = new ChatAgent({
     initialState: {
       systemPrompt: input.systemPrompt,
       model,
@@ -501,11 +518,11 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
   const session: AgentSession = {
     events,
     control: {
-      steer(content) {
-        void piSession.steer(content)
+      async steer(content, id) {
+        await queuedSourceId.run(id, () => piSession.steer(content))
       },
-      followUp(content) {
-        void piSession.followUp(content)
+      async followUp(content, id) {
+        await queuedSourceId.run(id, () => piSession.followUp(content))
       },
       abort() {
         void piSession.abort()

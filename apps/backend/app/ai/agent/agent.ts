@@ -129,8 +129,8 @@ export type AgentSessionState = {
 }
 
 export type AgentControl = {
-  steer(content: string): void
-  followUp(content: string): void
+  steer(content: string, sourceMessageId: number): Promise<void>
+  followUp(content: string, sourceMessageId: number): Promise<void>
   abort(): void
 }
 

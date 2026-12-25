@@ -1,5 +1,4 @@
 import type { AgentSessionState } from '#ai/agent'
-import { restoreAgentSessionState } from '#ai/agent'
 import type { AiChatResolvedRegeneration } from '#ai/chat/ai_chat_regeneration'
 import type { AiAgentMessage } from '#ai/core/ai_agent_types'
 import type AiChatConversation from '#models/ai_chat_conversation'
@@ -71,13 +70,9 @@ export async function buildAiChatTurnContext(input: {
     },
   ]
   const contextSourceMessages = regeneration ? regeneration.messages : historyMessages
-  const previousAgentContext = contextSourceMessages.findLast(
-    (message) => message.role === 'assistant' && message.agentContext
-  )?.agentContext
-  const agentContext = restoreAgentSessionState(
-    previousAgentContext,
-    conversation.contextSummary ? summaryBoundary : null
-  )
-
+  const agentContext =
+    contextSourceMessages.findLast(
+      (message) => message.role === 'assistant' && message.agentContext
+    )?.agentContext ?? undefined
   return { history, agentContext }
 }
