@@ -34,7 +34,7 @@
     "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/language": "^6.12.4",
     "@codemirror/state": "^6.7.1",
-    "@codemirror/view": "^6.43.6",
+    "@codemirror/view": "^6.44.4",
     "@comark/vue": "^0.9.1",
     "@guolao/vue-monaco-editor": "^1.6.0",
     "@internationalized/date": "^3.12.2",
