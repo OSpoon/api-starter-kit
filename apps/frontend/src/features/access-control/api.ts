@@ -29,6 +29,9 @@ export interface SystemUser {
   roles: Array<{ id: number; code: string; name: string }>
   permissions: string[]
   twoFactorEnabled: boolean
+  disabledAt?: string | null
+  lockedUntil?: string | null
+  passwordChangedAt?: string | null
 }
 
 export interface AuditLogEntry {
@@ -128,6 +131,17 @@ export async function resetSystemUserPassword(token: string | null, id: number) 
     tuyau.api.userSecurity.resetPassword({ params: { id }, headers: tuyauAuthHeaders(token) })
   )
   return readItem(response as unknown as { id: number; initialPassword: string })
+}
+
+export async function setSystemUserStatus(token: string | null, id: number, disabled: boolean) {
+  const response = await unwrapTuyau(
+    tuyau.api.userSecurity.setStatus({
+      params: { id },
+      body: { disabled },
+      headers: tuyauAuthHeaders(token),
+    })
+  )
+  return readItem(response as unknown as { id: number; disabled: boolean })
 }
 
 export type SystemRoleListFilters = { code?: string; name?: string; description?: string }

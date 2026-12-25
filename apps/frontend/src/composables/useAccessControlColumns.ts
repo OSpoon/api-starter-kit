@@ -1,7 +1,7 @@
 import { usePermission } from '@api-starter-kit/api-client/permission'
 import { Badge } from '@api-starter-kit/ui/badge'
 import { Button } from '@api-starter-kit/ui/button'
-import { ChevronRight, Copy, Pencil, ShieldCheck, Trash2 } from '@lucide/vue'
+import { ChevronRight, Copy, Pencil, ShieldCheck, Trash2, UserCheck, UserX } from '@lucide/vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import type { ComputedRef } from 'vue'
 
@@ -17,6 +17,7 @@ import type {
 type AccessControlColumnActions = {
   currentUserId: ComputedRef<number | undefined>
   editUser: (user: SystemUser) => void
+  toggleUserStatus: (user: SystemUser) => void
   deleteUser: (user: SystemUser) => void
   permissionCatalog: ComputedRef<SystemPermissionOption[]>
   editRole: (role: SystemRole) => void
@@ -54,10 +55,22 @@ export function useAccessControlColumns(actions: AccessControlColumnActions) {
       id: 'security',
       meta: { label: t('rbac.users.security') },
       header: () => t('rbac.users.security'),
-      cell: ({ row }) =>
-        h(Badge, { variant: 'outline' }, () =>
-          row.original.twoFactorEnabled ? '2FA' : t('rbac.users.password_only')
-        ),
+      cell: ({ row }) => {
+        const isLocked =
+          Boolean(row.original.lockedUntil) &&
+          new Date(row.original.lockedUntil!).getTime() > Date.now()
+        return h('div', { class: 'flex flex-wrap gap-1' }, [
+          row.original.disabledAt
+            ? h(Badge, { variant: 'destructive' }, () => t('rbac.users.status_disabled'))
+            : null,
+          isLocked
+            ? h(Badge, { variant: 'destructive' }, () => t('rbac.users.status_locked'))
+            : null,
+          h(Badge, { variant: 'outline' }, () =>
+            row.original.twoFactorEnabled ? '2FA' : t('rbac.users.password_only')
+          ),
+        ])
+      },
     },
     {
       id: 'actions',
@@ -80,6 +93,29 @@ export function useAccessControlColumns(actions: AccessControlColumnActions) {
                   },
                 },
                 () => h(Pencil, { class: 'size-4' })
+              )
+            : null,
+          can('users:update') && actions.currentUserId.value !== row.original.id
+            ? h(
+                Button,
+                {
+                  variant: 'ghost',
+                  size: 'icon',
+                  title: row.original.disabledAt
+                    ? t('rbac.users.enable_user')
+                    : t('rbac.users.disable_user'),
+                  'aria-label': row.original.disabledAt
+                    ? t('rbac.users.enable_user')
+                    : t('rbac.users.disable_user'),
+                  onClick: (event: Event) => {
+                    event.stopPropagation()
+                    actions.toggleUserStatus(row.original)
+                  },
+                },
+                () =>
+                  h(row.original.disabledAt ? UserCheck : UserX, {
+                    class: row.original.disabledAt ? 'size-4 text-primary' : 'size-4',
+                  })
               )
             : null,
           can('users:delete') && actions.currentUserId.value !== row.original.id

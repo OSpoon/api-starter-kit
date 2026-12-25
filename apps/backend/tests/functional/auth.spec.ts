@@ -157,7 +157,7 @@ test.group('auth api', (group) => {
     assert.isString(loginData.token)
   })
 
-  test('allows login after repeated failures without locking the account', async ({
+  test('locks the account after repeated failures and resets counters once lockout expires', async ({
     client,
     assert,
   }) => {
@@ -180,6 +180,17 @@ test.group('auth api', (group) => {
 
     const failedUser = await User.findByOrFail('email', email)
     assert.equal(failedUser.failedLoginAttempts, 5)
+    assert.isNotNull(failedUser.lockedUntil)
+
+    const locked = await client.post('/api/v1/auth/login').json({
+      email,
+      password,
+    })
+    locked.assertStatus(401)
+    assert.equal((locked.body() as { code?: string }).code, 'E_AUTH_ACCOUNT_LOCKED')
+
+    failedUser.lockedUntil = DateTime.now().minus({ minutes: 1 })
+    await failedUser.save()
 
     const login = await client.post('/api/v1/auth/login').json({
       email,
@@ -189,6 +200,7 @@ test.group('auth api', (group) => {
     login.assertStatus(200)
     const loggedInUser = await User.findByOrFail('id', user.id)
     assert.equal(loggedInUser.failedLoginAttempts, 0)
+    assert.isNull(loggedInUser.lockedUntil)
   })
 
   test('issues expiring access tokens and rejects expired tokens with 401', async ({

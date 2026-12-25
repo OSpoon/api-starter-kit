@@ -72,6 +72,7 @@ export interface ApiDefinition {
   }
   userSecurity: {
     resetPassword: typeof routes['user_security.reset_password']
+    setStatus: typeof routes['user_security.set_status']
     destroy: typeof routes['user_security.destroy']
   }
   roles: {

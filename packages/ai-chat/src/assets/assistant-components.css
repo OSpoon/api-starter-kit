@@ -653,28 +653,28 @@
 .starter-login__brand-lockup {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 1.125rem;
 }
 
 .starter-login__logo {
-  width: 3rem;
-  height: 3rem;
+  width: 3.5rem;
+  height: 3.5rem;
   flex: none;
-  border-radius: 0.75rem;
+  border-radius: 0.875rem;
 }
 
 .starter-login__brand-name {
   color: var(--starter-login-ink);
-  font-size: 1.125rem;
+  font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: -0.025em;
-  line-height: 1.3;
+  line-height: 1.2;
 }
 
 .starter-login__brand-tagline {
-  margin-top: 0.2rem;
+  margin-top: 0.25rem;
   color: var(--starter-login-muted);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -899,6 +899,26 @@
   gap: 1rem;
 }
 
+.starter-login--compact .starter-login__brand-lockup {
+  gap: 1rem;
+}
+
+.starter-login--compact .starter-login__logo {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.75rem;
+}
+
+.starter-login--compact .starter-login__brand-name {
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.starter-login--compact .starter-login__brand-tagline {
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+}
+
 .starter-login--compact .starter-login__hero-title {
   margin-top: 0;
   font-size: 1.5rem;
@@ -906,8 +926,13 @@
 
 @media (max-width: 1023px) {
   .starter-login__card > aside {
-    min-height: 12rem;
-    padding: 1.5rem;
+    min-height: 0;
+    padding: 1.75rem 1.5rem 1.25rem;
+  }
+
+  .starter-login__card > div {
+    padding-top: 1.25rem;
+    padding-bottom: 1.75rem;
   }
 
   .starter-login__eyebrow,
@@ -920,6 +945,26 @@
     gap: 1rem;
   }
 
+  .starter-login__brand-lockup {
+    gap: 1rem;
+  }
+
+  .starter-login__logo {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.75rem;
+  }
+
+  .starter-login__brand-name {
+    font-size: 1.125rem;
+    line-height: 1.3;
+  }
+
+  .starter-login__brand-tagline {
+    margin-top: 0.2rem;
+    font-size: 0.75rem;
+  }
+
   .starter-login__hero-title {
     margin-top: 0;
     font-size: 1.5rem;
@@ -928,14 +973,22 @@
 
 @media (min-width: 640px) and (max-width: 1023px) {
   .starter-login__card > aside {
-    padding: 2rem;
+    padding: 2rem 2rem 1.25rem;
+  }
+
+  .starter-login__card > div {
+    padding-top: 1.5rem;
+    padding-bottom: 2rem;
   }
 }
 
 @media (max-width: 639px) {
-  .starter-login__card > aside,
+  .starter-login__card > aside {
+    padding: 1.5rem 1.25rem 1rem;
+  }
+
   .starter-login__card > div {
-    padding: 1rem;
+    padding: 1.25rem 1.25rem 1.5rem;
   }
 
   .starter-login__hero-title {

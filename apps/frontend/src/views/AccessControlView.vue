@@ -67,6 +67,10 @@ const { userColumns, roleColumns, permissionColumns } = useAccessControlColumns(
   currentUserId,
   permissionCatalog: computed(() => management.permissionCatalog),
   editUser: management.openUser,
+  toggleUserStatus: (user) => {
+    management.selectedUser = user
+    management.toggleUserStatusDialogOpen = true
+  },
   deleteUser: (user) => {
     management.selectedUser = user
     management.deleteUserDialogOpen = true
@@ -267,6 +271,26 @@ const { userColumns, roleColumns, permissionColumns } = useAccessControlColumns(
         :confirm-label="t('common.delete')"
         :loading="management.saving"
         @confirm="management.removeUser"
+      />
+      <ConfirmDialog
+        v-model:open="management.toggleUserStatusDialogOpen"
+        :title="
+          management.selectedUser?.disabledAt
+            ? t('rbac.users.enable_user')
+            : t('rbac.users.disable_user')
+        "
+        :description="
+          management.selectedUser?.disabledAt
+            ? t('rbac.users.enable_user_confirm')
+            : t('rbac.users.disable_user_confirm')
+        "
+        :confirm-label="
+          management.selectedUser?.disabledAt
+            ? t('rbac.users.enable_user')
+            : t('rbac.users.disable_user')
+        "
+        :loading="management.saving"
+        @confirm="management.toggleUserStatus"
       />
       <ConfirmDialog
         v-model:open="management.resetPasswordDialogOpen"

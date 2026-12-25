@@ -562,3 +562,61 @@ export async function setManagedUserDisabled(input: {
     )
   })
 }
+
+export async function resetManagedUserPassword(input: {
+  ctx: HttpContext
+  actorUserId: number
+  userId: number
+  initialPassword: string
+  source: MutationSource
+}) {
+  return db.transaction(async (trx) => {
+    const superAdminRole = await lockSuperAdminRole(trx)
+    const target = await User.query({ client: trx })
+      .where('id', input.userId)
+      .forUpdate()
+      .firstOrFail()
+    if (isInternalUser(target)) {
+      throw new AccessControlMutationError('protected_user', '系统内部用户不可管理')
+    }
+    if (target.id === input.actorUserId) {
+      throw new AccessControlMutationError('protected_user', '请通过个人资料页面修改当前账号的密码')
+    }
+    const actor = await User.query({ client: trx })
+      .where('id', input.actorUserId)
+      .forUpdate()
+      .firstOrFail()
+    if (actor.disabledAt) {
+      throw new AccessControlMutationError('inactive_actor', '已停用的用户不能执行此操作')
+    }
+    const targetRoles = await resolveCurrentRoles(target)
+    const actorRoles = await resolveCurrentRoles(actor)
+    const targetIsSuperAdmin = targetRoles.some((role) => role.id === superAdminRole.id)
+    const actorIsSuperAdmin = actorRoles.some((role) => role.id === superAdminRole.id)
+    if (targetIsSuperAdmin && !actorIsSuperAdmin) {
+      throw new AccessControlMutationError(
+        'super_admin_target_forbidden',
+        '仅超级管理员可以重置超级管理员的密码'
+      )
+    }
+
+    target.password = input.initialPassword
+    target.passwordChangedAt = DateTime.now()
+    target.failedLoginAttempts = 0
+    target.lockedUntil = null
+    await target.save()
+    await trx.from('auth_access_tokens').where('tokenable_id', target.id).delete()
+    await recordAuditEvent(
+      input.ctx,
+      {
+        actorUserId: actor.id,
+        action: 'user.password_reset',
+        targetType: 'user',
+        targetId: target.id,
+        metadata: { source: input.source },
+      },
+      trx
+    )
+    return target.id
+  })
+}

@@ -14,6 +14,7 @@ import {
   listSystemRoles,
   listSystemUsers,
   resetSystemUserPassword,
+  setSystemUserStatus,
   type SystemPermission,
   type SystemPermissionOption,
   type SystemRole,
@@ -62,6 +63,7 @@ export function useAccessControlManagement(mode: Ref<AccessControlMode>) {
   const roleDialogOpen = ref(false)
   const deleteRoleDialogOpen = ref(false)
   const deleteUserDialogOpen = ref(false)
+  const toggleUserStatusDialogOpen = ref(false)
   const initialPasswordCopied = ref(false)
   const initialPasswordCopiedReset = useTimeoutFn(
     () => {
@@ -224,6 +226,21 @@ export function useAccessControlManagement(mode: Ref<AccessControlMode>) {
       saving.value = false
     }
   }
+  async function toggleUserStatus() {
+    if (!selectedUser.value) return
+    const nextDisabled = !selectedUser.value.disabledAt
+    saving.value = true
+    try {
+      await setSystemUserStatus(auth.token, selectedUser.value.id, nextDisabled)
+      await load(page.value)
+      toggleUserStatusDialogOpen.value = false
+      toast.success(t('common.success'))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('common.error'))
+    } finally {
+      saving.value = false
+    }
+  }
   async function resetUserPassword() {
     if (!selectedUser.value) return
     saving.value = true
@@ -307,6 +324,7 @@ export function useAccessControlManagement(mode: Ref<AccessControlMode>) {
     roleDialogOpen,
     deleteRoleDialogOpen,
     deleteUserDialogOpen,
+    toggleUserStatusDialogOpen,
     selectedUser,
     selectedRole,
     createdInitialPassword,
@@ -319,6 +337,7 @@ export function useAccessControlManagement(mode: Ref<AccessControlMode>) {
     saveRole,
     removeUser,
     removeRole,
+    toggleUserStatus,
     resetUserPassword,
     copyInitialPassword,
     copyPermissionCode,
