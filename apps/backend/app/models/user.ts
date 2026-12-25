@@ -3,6 +3,7 @@ import { withAuthFinder } from '@adonisjs/auth/mixins/lucid'
 import { compose } from '@adonisjs/core/helpers'
 import hash from '@adonisjs/core/services/hash'
 import { column, hasMany, manyToMany } from '@adonisjs/lucid/orm'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type { HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
 import { DateTime } from 'luxon'
 
@@ -11,10 +12,26 @@ import ChannelIdentity from '#models/channel_identity'
 import Role from '#models/role'
 import env from '#start/env'
 
+const tokenExpiry = env.get('ACCESS_TOKEN_EXPIRES_IN') || '7 days'
+
+// The default provider opens a separate connection even for a transaction-bound user.
+class TransactionTokens extends DbAccessTokensProvider<typeof User> {
+  constructor(private trx: TransactionClientContract) {
+    super({ tokenableModel: User, expiresIn: tokenExpiry })
+  }
+  protected override async getDb() {
+    return this.trx
+  }
+}
+
 export default class User extends compose(UserSchema, withAuthFinder(hash)) {
   static accessTokens = DbAccessTokensProvider.forModel(User, {
-    expiresIn: env.get('ACCESS_TOKEN_EXPIRES_IN') || '7 days',
+    expiresIn: tokenExpiry,
   })
+  issueToken(trx: TransactionClientContract) {
+    return new TransactionTokens(trx).create(this)
+  }
+
   declare currentAccessToken?: AccessToken
   declare githubLinked?: boolean
 

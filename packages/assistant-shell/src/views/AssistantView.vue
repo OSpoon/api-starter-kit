@@ -5,7 +5,6 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import AiChatAssistant from '@api-starter-kit/ai-chat/components/AiChatAssistant.vue'
 import { useAiChat } from '@api-starter-kit/ai-chat/composables/useAiChat'
 import { setRuntimeEmbedAuth } from '@api-starter-kit/api-client/api'
-import { usePermission } from '@api-starter-kit/api-client/permission'
 import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { Avatar, AvatarFallback } from '@api-starter-kit/ui/avatar'
 import { Button } from '@api-starter-kit/ui/button'
@@ -26,7 +25,6 @@ const isOpen = ref(!isEmbedded.value)
 const auth = useAuthStore()
 const router = useRouter()
 const { t } = useI18n()
-const { can } = usePermission()
 
 onMounted(() => {
   if (isEmbedded.value) document.body.style.backgroundColor = 'transparent'
@@ -85,7 +83,6 @@ const {
   handleAiNewChat,
   handleAiCopyMessage,
   handleAiCopyMessagesAsMarkdown,
-  handleAiImportMessages,
   handleAiDeleteConversation,
   handleAiRetryMessage,
   confirmAiConfirmation,
@@ -151,11 +148,9 @@ const assistantState = computed(() => ({
         v-model="isOpen"
         :mode="isEmbedded ? 'floating' : 'page'"
         :assistant-state="assistantState"
-        :can-import-evaluation="can('ai-evaluations:manage')"
         @clear="handleAiNewChat"
         @copy-message="handleAiCopyMessage"
         @copy-messages-as-markdown="handleAiCopyMessagesAsMarkdown"
-        @import-messages="handleAiImportMessages"
         @delete-conversation="handleAiDeleteConversation"
         @load-more-conversations="loadMoreAiConversations"
         @load-older-messages="loadOlderAiMessages"

@@ -496,7 +496,7 @@ export async function runAiAgentSkillCommand(
           : undefined
   if (!runtime) {
     throw new Error(
-      '技能脚本类型不受支持。读取 JSON、Markdown 等技能资源时，请调用 load_agent_skill，传入原技能 code，并将相对路径作为 resourcePath。'
+      '技能脚本类型不受支持。读取 JSON、Markdown 等技能资源时，请使用 read 工具读取对应文件。'
     )
   }
   if (signal?.aborted) throw new DOMException('AI request was cancelled', 'AbortError')

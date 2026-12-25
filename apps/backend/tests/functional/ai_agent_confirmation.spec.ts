@@ -13,7 +13,6 @@ import {
   getAiAgentAction,
 } from '#ai/core/ai_agent_action_registry'
 import {
-  AiAgentConfirmationError,
   attachAgentRunConfirmations,
   findPendingConfirmationTool,
   hasConfirmedToolAction,
@@ -26,7 +25,6 @@ import { createAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
 import AiAgentConfirmation from '#models/ai_agent_confirmation'
 import AiChatConversation from '#models/ai_chat_conversation'
 import AiChatMessage from '#models/ai_chat_message'
-import ApiKey from '#models/api_key'
 import AuditLog from '#models/audit_log'
 import Permission from '#models/permission'
 import Role from '#models/role'
@@ -41,36 +39,36 @@ import { getChannelGuestUser } from '#services/channel_guest_principal'
 async function createConfirmation(user: User, existingConversation?: AiChatConversation) {
   const conversation =
     existingConversation ??
-    (await AiChatConversation.create({ userId: user.id, title: 'Revoke key' }))
+    (await AiChatConversation.create({ userId: user.id, title: 'Disable user' }))
   const message = await AiChatMessage.create({
     conversationId: conversation.id,
     role: 'assistant',
     content: 'A confirmation is required.',
   })
-  const apiKey = await ApiKey.create({
-    name: `Agent test key ${Date.now()}`,
-    prefix: 'id_test_key',
-    keyHash: `hash-${Date.now()}`,
+  const target = await User.create({
+    fullName: 'Target',
+    email: crypto.randomUUID() + '@example.com',
+    password: generateInitialPassword(),
   })
   const confirmation = await AiAgentConfirmation.create({
     conversationId: conversation.id,
     assistantMessageId: message.id,
     requestedByUserId: user.id,
     agentRunId: crypto.randomUUID(),
-    action: 'revoke_api_key',
-    targetType: 'api_key',
-    targetId: String(apiKey.id),
-    targetSummary: { name: apiKey.name, prefix: apiKey.prefix },
-    payload: { apiKeyId: apiKey.id },
+    action: 'disable_user',
+    targetType: 'user',
+    targetId: String(target.id),
+    targetSummary: { name: target.fullName },
+    payload: { userId: target.id },
     status: 'pending',
     expiresAt: DateTime.now().plus({ minutes: 5 }),
   })
   message.runtimeDetails = [
     {
       kind: 'tool',
-      name: 'revoke_api_key',
+      name: 'system_management_change',
       state: 'done',
-      callId: `revoke-api-key-${confirmation.id}`,
+      callId: `disable-user-${confirmation.id}`,
       phase: 'awaiting_confirmation',
       message: '等待用户确认后执行',
       detail: { action: confirmation.action, confirmationId: confirmation.id },
@@ -78,7 +76,7 @@ async function createConfirmation(user: User, existingConversation?: AiChatConve
   ]
   await message.save()
 
-  return { apiKey, confirmation, conversation }
+  return { target, confirmation, conversation }
 }
 
 async function createDisableUserConfirmation(actor: User, target: User) {
@@ -131,9 +129,9 @@ test.group('AI agent confirmations', (group) => {
     assert.notInclude(aiAgentActionNames, 'create_permission')
     assert.notInclude(aiAgentActionNames, 'update_permission')
     assert.notInclude(aiAgentActionNames, 'delete_permission')
-    assert.equal(getAiAgentAction('revoke_api_key')?.impact, 'destructive')
-    assert.equal(getAiAgentAction('delete_api_key')?.impact, 'destructive')
-    assert.equal(getAiAgentAction('create_api_key')?.impact, 'standard')
+    assert.isNull(getAiAgentAction('revoke_api_key'))
+    assert.isNull(getAiAgentAction('delete_api_key'))
+    assert.isNull(getAiAgentAction('create_api_key'))
   })
 
   test('matches one pending confirmation tool without action metadata but avoids ambiguous matches', ({
@@ -664,14 +662,14 @@ test.group('AI agent confirmations', (group) => {
       userId: user.id,
       title: 'Idempotent action',
     })
-    const apiKey = await ApiKey.create({
-      name: `Idempotent key ${Date.now()}`,
-      prefix: `i${Date.now()}`,
-      keyHash: `hash-${Date.now()}`,
+    const target = await User.create({
+      fullName: 'Target',
+      email: crypto.randomUUID() + '@example.com',
+      password: generateInitialPassword(),
     })
     const input = {
-      action: 'revoke_api_key',
-      actionInput: { apiKeyId: apiKey.id },
+      action: 'disable_user',
+      actionInput: { userId: target.id },
       conversationId: conversation.id,
       userId: user.id,
       agentRunId: crypto.randomUUID(),
@@ -684,8 +682,8 @@ test.group('AI agent confirmations', (group) => {
     assert.equal(retry.impact, 'destructive')
     assert.equal(first.presentation.summary, '请确认是否执行以下操作。')
     assert.deepInclude(first.presentation.changes, {
-      label: '操作结果',
-      value: '吊销（待确认）',
+      label: '账号状态',
+      value: '停用（待确认）',
     })
     assert.lengthOf(await AiAgentConfirmation.query().where('agent_run_id', input.agentRunId), 1)
   })
@@ -735,7 +733,7 @@ test.group('AI agent confirmations', (group) => {
     assert.equal(apiConfirmation.presentation.impactLabel, '')
   })
 
-  test('confirms a proposed API Key revocation only for an authorized owner', async ({
+  test('confirms a proposed user suspension only for an authorized owner', async ({
     client,
     assert,
   }) => {
@@ -747,7 +745,7 @@ test.group('AI agent confirmations', (group) => {
     })
     await user.related('roles').sync([superAdminRole.id])
     const token = await User.accessTokens.create(user)
-    const { apiKey, confirmation, conversation } = await createConfirmation(user)
+    const { target, confirmation, conversation } = await createConfirmation(user)
 
     const response = await client
       .post(
@@ -763,27 +761,27 @@ test.group('AI agent confirmations', (group) => {
     const responseMessage = responseData.message
     assert.equal(responseData.presentation.summary, '操作已执行。')
     assert.deepInclude(responseData.presentation.changes, {
-      label: '操作结果',
-      value: '吊销（已执行）',
+      label: '账号状态',
+      value: '停用（已执行）',
     })
     assert.equal(responseMessage.id, confirmation.assistantMessageId)
-    assert.include(responseMessage.content, 'API Key')
-    assert.include(responseMessage.content, '已吊销')
+    assert.include(responseMessage.content, '用户')
+    assert.include(responseMessage.content, '已禁用')
     assert.lengthOf(
       await AiChatMessage.query()
         .where('conversation_id', conversation.id)
         .where('role', 'assistant'),
       1
     )
-    const revokedApiKey = await ApiKey.findOrFail(apiKey.id)
+    const disabledUser = await User.findOrFail(target.id)
     const confirmedRequest = await AiAgentConfirmation.findOrFail(confirmation.id)
     const assistantMessage = await AiChatMessage.findOrFail(confirmation.assistantMessageId)
-    assert.isNotNull(revokedApiKey.revokedAt)
+    assert.isNotNull(disabledUser.disabledAt)
     assert.equal(confirmedRequest.status, 'confirmed')
     assert.lengthOf(assistantMessage.runtimeDetails, 1)
     assert.deepInclude(assistantMessage.runtimeDetails[0], {
       kind: 'tool',
-      callId: `revoke-api-key-${confirmation.id}`,
+      callId: `disable-user-${confirmation.id}`,
       phase: 'confirmed',
       state: 'done',
     })
@@ -791,13 +789,13 @@ test.group('AI agent confirmations', (group) => {
     assert.exists(
       await AuditLog.query()
         .where('action', 'agent.action_confirmed')
-        .where('target_id', String(apiKey.id))
+        .where('target_id', String(target.id))
         .first()
     )
     assert.exists(
       await AuditLog.query()
-        .where('action', 'api_key.revoked')
-        .where('target_id', String(apiKey.id))
+        .where('action', 'user.disabled')
+        .where('target_id', String(target.id))
         .first()
     )
   })
@@ -883,8 +881,8 @@ test.group('AI agent confirmations', (group) => {
       .bearerToken(accessToken)
       .json({ autoApprove: true })
     subsequentAutoApproval.assertStatus(200)
-    const revokedSecondKey = await ApiKey.findOrFail(second.apiKey.id)
-    assert.isNotNull(revokedSecondKey.revokedAt)
+    const secondUser = await User.findOrFail(second.target.id)
+    assert.isNotNull(secondUser.disabledAt)
 
     const manualModeResponse = await client
       .patch(conversationPath)
@@ -904,8 +902,8 @@ test.group('AI agent confirmations', (group) => {
       .bearerToken(accessToken)
       .json({ autoApprove: true })
     revokedSessionAutoApproval.assertStatus(403)
-    const preservedThirdKey = await ApiKey.findOrFail(third.apiKey.id)
-    assert.isNull(preservedThirdKey.revokedAt)
+    const thirdUser = await User.findOrFail(third.target.id)
+    assert.isNull(thirdUser.disabledAt)
   })
 
   test('streams action progress and appends the result to the original assistant message', async ({
@@ -920,7 +918,7 @@ test.group('AI agent confirmations', (group) => {
     })
     await user.related('roles').sync([superAdminRole.id])
     const token = await User.accessTokens.create(user)
-    const { apiKey, confirmation, conversation } = await createConfirmation(user)
+    const { target, confirmation, conversation } = await createConfirmation(user)
     const pendingMessage = await AiChatMessage.findOrFail(confirmation.assistantMessageId)
     pendingMessage.runtimeDetails.push({
       kind: 'plan',
@@ -951,13 +949,13 @@ test.group('AI agent confirmations', (group) => {
     assert.include(body, 'event: delta')
     assert.include(body, 'event: done')
     assert.include(body, 'event: agent_plan')
-    assert.include(body, 'API Key「')
-    assert.include(body, '已吊销')
+    assert.include(body, '用户 ')
+    assert.include(body, '已禁用')
     assert.include(body, '"state":"running"')
     assert.include(body, '"state":"done"')
     assert.isBelow(body.indexOf('"state":"running"'), body.indexOf('"state":"done"'))
     assert.lengthOf(statusEvents, 2)
-    assert.equal(statusEvents[0].callId, `revoke-api-key-${confirmation.id}`)
+    assert.equal(statusEvents[0].callId, `disable-user-${confirmation.id}`)
     assert.equal(statusEvents[1].callId, statusEvents[0].callId)
     const resultMessageId = JSON.parse(doneEvent!.replace(/^data: /, '')).message.id
     assert.equal(resultMessageId, confirmation.assistantMessageId)
@@ -968,7 +966,7 @@ test.group('AI agent confirmations', (group) => {
       1
     )
     const completedMessage = await AiChatMessage.findOrFail(confirmation.assistantMessageId)
-    assert.include(completedMessage.content, '已吊销')
+    assert.include(completedMessage.content, '已禁用')
     const completedTool = completedMessage.runtimeDetails.find((item) => item.kind === 'tool')
     const completedPlan = completedMessage.runtimeDetails.find((item) => item.kind === 'plan')
     assert.isDefined(completedTool)
@@ -982,9 +980,9 @@ test.group('AI agent confirmations', (group) => {
       completedMessage.runtimeDetails.map((item) => item.kind),
       'confirmation'
     )
-    const revokedApiKey = await ApiKey.findOrFail(apiKey.id)
+    const disabledUser = await User.findOrFail(target.id)
     const confirmedProposal = await AiAgentConfirmation.findOrFail(confirmation.id)
-    assert.isNotNull(revokedApiKey.revokedAt)
+    assert.isNotNull(disabledUser.disabledAt)
     assert.equal(confirmedProposal.status, 'confirmed')
   })
 
@@ -1153,7 +1151,7 @@ test.group('AI agent confirmations', (group) => {
     })
   })
 
-  test('rechecks API Key delete permission when a user confirms', async ({ client, assert }) => {
+  test('rechecks user update permission when a user confirms', async ({ client, assert }) => {
     const readPermission = await Permission.findByOrFail('code', 'api-keys:read')
     const role = await Role.create({ code: `reader-${Date.now()}`, name: 'Reader' })
     await role.related('permissions').sync([readPermission.id])
@@ -1164,7 +1162,7 @@ test.group('AI agent confirmations', (group) => {
     })
     await user.related('roles').sync([role.id])
     const token = await User.accessTokens.create(user)
-    const { apiKey, confirmation, conversation } = await createConfirmation(user)
+    const { target, confirmation, conversation } = await createConfirmation(user)
 
     const response = await client
       .post(
@@ -1173,9 +1171,9 @@ test.group('AI agent confirmations', (group) => {
       .bearerToken(token.value!.release())
 
     response.assertStatus(403)
-    const revokedApiKey = await ApiKey.findOrFail(apiKey.id)
+    const disabledUser = await User.findOrFail(target.id)
     const confirmedRequest = await AiAgentConfirmation.findOrFail(confirmation.id)
-    assert.isNull(revokedApiKey.revokedAt)
+    assert.isNull(disabledUser.disabledAt)
     assert.equal(confirmedRequest.status, 'pending')
     assert.isNull(confirmedRequest.executionToken)
   })
@@ -1192,7 +1190,7 @@ test.group('AI agent confirmations', (group) => {
     })
     await user.related('roles').sync([superAdminRole.id])
     const token = await User.accessTokens.create(user)
-    const { apiKey, confirmation, conversation } = await createConfirmation(user)
+    const { target, confirmation, conversation } = await createConfirmation(user)
     const endpoint = `/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${confirmation.id}/confirm`
 
     const [first, second] = await Promise.all([
@@ -1201,11 +1199,11 @@ test.group('AI agent confirmations', (group) => {
     ])
 
     assert.sameMembers([first.status(), second.status()], [200, 409])
-    const revokedApiKey = await ApiKey.findOrFail(apiKey.id)
-    assert.isNotNull(revokedApiKey.revokedAt)
+    const disabledUser = await User.findOrFail(target.id)
+    assert.isNotNull(disabledUser.disabledAt)
     const auditEvents = await AuditLog.query()
-      .where('action', 'api_key.revoked')
-      .where('target_id', apiKey.id)
+      .where('action', 'user.disabled')
+      .where('target_id', target.id)
     assert.equal(auditEvents.length, 1)
   })
 
@@ -1269,197 +1267,13 @@ test.group('AI agent confirmations', (group) => {
     response.assertStatus(200)
     const confirmationSummary = response.body().data.confirmations[0]
     assert.equal(confirmationSummary.impact, 'destructive')
-    assert.deepEqual(confirmationSummary.changeSummary, [{ field: 'result', value: 'revoked' }])
+    assert.deepEqual(confirmationSummary.changeSummary, [
+      { field: 'account_status', value: 'disabled' },
+    ])
     assert.notProperty(confirmationSummary, 'payload')
     assert.equal(confirmationSummary.id, confirmation.id)
     assert.isNull(confirmationSummary.targetId)
     assert.isNull(confirmationSummary.presentation.targetLabel)
-  })
-
-  test('does not create an API Key deletion proposal without the delete permission', async ({
-    assert,
-  }) => {
-    const user = await User.create({
-      fullName: 'Deletion proposal reader',
-      email: `deletion-proposal-reader-${Date.now()}@example.com`,
-      password: generateInitialPassword(),
-    })
-    const conversation = await AiChatConversation.create({
-      userId: user.id,
-      title: 'Delete key without RBAC',
-    })
-    const error = await proposeAiAgentAction({
-      action: 'delete_api_key',
-      actionInput: { apiKeyId: 1 },
-      conversationId: conversation.id,
-      userId: user.id,
-      agentRunId: crypto.randomUUID(),
-    }).catch((caught: unknown) => caught)
-
-    assert.instanceOf(error, AiAgentConfirmationError)
-    assert.equal((error as AiAgentConfirmationError).status, 403)
-    assert.isNull(await AiAgentConfirmation.query().where('requested_by_user_id', user.id).first())
-  })
-
-  test('confirms deleting a revoked API Key for an authorized conversation owner', async ({
-    client,
-    assert,
-  }) => {
-    const user = await User.create({
-      fullName: 'Deletion confirmation admin',
-      email: `deletion-confirmation-${Date.now()}@example.com`,
-      password: generateInitialPassword(),
-    })
-    const superAdminRole = await Role.findByOrFail('code', 'super-admin')
-    await user.related('roles').sync([superAdminRole.id])
-    const token = await User.accessTokens.create(user)
-    const conversation = await AiChatConversation.create({
-      userId: user.id,
-      title: 'Revoked key deletion confirmation',
-    })
-    const message = await AiChatMessage.create({
-      conversationId: conversation.id,
-      role: 'assistant',
-      content: 'A deletion confirmation is required.',
-    })
-    const apiKey = await ApiKey.create({
-      name: `Revoked deletion key ${Date.now()}`,
-      prefix: `cd${Date.now()}`,
-      keyHash: `hash-${Date.now()}`,
-      revokedAt: DateTime.now(),
-    })
-    const confirmation = await AiAgentConfirmation.create({
-      conversationId: conversation.id,
-      assistantMessageId: message.id,
-      requestedByUserId: user.id,
-      agentRunId: crypto.randomUUID(),
-      action: 'delete_api_key',
-      targetType: 'api_key',
-      targetId: String(apiKey.id),
-      targetSummary: { name: apiKey.name, prefix: apiKey.prefix },
-      payload: { apiKeyId: apiKey.id },
-      status: 'pending',
-      expiresAt: DateTime.now().plus({ minutes: 5 }),
-    })
-    const response = await client
-      .post(
-        `/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${confirmation.id}/confirm`
-      )
-      .bearerToken(token.value!.release())
-
-    response.assertStatus(200)
-    assert.isNull(await ApiKey.find(apiKey.id))
-    const confirmedRequest = await AiAgentConfirmation.findOrFail(confirmation.id)
-    assert.equal(confirmedRequest.status, 'confirmed')
-    assert.exists(
-      await AuditLog.query()
-        .where('action', 'api_key.deleted')
-        .where('target_id', String(apiKey.id))
-        .first()
-    )
-  })
-
-  test('cancels an API Key creation proposal without creating the key', async ({
-    client,
-    assert,
-  }) => {
-    const user = await User.create({
-      fullName: 'Confirmation cancellation user',
-      email: `confirmation-cancel-${Date.now()}@example.com`,
-      password: generateInitialPassword(),
-    })
-    const token = await User.accessTokens.create(user)
-    const otherUser = await User.create({
-      fullName: 'Other confirmation owner',
-      email: `confirmation-cancel-other-${Date.now()}@example.com`,
-      password: generateInitialPassword(),
-    })
-    const otherToken = await User.accessTokens.create(otherUser)
-    const conversation = await AiChatConversation.create({
-      userId: user.id,
-      title: 'Cancel API Key creation',
-    })
-    const message = await AiChatMessage.create({
-      conversationId: conversation.id,
-      role: 'assistant',
-      content: 'A confirmation is required.',
-      runtimeDetails: [
-        {
-          kind: 'tool',
-          name: 'create_api_key',
-          state: 'done',
-          callId: 'create-api-key-call',
-          phase: 'awaiting_confirmation',
-          detail: { action: 'create_api_key' },
-        },
-      ],
-    })
-    const name = `Browser-qa-cancelled-${Date.now()}`
-    const confirmation = await AiAgentConfirmation.create({
-      conversationId: conversation.id,
-      assistantMessageId: message.id,
-      requestedByUserId: user.id,
-      agentRunId: crypto.randomUUID(),
-      action: 'create_api_key',
-      targetType: 'api_key',
-      targetId: null,
-      targetSummary: { name },
-      payload: { name, expiresAt: null },
-      status: 'pending',
-      expiresAt: DateTime.now().plus({ minutes: 5 }),
-    })
-    message.runtimeDetails = [
-      {
-        kind: 'tool',
-        name: 'create_api_key',
-        state: 'done',
-        callId: 'create-api-key-call',
-        phase: 'awaiting_confirmation',
-        detail: { action: confirmation.action, confirmationId: confirmation.id },
-      },
-    ]
-    await message.save()
-    const path = `/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${confirmation.id}/cancel`
-
-    const denied = await client.post(path).bearerToken(otherToken.value!.release())
-    denied.assertStatus(404)
-    const pendingProposal = await AiAgentConfirmation.findOrFail(confirmation.id)
-    assert.equal(pendingProposal.status, 'pending')
-
-    const response = await client.post(path).bearerToken(token.value!.release())
-    response.assertStatus(200)
-    const responseData = response.body() as {
-      data: { presentation: { summary: string } }
-    }
-    assert.equal(responseData.data.presentation.summary, '操作已取消，未执行。')
-    const cancelledProposal = await AiAgentConfirmation.findOrFail(confirmation.id)
-    assert.equal(cancelledProposal.status, 'cancelled')
-    assert.isNull(await ApiKey.query().where('name', name).first())
-    const cancelledMessage = await AiChatMessage.findOrFail(message.id)
-    assert.lengthOf(cancelledMessage.runtimeDetails, 1)
-    assert.deepInclude(cancelledMessage.runtimeDetails[0], {
-      kind: 'tool',
-      phase: 'cancelled',
-      callId: 'create-api-key-call',
-    })
-    const cancellationAudit = await AuditLog.query()
-      .where('action', 'agent.proposal_cancelled')
-      .where('target_type', 'api_key')
-      .whereRaw("metadata->>'confirmationId' = ?", [String(confirmation.id)])
-      .first()
-    assert.exists(cancellationAudit)
-    assert.deepInclude(cancellationAudit!.metadata, {
-      confirmationId: confirmation.id,
-      source: 'api',
-    })
-
-    const confirmAfterCancel = await client
-      .post(
-        `/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${confirmation.id}/confirm`
-      )
-      .bearerToken(token.value!.release())
-    confirmAfterCancel.assertStatus(409)
-    assert.isNull(await ApiKey.query().where('name', name).first())
   })
 
   test('streams cancellation status and the updated assistant message', async ({
@@ -1529,29 +1343,6 @@ test.group('AI agent confirmations', (group) => {
     assert.lengthOf(done.confirmations, 0)
   })
 
-  test('does not create an API Key revocation proposal without RBAC grants', async ({ assert }) => {
-    const user = await User.create({
-      fullName: 'Proposal reader',
-      email: `proposal-reader-${Date.now()}@example.com`,
-      password: generateInitialPassword(),
-    })
-    const conversation = await AiChatConversation.create({
-      userId: user.id,
-      title: 'Revoke key without RBAC',
-    })
-    const error = await proposeAiAgentAction({
-      action: 'revoke_api_key',
-      actionInput: { apiKeyId: 1 },
-      conversationId: conversation.id,
-      userId: user.id,
-      agentRunId: crypto.randomUUID(),
-    }).catch((caught: unknown) => caught)
-
-    assert.instanceOf(error, AiAgentConfirmationError)
-    assert.equal((error as AiAgentConfirmationError).status, 403)
-    assert.isNull(await AiAgentConfirmation.query().where('requested_by_user_id', user.id).first())
-  })
-
   test('audits when a user tries to confirm an already-expired proposal', async ({
     client,
     assert,
@@ -1564,7 +1355,7 @@ test.group('AI agent confirmations', (group) => {
     })
     await user.related('roles').sync([superAdminRole.id])
     const token = await User.accessTokens.create(user)
-    const { apiKey, confirmation, conversation } = await createConfirmation(user)
+    const { target, confirmation, conversation } = await createConfirmation(user)
     await AiAgentConfirmation.query()
       .where('id', confirmation.id)
       .update({
@@ -1583,7 +1374,7 @@ test.group('AI agent confirmations', (group) => {
     assert.exists(
       await AuditLog.query()
         .where('action', 'agent.proposal_expired')
-        .where('target_id', String(apiKey.id))
+        .where('target_id', String(target.id))
         .first()
     )
   })
@@ -1602,21 +1393,21 @@ test.group('AI agent confirmations', (group) => {
       userId: user.id,
       title: 'Orphan run',
     })
-    const apiKey = await ApiKey.create({
-      name: `Orphan key ${Date.now()}`,
-      prefix: `o${Date.now()}`,
-      keyHash: `hash-${Date.now()}`,
+    const target = await User.create({
+      fullName: 'Target',
+      email: crypto.randomUUID() + '@example.com',
+      password: generateInitialPassword(),
     })
     const agentRunId = crypto.randomUUID()
     await AiAgentConfirmation.create({
       conversationId: conversation.id,
       requestedByUserId: user.id,
       agentRunId,
-      action: 'revoke_api_key',
-      targetType: 'api_key',
-      targetId: String(apiKey.id),
-      targetSummary: { name: apiKey.name },
-      payload: { apiKeyId: apiKey.id },
+      action: 'disable_user',
+      targetType: 'user',
+      targetId: String(target.id),
+      targetSummary: { name: target.fullName },
+      payload: { userId: target.id },
       status: 'pending',
       expiresAt: DateTime.now().plus({ minutes: 5 }),
     })
@@ -1639,7 +1430,7 @@ test.group('AI agent confirmations', (group) => {
     assert.exists(
       await AuditLog.query()
         .where('action', 'agent.proposal_failed')
-        .where('target_id', String(apiKey.id))
+        .where('target_id', String(target.id))
         .first()
     )
   })

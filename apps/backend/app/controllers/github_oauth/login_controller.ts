@@ -5,7 +5,7 @@ import { loginSchemas } from '#controllers/github_oauth/schemas'
 import { isTurnstileEnabled, verifyTurnstileToken } from '#integrations/turnstile'
 import User from '#models/user'
 import { createTwoFactorTempToken } from '#security/two_factor_token'
-import { verifyUserCredentials } from '#security/user_credentials'
+import { issueLoginToken, verifyUserCredentials } from '#security/user_credentials'
 import { recordAuditEvent } from '#services/audit_log'
 import {
   consumeGithubLoginChallenge,
@@ -110,11 +110,11 @@ export default class GithubOauthLoginController {
       })
       return serialize({
         requiresTwoFactor: true,
-        tempToken: createTwoFactorTempToken(user.id),
+        tempToken: createTwoFactorTempToken(user.id, user.passwordChangedAt?.toMillis() ?? null),
         requiresPasswordChange: false,
       })
     }
-    const token = await User.accessTokens.create(user)
+    const token = await issueLoginToken(user)
     await recordAuditEvent(ctx, {
       actorUserId: user.id,
       action: 'auth.login_succeeded',
@@ -157,11 +157,11 @@ export default class GithubOauthLoginController {
     if (user.twoFactorEnabled) {
       return serialize({
         requiresTwoFactor: true,
-        tempToken: createTwoFactorTempToken(user.id),
+        tempToken: createTwoFactorTempToken(user.id, user.passwordChangedAt?.toMillis() ?? null),
         requiresPasswordChange: false,
       })
     }
-    const token = await User.accessTokens.create(user)
+    const token = await issueLoginToken(user)
     return serialize({
       user: UserTransformer.transform(await loadUserAccess(user)),
       token: token.value!.release(),

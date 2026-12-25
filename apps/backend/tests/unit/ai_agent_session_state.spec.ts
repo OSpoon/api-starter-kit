@@ -7,31 +7,27 @@ import {
 } from '#ai/agent'
 
 test.group('agent session state', () => {
-  test('restores legacy message arrays into the versioned Pi session state', ({ assert }) => {
-    assert.deepEqual(
-      restoreAgentSessionState([
-        { role: 'user', content: 'hello', timestamp: 1, sourceMessageId: 10 },
-      ]),
-      {
-        engineId: 'pi',
-        version: 1,
-        messages: [{ role: 'user', content: 'hello', timestamp: 1, sourceMessageId: 10 }],
-      }
-    )
+  test('requires versioned Pi session messages', ({ assert }) => {
+    const messages = [{ role: 'user', content: 'hello', timestamp: 1, sourceMessageId: 10 }]
+    assert.deepEqual(restoreAgentSessionState(messages).messages, [])
+    assert.deepEqual(restoreAgentSessionState({ version: 1, messages }).messages, messages)
   })
 
   test('upserts a complete tool result and redacts sensitive output', ({ assert }) => {
     const state = upsertAgentToolResult(
-      [
-        {
-          role: 'toolResult',
-          toolCallId: 'call-1',
-          toolName: 'search_knowledge',
-          content: [{ type: 'text', text: 'Waiting for confirmation.' }],
-          isError: true,
-          timestamp: 1,
-        },
-      ],
+      {
+        version: 1,
+        messages: [
+          {
+            role: 'toolResult',
+            toolCallId: 'call-1',
+            toolName: 'search_knowledge',
+            content: [{ type: 'text', text: 'Waiting for confirmation.' }],
+            isError: true,
+            timestamp: 1,
+          },
+        ],
+      },
       {
         assistantMessageId: 12,
         toolCallId: 'call-1',
@@ -63,27 +59,30 @@ test.group('agent session state', () => {
     assert,
   }) => {
     const state = createFinalResponseState(
-      [
-        { role: 'user', content: 'check disk', timestamp: 1, sourceMessageId: 42 },
-        {
-          role: 'assistant',
-          content: [{ type: 'toolCall', id: 'call-1', name: 'get_disk_info', arguments: {} }],
-          timestamp: 2,
-        },
-        {
-          role: 'toolResult',
-          toolCallId: 'call-1',
-          toolName: 'get_disk_info',
-          content: [{ type: 'text', text: 'available: 72 GiB' }],
-          isError: false,
-          timestamp: 3,
-        },
-        {
-          role: 'assistant',
-          content: [{ type: 'text', text: 'Intermediate draft.' }],
-          timestamp: 4,
-        },
-      ],
+      {
+        version: 1,
+        messages: [
+          { role: 'user', content: 'check disk', timestamp: 1, sourceMessageId: 42 },
+          {
+            role: 'assistant',
+            content: [{ type: 'toolCall', id: 'call-1', name: 'get_disk_info', arguments: {} }],
+            timestamp: 2,
+          },
+          {
+            role: 'toolResult',
+            toolCallId: 'call-1',
+            toolName: 'get_disk_info',
+            content: [{ type: 'text', text: 'available: 72 GiB' }],
+            isError: false,
+            timestamp: 3,
+          },
+          {
+            role: 'assistant',
+            content: [{ type: 'text', text: 'Intermediate draft.' }],
+            timestamp: 4,
+          },
+        ],
+      },
       42
     )
 

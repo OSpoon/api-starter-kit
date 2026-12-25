@@ -82,19 +82,8 @@ export function startAiChatSseKeepalive(response: HttpContext['response']) {
   return () => clearInterval(handle)
 }
 
-const MANAGED_ACTION_TOOL_ACTIONS: Record<string, string> = {
-  create_api_key: 'create_api_key',
-  revoke_api_key: 'revoke_api_key',
-  delete_api_key: 'delete_api_key',
-}
-
 function isManagedActionTool(name: string) {
-  return (
-    name === 'system_management_change' ||
-    name === 'create_api_key' ||
-    name === 'revoke_api_key' ||
-    name === 'delete_api_key'
-  )
+  return name === 'system_management_change'
 }
 
 function getManagedAction(name: string, input: unknown) {
@@ -102,7 +91,7 @@ function getManagedAction(name: string, input: unknown) {
     if (isJsonRecord(input) && typeof input.action === 'string') return input.action
     return null
   }
-  return MANAGED_ACTION_TOOL_ACTIONS[name] ?? null
+  return null
 }
 
 function resolveTargetLabel(summary: Record<string, unknown> | null) {
@@ -215,9 +204,6 @@ function getGenericToolOutputPreview(output: unknown): string | undefined {
 function getSkillToolInputPreview(name: string, input: unknown) {
   if (!input || typeof input !== 'object') return undefined
   const values = input as Record<string, unknown>
-  if (name === 'load_agent_skill' && typeof values.code === 'string') {
-    return `技能：${values.code}\n资源：${typeof values.resourcePath === 'string' ? values.resourcePath : 'SKILL.md'}`
-  }
   if (name === 'bash' && typeof values.code === 'string') {
     return `技能：${values.code}\n脚本：${typeof values.scriptPath === 'string' ? values.scriptPath : '未知'}\n参数数：${Array.isArray(values.args) ? values.args.length : 0}`
   }

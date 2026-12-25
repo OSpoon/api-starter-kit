@@ -1,5 +1,7 @@
 # AI 助手架构
 
+Pi 会话状态使用包含 version 和 messages 的版本化对象。聊天历史独立持久化，恢复上下文时只读取当前版本。
+
 本文描述 backend AI runtime 的主要边界和数据流。用户可用能力见[AI 助手能力](ai-assistant-capabilities.md)；提示词与工具描述的源码位置见下文。具体 API schema 以 OpenAPI 为准。
 
 ## 运行时分层

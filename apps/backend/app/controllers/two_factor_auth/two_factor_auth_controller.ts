@@ -132,12 +132,15 @@ export default class TwoFactorAuthController {
       return response.unauthorized({ message: '会话已过期，请重新登录' })
     }
 
-    const user = await db.transaction(async (trx) => {
+    const login = await db.transaction(async (trx) => {
       const candidate = await User.query({ client: trx })
         .where('id', pending.userId)
         .forUpdate()
         .first()
       if (!candidate || candidate.disabledAt || !candidate.twoFactorEnabled) return null
+      if (candidate.lockedUntil && candidate.lockedUntil.toMillis() > Date.now()) return null
+      if ((candidate.passwordChangedAt?.toMillis() ?? null) !== pending.passwordChangedAt)
+        return null
       if (!candidate.twoFactorSecret) throw new Error('Enabled 2FA secret is missing')
       const secret = decryptTwoFactorSecret(candidate.twoFactorSecret)
       if (!secret) throw new Error('Enabled 2FA secret is missing')
@@ -164,10 +167,14 @@ export default class TwoFactorAuthController {
         }
       }
 
-      return valid ? candidate : null
+      if (!valid) return null
+      candidate.failedLoginAttempts = 0
+      candidate.lockedUntil = null
+      await candidate.save()
+      return { user: candidate, token: await candidate.issueToken(trx) }
     })
 
-    if (!user) {
+    if (!login) {
       await recordAuditEvent(ctx, {
         actorUserId: null,
         actorType: 'anonymous',
@@ -180,7 +187,7 @@ export default class TwoFactorAuthController {
       return response.unauthorized({ message: '验证码无效' })
     }
 
-    const token = await User.accessTokens.create(user)
+    const { user, token } = login
     await recordAuditEvent(ctx, {
       actorUserId: user.id,
       action: 'auth.login_succeeded',

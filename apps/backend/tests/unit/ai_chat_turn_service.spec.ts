@@ -34,8 +34,8 @@ test.group('AI chat terminal tool response', () => {
   test('does not put a recoverable managed action error in the reply body', ({ assert }) => {
     assert.isNull(
       getTerminalToolAssistantContent(
-        { kind: 'action_error', message: '该 API Key 已被吊销，请改用删除操作' },
-        'revoke_api_key'
+        { kind: 'action_error', message: '用户已被禁用' },
+        'system_management_change'
       )
     )
   })

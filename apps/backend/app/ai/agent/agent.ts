@@ -124,7 +124,6 @@ export type AgentEvent =
   | { type: 'task_plan_updated'; steps: Array<Record<string, unknown>> }
 
 export type AgentSessionState = {
-  engineId: string
   version: 1
   messages: AgentSessionMessage[]
 }

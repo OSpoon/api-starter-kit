@@ -7,7 +7,7 @@ import { accessTokensSchemas } from '#controllers/access_tokens/schemas'
 import { isTurnstileEnabled, verifyTurnstileToken } from '#integrations/turnstile'
 import User from '#models/user'
 import { createTwoFactorTempToken } from '#security/two_factor_token'
-import { verifyUserCredentials } from '#security/user_credentials'
+import { issueLoginToken, verifyUserCredentials } from '#security/user_credentials'
 import { recordAuditEvent } from '#services/audit_log'
 import { loadUserAccess } from '#services/user_access'
 import UserTransformer from '#transformers/user_transformer'
@@ -81,18 +81,21 @@ export default class AccessTokensController {
     const user = await verifyUserCredentials(email, password)
     if (!user) {
       if (userRecord) {
-        const nextAttempts = (userRecord.failedLoginAttempts ?? 0) + 1
-        const lockedUntil =
-          nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS
-            ? DateTime.now().plus({ minutes: LOCKOUT_DURATION_MINUTES }).toSQL()
-            : null
-        await db
-          .from('users')
-          .where('id', userRecord.id)
-          .update({
-            failed_login_attempts: nextAttempts,
-            ...(lockedUntil ? { locked_until: lockedUntil } : {}),
-          })
+        await db.transaction(async (trx) => {
+          const current = await User.query({ client: trx })
+            .where('id', userRecord.id)
+            .forUpdate()
+            .first()
+          if (!current || current.password !== userRecord.password || current.disabledAt) return
+          const now = DateTime.now()
+          if (current.lockedUntil && current.lockedUntil > now) return
+          current.failedLoginAttempts = current.lockedUntil ? 1 : current.failedLoginAttempts + 1
+          current.lockedUntil =
+            current.failedLoginAttempts >= MAX_FAILED_LOGIN_ATTEMPTS
+              ? now.plus({ minutes: LOCKOUT_DURATION_MINUTES })
+              : null
+          await current.save()
+        })
       }
 
       await recordAuditEvent(ctx, {
@@ -105,13 +108,6 @@ export default class AccessTokensController {
         reasonCode: 'invalid_credentials',
       })
       throw INVALID_CREDENTIALS
-    }
-
-    if (user.failedLoginAttempts > 0 || user.lockedUntil) {
-      await db.from('users').where('id', user.id).update({
-        failed_login_attempts: 0,
-        locked_until: null,
-      })
     }
 
     let requiresPasswordChange = false
@@ -134,12 +130,12 @@ export default class AccessTokensController {
       })
       return serialize({
         requiresTwoFactor: true,
-        tempToken: createTwoFactorTempToken(user.id),
+        tempToken: createTwoFactorTempToken(user.id, user.passwordChangedAt?.toMillis() ?? null),
         requiresPasswordChange,
       })
     }
 
-    const token = await User.accessTokens.create(user)
+    const token = await issueLoginToken(user)
     await recordAuditEvent(ctx, {
       actorUserId: user.id,
       action: 'auth.login_succeeded',

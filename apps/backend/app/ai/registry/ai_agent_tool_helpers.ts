@@ -119,10 +119,7 @@ export function createAiAgentToolSupport(input: AiAgentToolContext) {
   ) => {
     throwIfAborted()
     await assertToolMode(toolName, 'direct')
-    if (
-      ['create_api_key', 'create_user', 'reset_user_password'].includes(action) &&
-      !input.onCredentialDisclosure
-    ) {
+    if (['create_user', 'reset_user_password'].includes(action) && !input.onCredentialDisclosure) {
       throw new Error('一次性凭据安全消息通道不可用，操作未执行')
     }
     if (!input.auditContext) throw new Error('缺少 Agent 审计上下文')

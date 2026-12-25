@@ -170,13 +170,14 @@ test.group('auth api', (group) => {
       password,
     })
 
-    for (let index = 0; index < 5; index += 1) {
-      const failed = await client.post('/api/v1/auth/login').json({
-        email,
-        password: 'wrong-password',
+    await Promise.all(
+      Array.from({ length: 5 }, async () => {
+        const failed = await client
+          .post('/api/v1/auth/login')
+          .json({ email, password: 'wrong-password' })
+        failed.assertStatus(401)
       })
-      failed.assertStatus(401)
-    }
+    )
 
     const failedUser = await User.findByOrFail('email', email)
     assert.equal(failedUser.failedLoginAttempts, 5)

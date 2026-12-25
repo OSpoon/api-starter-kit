@@ -86,7 +86,7 @@ test.group('AI agent skill service', (group) => {
     )
     await assert.rejects(
       () => runAiAgentSkillCommand('summarize', 'references/region-policy.json', [], workspace),
-      /类型不受支持.*load_agent_skill.*resourcePath/
+      /类型不受支持.*read/
     )
     await assert.rejects(
       () => loadAiAgentSkill('summarize', 'system-info.md', workspace),

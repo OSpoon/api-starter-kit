@@ -55,14 +55,9 @@ function copySafeMessage(message: AgentSessionMessage): AgentSessionMessage {
 
 export function restoreAgentSessionState(
   value: unknown,
-  coveredThroughMessageId?: number | null,
-  legacyEngineId = 'pi'
+  coveredThroughMessageId?: number | null
 ): AgentSessionState {
-  const engineId =
-    isRecord(value) && value.version === 1 && typeof value.engineId === 'string'
-      ? value.engineId
-      : legacyEngineId
-  const rawMessages = Array.isArray(value) ? value : isRecord(value) ? value.messages : undefined
+  const rawMessages = isRecord(value) && value.version === 1 ? value.messages : undefined
   const messages = Array.isArray(rawMessages)
     ? rawMessages.filter(isSessionMessage).filter((message) => {
         if (message.isContextSummary) return false
@@ -72,7 +67,7 @@ export function restoreAgentSessionState(
         return true
       })
     : []
-  return { engineId, version: 1, messages }
+  return { version: 1, messages }
 }
 
 export function upsertAgentToolResult(

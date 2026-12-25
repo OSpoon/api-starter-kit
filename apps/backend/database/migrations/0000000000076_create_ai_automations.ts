@@ -1,6 +1,10 @@
 import { BaseSchema } from '@adonisjs/lucid/schema'
 
-import { permissionCatalog } from '#services/permission_catalog'
+const permissionCatalog = [
+  { code: 'ai-automations:read', name: '查看自动化任务', groupName: 'Agent管理' },
+  { code: 'ai-automations:manage', name: '管理自动化任务', groupName: 'Agent管理' },
+  { code: 'ai-automations:run', name: '运行自动化任务', groupName: 'Agent管理' },
+]
 
 export default class extends BaseSchema {
   async up() {
@@ -62,11 +66,8 @@ export default class extends BaseSchema {
       table.unique(['automation_run_id'])
     })
 
-    const permissions = permissionCatalog.filter(({ code }) =>
-      ['ai-automations:read', 'ai-automations:manage', 'ai-automations:run'].includes(code)
-    )
     const now = new Date()
-    for (const permission of permissions) {
+    for (const permission of permissionCatalog) {
       await this.db
         .table('permissions')
         .insert({
@@ -90,7 +91,7 @@ export default class extends BaseSchema {
       .from('permissions')
       .whereIn(
         'code',
-        permissions.map(({ code }) => code)
+        permissionCatalog.map(({ code }) => code)
       )
       .select('id')
     if (roles.length) {

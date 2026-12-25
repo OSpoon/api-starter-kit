@@ -466,9 +466,7 @@ export async function cancelAiChatConfirmationAndUpdateMessage(input: {
         'Completed tool results could not be summarized after cancellation'
       )
       const fallback = '操作已取消，之前完成的结果暂时无法整理。请先核对结果，再继续。'
-      const visibleContent = assistantMessage.content
-        .replaceAll('此操作需要确认，请在确认卡片中确认后继续。', '')
-        .trim()
+      const visibleContent = assistantMessage.content.trim()
       const replyDelta = visibleContent ? `\n\n${fallback}` : fallback
       assistantMessage.content = visibleContent ? `${visibleContent}\n\n${fallback}` : fallback
       await assistantMessage.save()
@@ -484,9 +482,7 @@ export async function cancelAiChatConfirmationAndUpdateMessage(input: {
   }
 
   const reply = confirmation.presentation.summary
-  const visibleContent = assistantMessage.content
-    .replaceAll('此操作需要确认，请在确认卡片中确认后继续。', '')
-    .trim()
+  const visibleContent = assistantMessage.content.trim()
   const replyDelta = visibleContent ? `\n\n${reply}` : reply
   assistantMessage.content = visibleContent ? `${visibleContent}\n\n${reply}` : reply
   await assistantMessage.save()

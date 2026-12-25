@@ -1,23 +1,15 @@
 import { BaseSchema } from '@adonisjs/lucid/schema'
 
-import { permissionCatalog } from '#services/permission_catalog'
+const permissionCatalog = [
+  { code: 'agent-config:read', name: '查看 Agent 配置', groupName: 'Agent管理' },
+  { code: 'agent-config:update', name: '管理 Agent 配置', groupName: 'Agent管理' },
+]
 
 export default class extends BaseSchema {
   async up() {
     this.schema.createTable('ai_agent_configurations', (table) => {
       table.integer('id').primary()
       table.jsonb('enabled_tools').notNullable().defaultTo('[]')
-      table.timestamp('created_at', { useTz: true }).notNullable()
-      table.timestamp('updated_at', { useTz: true }).notNullable()
-    })
-
-    this.schema.createTable('ai_agent_skills', (table) => {
-      table.bigIncrements('id')
-      table.string('code', 64).notNullable().unique()
-      table.string('name', 128).notNullable()
-      table.string('description', 1024).notNullable()
-      table.text('instructions').notNullable()
-      table.boolean('enabled').notNullable().defaultTo(true)
       table.timestamp('created_at', { useTz: true }).notNullable()
       table.timestamp('updated_at', { useTz: true }).notNullable()
     })
@@ -34,11 +26,8 @@ export default class extends BaseSchema {
     })
 
     const now = new Date()
-    const permissions = permissionCatalog.filter(({ code }) =>
-      ['agent-config:read', 'agent-config:update', 'agent-mcp:execute'].includes(code)
-    )
 
-    for (const permission of permissions) {
+    for (const permission of permissionCatalog) {
       await this.db
         .table('permissions')
         .insert({
@@ -66,7 +55,7 @@ export default class extends BaseSchema {
       .from('permissions')
       .whereIn(
         'code',
-        permissions.map(({ code }) => code)
+        permissionCatalog.map(({ code }) => code)
       )
       .select('id')
 
@@ -86,7 +75,7 @@ export default class extends BaseSchema {
   async down() {
     const permissions = await this.db
       .from('permissions')
-      .whereIn('code', ['agent-config:read', 'agent-config:update', 'agent-mcp:execute'])
+      .whereIn('code', ['agent-config:read', 'agent-config:update'])
       .select('id')
     const permissionIds = permissions.map(({ id }) => id)
     if (permissionIds.length) {
@@ -95,7 +84,6 @@ export default class extends BaseSchema {
     }
 
     this.schema.dropTable('ai_agent_mcp_servers')
-    this.schema.dropTable('ai_agent_skills')
     this.schema.dropTable('ai_agent_configurations')
   }
 }

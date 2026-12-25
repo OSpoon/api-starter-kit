@@ -14,7 +14,6 @@ import { AiAgentPermissionDeniedError } from '#ai/core/ai_agent_authorization'
 import { sanitizeAiAgentToolErrorMessage } from '#ai/core/ai_agent_tool_errors'
 import AiAgentConfirmation from '#models/ai_agent_confirmation'
 import AiChatMessage, { type AiChatRuntimeDetail } from '#models/ai_chat_message'
-import ApiKey from '#models/api_key'
 import { recordAuditEvent } from '#services/audit_log'
 
 const confirmationLifetimeMinutes = 5
@@ -177,9 +176,6 @@ async function appendConfirmationRuntimeDetail(
 }
 
 const actionTitles: Record<string, string> = {
-  revoke_api_key: '确认吊销 API Key',
-  delete_api_key: '确认删除 API Key',
-  create_api_key: '确认创建 API Key',
   reset_user_password: '确认重置用户密码',
   create_user: '确认创建用户',
   disable_user: '确认停用用户',
@@ -227,7 +223,6 @@ function getChangeLabel(field: string) {
 }
 function getChangeValue(value: string, status: AiAgentConfirmation['status']) {
   const operations: Record<string, string> = {
-    revoked: '吊销',
     permanently_deleted: '永久删除',
     disabled: '停用',
     enabled: '启用',
@@ -410,16 +405,6 @@ export async function getAiAgentActionResultMessage(input: {
     return '操作已执行，但状态查询未确认完成，请稍后刷新并检查操作记录。'
   }
 
-  if (confirmation.action === 'create_api_key') {
-    const apiKeyId =
-      input.result && 'apiKeyId' in input.result ? Number(input.result.apiKeyId) : Number.NaN
-    const apiKey = Number.isSafeInteger(apiKeyId) ? await ApiKey.find(apiKeyId) : null
-    if (apiKey) {
-      return `API Key 已创建成功。名称：${apiKey.name}；前缀：${apiKey.prefix}；有效期：${apiKey.expiresAt ? apiKey.expiresAt.toFormat('yyyy-MM-dd HH:mm') : '长期'}；创建时间：${apiKey.createdAt.toFormat('yyyy-MM-dd HH:mm')}。可在 API 密钥菜单中查看。`
-    }
-    return 'API Key 已执行创建，但查询不到刚创建的记录，请刷新 API 密钥菜单确认。'
-  }
-
   if (confirmation.action === 'call_builtin_tool') {
     const toolName = input.result?.agentToolName
     const toolResult = input.result?.agentToolResult
@@ -450,8 +435,6 @@ export async function getAiAgentActionResultMessage(input: {
   )
   const targetLabel = target ? `「${target}」` : ''
   const completedActions: Record<string, string> = {
-    revoke_api_key: `API Key${targetLabel}已吊销`,
-    delete_api_key: `API Key${targetLabel}已永久删除`,
     disable_user: `用户 ${targetLabel}已禁用`,
     enable_user: `用户 ${targetLabel}已启用`,
     update_user: `用户 ${targetLabel}的信息已更新`,

@@ -4,9 +4,6 @@ import { z } from 'zod'
 import type AiAgentConfirmation from '#models/ai_agent_confirmation'
 
 export const aiAgentActionNames = [
-  'revoke_api_key',
-  'delete_api_key',
-  'create_api_key',
   'reset_user_password',
   'create_user',
   'disable_user',
@@ -73,7 +70,6 @@ export type AiAgentActionDefinition = {
 
 export type AiAgentActionImplementation = Omit<AiAgentActionDefinition, 'impact' | 'summarize'>
 
-// API Key actions remain registered to finish pending legacy confirmations.
 export const aiAgentChangeSchema = z.object({
   action: z.enum(genericProposalActionNames),
   input: z
@@ -87,28 +83,3 @@ export const channelAiAgentChangeSchema = z.object({
     .record(z.unknown())
     .refine((value) => Object.keys(value).length > 0, '受控操作缺少必要参数'),
 })
-
-// Shared schema for legacy API Key confirmations.
-export const aiApiKeyChangeSchema = z.preprocess(
-  (value) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return value
-    const directInput = value as Record<string, unknown>
-    const nested =
-      directInput.input &&
-      typeof directInput.input === 'object' &&
-      !Array.isArray(directInput.input)
-        ? (directInput.input as Record<string, unknown>)
-        : {}
-    return { ...nested, ...directInput }
-  },
-  z
-    .union([
-      z.object({ apiKeyId: z.coerce.number().int().positive() }).passthrough(),
-      z.object({ id: z.coerce.number().int().positive() }).passthrough(),
-      z.object({ name: z.string().trim().min(1).max(120) }).passthrough(),
-    ])
-    .refine((input) => {
-      const target = input as Record<string, unknown>
-      return ['apiKeyId', 'id', 'name'].filter((key) => target[key] !== undefined).length === 1
-    }, '请将 API Key 的正整数 ID 或精确名称作为工具参数传入（二选一）')
-)
