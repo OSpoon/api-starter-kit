@@ -11,6 +11,17 @@ export async function isSuperAdmin(user: User) {
   )
 }
 
+export async function isSuperAdminUserId(userId: number) {
+  return Boolean(
+    await User.query()
+      .where('id', userId)
+      .whereNull('disabled_at')
+      .whereHas('roles', (roles) => roles.where('code', superAdminCode))
+      .select('id')
+      .first()
+  )
+}
+
 export async function lockSuperAdminRole(client: TransactionClientContract) {
   return Role.query({ client }).where('code', superAdminCode).forUpdate().firstOrFail()
 }

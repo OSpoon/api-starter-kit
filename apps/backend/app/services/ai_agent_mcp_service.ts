@@ -23,6 +23,7 @@ import {
   getAiAgentMcpServer,
 } from '#services/ai_agent_mcp_configuration_service'
 import { recordAuditEvent } from '#services/audit_log'
+import { isSuperAdminUserId } from '#services/super_admin_access'
 
 export type { AiAgentMcpResultSummary } from '#ai/agent/mcp/mcp_result_content'
 export { summarizeAiAgentMcpResult, toAiAgentMcpLlmContent } from '#ai/agent/mcp/mcp_result_content'
@@ -152,6 +153,23 @@ export async function callConfiguredAiAgentMcpTool(input: {
   const startedAt = performance.now()
   let server: AiAgentMcpServer | undefined
   try {
+    if (!(await isSuperAdminUserId(input.userId))) {
+      await recordAuditEvent(input.auditContext, {
+        actorUserId: input.userId,
+        source: 'ai_agent',
+        outcome: 'denied',
+        reasonCode: 'mcp_forbidden',
+        action: 'agent.mcp_tool_denied',
+        targetType: 'mcp_server_tool',
+        targetId: `${input.serverId}:${input.toolName}`,
+        metadata: {
+          serverId: input.serverId,
+          toolName: input.toolName,
+          durationMs: Math.round(performance.now() - startedAt),
+        },
+      })
+      throw new Error('仅超级管理员可调用 MCP 工具')
+    }
     server = await getAiAgentMcpServer(input.serverId)
     if (!server.enabled) throw new Error('MCP 服务已停用')
     const result = await invokeMcpTool({
