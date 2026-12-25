@@ -23,7 +23,6 @@ export type AiAgentMcpServerConfiguration = {
     maxDelayMs?: number
     maxRetries?: number
   }
-  toolExecutionModes?: Record<string, 'direct' | 'confirm'>
   enabled: boolean
   updatedAt: string
 }

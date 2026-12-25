@@ -40,10 +40,8 @@ export type AiAgentMcpToolInfo = {
 }
 
 export function resolveAiAgentMcpToolExecutionMode(
-  readOnlyHint: boolean,
-  override?: AiAgentMcpToolExecutionMode
+  readOnlyHint: boolean
 ): AiAgentMcpToolExecutionMode {
-  if (override === 'direct' || override === 'confirm') return override
   return readOnlyHint ? 'direct' : 'confirm'
 }
 
@@ -61,13 +59,7 @@ export async function discoverAiAgentMcpServer(server: AiAgentMcpServer, signal?
   const pooled = await acquireAiAgentMcpClient(server, signal)
   const tools = await pooled.listTools({ signal })
   return {
-    tools: tools.map(normalizeAiAgentMcpTool).map((tool) => ({
-      ...tool,
-      executionMode: resolveAiAgentMcpToolExecutionMode(
-        tool.readOnlyHint,
-        server.toolExecutionModes?.[tool.name]
-      ),
-    })),
+    tools: tools.map(normalizeAiAgentMcpTool),
     capabilities: {
       tools: Boolean(pooled.client.serverCapabilities?.tools),
       resources: Boolean(pooled.client.serverCapabilities?.resources),
@@ -140,10 +132,7 @@ async function invokeMcpTool(input: {
   if (!tool) throw new Error('MCP 服务未提供此工具')
   if (
     input.requireDirectExecution &&
-    resolveAiAgentMcpToolExecutionMode(
-      tool.readOnlyHint,
-      input.server.toolExecutionModes?.[tool.name]
-    ) !== 'direct'
+    resolveAiAgentMcpToolExecutionMode(tool.readOnlyHint) !== 'direct'
   ) {
     throw new Error('MCP 工具当前执行方式要求确认')
   }

@@ -21,6 +21,7 @@ import {
   createWorkflowToolDescriptorLoader,
   prepareWorkflowToolArgs,
 } from '#ai/registry/ai_workflow_tool_adapters'
+import { completeConfiguredAiChat } from '#ai/runtime/ai_agent_runtime'
 import type AiWorkflow from '#models/ai_workflow'
 import type { WorkflowGraph, WorkflowInputField, WorkflowNode } from '#models/ai_workflow'
 import AiWorkflowRun, { type WorkflowTraceEntry } from '#models/ai_workflow_run'
@@ -296,46 +297,22 @@ async function invokeConfiguredLlm(options: LlmInvokeOptions): Promise<LlmInvoke
     throw new Error('未配置聊天模型或 API Key，请在系统设置中完成模型配置后再运行 LLM 节点')
   }
 
-  const baseUrl = (config.chat.baseURL ?? 'https://api.openai.com/v1').replace(/\/+$/, '')
   const defaultTimeout = Math.max(await getAiRequestTimeout(), 120_000)
   const timeoutMs =
     options.timeoutMs && options.timeoutMs > 0
       ? Math.min(Math.max(options.timeoutMs, 3_000), 300_000)
       : defaultTimeout
 
-  const messages: Array<{ role: 'system' | 'user'; content: string }> = []
-  if (options.systemPrompt?.trim()) {
-    messages.push({ role: 'system', content: options.systemPrompt.trim() })
-  }
-  messages.push({ role: 'user', content: options.prompt })
-
-  const body: Record<string, unknown> = {
-    model,
-    messages,
-    max_tokens: config.chat.maxTokens || 2048,
-  }
-  if (
-    typeof options.temperature === 'number' &&
-    !Number.isNaN(options.temperature) &&
-    options.temperature >= 0 &&
-    options.temperature <= 2
-  ) {
-    body.temperature = options.temperature
-  }
-  if (options.responseFormat === 'json') {
-    body.response_format = { type: 'json_object' }
-  }
-
-  let response: Response
   try {
-    response = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
+    return await completeConfiguredAiChat({
+      sessionScope: 'ai-workflow',
+      modelId: model,
+      systemPrompt: options.systemPrompt,
+      prompt: options.prompt,
+      maxTokens: config.chat.maxTokens || 2048,
+      temperature: options.temperature,
+      responseFormat: options.responseFormat,
       signal: combineSignals(options.signal, timeoutMs),
-      body: JSON.stringify(body),
     })
   } catch (error) {
     if (options.signal?.aborted) {
@@ -345,23 +322,6 @@ async function invokeConfiguredLlm(options: LlmInvokeOptions): Promise<LlmInvoke
       throw new Error(`LLM 调用超时（超过 ${Math.round(timeoutMs / 1000)} 秒）`)
     }
     throw error
-  }
-
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '')
-    throw new Error(`LLM 调用失败 (${response.status}): ${errText.slice(0, 200)}`)
-  }
-
-  const json = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>
-    usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number }
-  }
-  const promptTokens = Number(json.usage?.prompt_tokens ?? 0) || 0
-  const completionTokens = Number(json.usage?.completion_tokens ?? 0) || 0
-  const totalTokens = Number(json.usage?.total_tokens ?? promptTokens + completionTokens) || 0
-  return {
-    content: json.choices?.[0]?.message?.content?.trim() ?? '',
-    usage: { promptTokens, completionTokens, totalTokens },
   }
 }
 

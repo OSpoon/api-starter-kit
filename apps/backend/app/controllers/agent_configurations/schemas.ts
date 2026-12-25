@@ -237,31 +237,8 @@ export const skillsSchemas: {
 }
 
 export const toolsSchemas: {
-  updateMcpToolExecutionModeBody: ApiBodySchema
-  updateMcpToolExecutionMode: ApiSchema
   discoverMcpTools: ApiSchema
 } = {
-  updateMcpToolExecutionModeBody: {
-    type: 'object',
-    required: ['toolName', 'mode'],
-    properties: {
-      toolName: {
-        type: 'string',
-        minLength: 1,
-        maxLength: 256,
-        pattern: /^[^\0]+$/.source,
-      },
-      mode: { type: 'string', enum: ['direct', 'confirm'] },
-    },
-  },
-  updateMcpToolExecutionMode: {
-    type: 'object',
-    required: ['toolName', 'mode'],
-    properties: {
-      toolName: { type: 'string' },
-      mode: { type: 'string', enum: ['direct', 'confirm'] },
-    },
-  },
   discoverMcpTools: {
     type: 'object',
     required: ['tools', 'capabilities', 'server'],

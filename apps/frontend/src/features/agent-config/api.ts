@@ -199,8 +199,6 @@ export interface AgentMcpTool {
   executionMode: 'direct' | 'confirm'
 }
 
-export type AgentMcpToolExecutionMode = AgentMcpTool['executionMode']
-
 export interface AgentMcpCapabilities {
   tools: boolean
   resources: boolean
@@ -339,24 +337,6 @@ export async function discoverAgentMcpTools(token: string | null, id: string) {
       capabilities: AgentMcpCapabilities
       server: AgentMcpServer
     }>
-  )
-}
-
-export async function updateAgentMcpToolExecutionMode(
-  token: string | null,
-  id: string,
-  toolName: string,
-  mode: AgentMcpToolExecutionMode
-) {
-  const response = await unwrapTuyau(
-    tuyau.api.agentMcpTools.updateMcpToolExecutionMode({
-      params: { id },
-      body: { toolName, mode },
-      headers: tuyauAuthHeaders(token),
-    })
-  )
-  return readItem(
-    response as unknown as ApiEnvelope<{ toolName: string; mode: AgentMcpToolExecutionMode }>
   )
 }
 

@@ -59,6 +59,34 @@ test.group('AI privacy boundary', () => {
     assert.equal(original.messages[0].details.email, 'person@example.com')
   })
 
+  test('does not mask decimal metrics as phone numbers and tags IPv4 correctly', ({ assert }) => {
+    const privacy = new AiPrivacySession('session-metrics', 'test-key')
+    const prepared = JSON.stringify(
+      privacy.prepareContext({
+        messages: [
+          {
+            role: 'toolResult',
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify({
+                  loadAverage: [2.345678901234568, 1.9876543210987654, 1.5],
+                  host: '192.168.1.10',
+                  phone: '13800138000',
+                }),
+              },
+            ],
+          },
+        ],
+      })
+    )
+
+    assert.include(prepared, '2.345678901234568')
+    assert.include(prepared, '1.9876543210987654')
+    assert.include(prepared, '{{IP_ADDRESS_')
+    assert.include(prepared, '{{PHONE_')
+  })
+
   test('uses session-scoped stable placeholders and restores only known PII', ({ assert }) => {
     const first = new AiPrivacySession('session-1', 'test-key')
     const sameScope = new AiPrivacySession('session-1', 'test-key')

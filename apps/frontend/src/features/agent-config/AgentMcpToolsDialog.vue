@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
+import { Badge, badgeToneClass } from '@api-starter-kit/ui/badge'
 import DataTable from '@api-starter-kit/ui/common/DataTable.vue'
 import DataTableFacetFilter from '@api-starter-kit/ui/common/DataTableFacetFilter.vue'
 import DataTableTextFilter from '@api-starter-kit/ui/common/DataTableTextFilter.vue'
@@ -10,23 +10,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@api-starter-kit/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@api-starter-kit/ui/select'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { h } from 'vue'
-import { toast } from 'vue-sonner'
 
 import {
   type AgentMcpCapabilities,
   type AgentMcpServer,
   type AgentMcpTool,
-  type AgentMcpToolExecutionMode,
-  updateAgentMcpToolExecutionMode,
 } from '@/features/agent-config/api'
 
 const props = defineProps<{
@@ -38,21 +28,17 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   'update:open': [value: boolean]
-  'tool-execution-mode-updated': [toolName: string, mode: AgentMcpToolExecutionMode]
 }>()
 const { t } = useI18n()
-const auth = useAuthStore()
 const search = ref('')
 const executionFilter = ref<string[]>([])
-const localTools = ref([...props.tools])
-const updatingToolNames = ref<string[]>([])
 const executionOptions = computed(() => [
   { value: 'direct', label: t('agent_config.mcp_execution_direct') },
   { value: 'confirm', label: t('agent_config.mcp_execution_confirm') },
 ])
 const filteredTools = computed(() => {
   const query = search.value.trim().toLocaleLowerCase()
-  return localTools.value.filter((tool) => {
+  return props.tools.filter((tool) => {
     const execution = tool.executionMode
     const matchesSearch =
       !query ||
@@ -70,35 +56,8 @@ watch(
   () => {
     search.value = ''
     executionFilter.value = []
-    localTools.value = [...props.tools]
   }
 )
-
-watch(
-  () => props.tools,
-  (tools) => {
-    localTools.value = [...tools]
-  }
-)
-
-async function saveExecutionMode(tool: AgentMcpTool, mode: AgentMcpToolExecutionMode) {
-  if (!props.server || mode === tool.executionMode) return
-  updatingToolNames.value = [...updatingToolNames.value, tool.name]
-  try {
-    await updateAgentMcpToolExecutionMode(auth.token, props.server.id, tool.name, mode)
-    localTools.value = localTools.value.map((item) =>
-      item.name === tool.name ? { ...item, executionMode: mode } : item
-    )
-    emit('tool-execution-mode-updated', tool.name, mode)
-    toast.success(t('agent_config.mcp_tool_execution_mode_saved'))
-  } catch (error) {
-    toast.error(
-      error instanceof Error ? error.message : t('agent_config.mcp_tool_execution_mode_save_failed')
-    )
-  } finally {
-    updatingToolNames.value = updatingToolNames.value.filter((name) => name !== tool.name)
-  }
-}
 
 const columns = computed<ColumnDef<AgentMcpTool>[]>(() => [
   {
@@ -127,41 +86,15 @@ const columns = computed<ColumnDef<AgentMcpTool>[]>(() => [
     header: () => t('agent_config.mcp_execution'),
     cell: ({ row }) => {
       const tool = row.original
+      const direct = tool.executionMode === 'direct'
       return h(
-        Select,
+        Badge,
         {
-          modelValue: tool.executionMode,
-          disabled: updatingToolNames.value.includes(tool.name),
-          'onUpdate:modelValue': (value: unknown) => {
-            if (value === 'direct' || value === 'confirm') {
-              void saveExecutionMode(tool, value)
-            }
-          },
+          variant: 'outline',
+          class: badgeToneClass(direct ? 'success' : 'warning'),
         },
-        {
-          default: () => [
-            h(
-              SelectTrigger,
-              {
-                class: 'h-8 w-36',
-                'aria-label': t('agent_config.mcp_set_execution_mode', { name: tool.name }),
-              },
-              { default: () => h(SelectValue) }
-            ),
-            h(
-              SelectContent,
-              {},
-              {
-                default: () => [
-                  h(SelectItem, { value: 'direct' }, () => t('agent_config.mcp_execution_direct')),
-                  h(SelectItem, { value: 'confirm' }, () =>
-                    t('agent_config.mcp_execution_confirm')
-                  ),
-                ],
-              }
-            ),
-          ],
-        }
+        () =>
+          direct ? t('agent_config.mcp_execution_direct') : t('agent_config.mcp_execution_confirm')
       )
     },
   },

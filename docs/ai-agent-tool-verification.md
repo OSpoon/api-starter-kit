@@ -51,8 +51,8 @@ pnpm test:agent-workflows
 
 配置一个仅用于验证的 stdio MCP server，其中至少包含一个声明 `readOnlyHint: true` 的工具和一个未声明只读的工具：
 
-- 新发现的只读工具默认直接执行，未声明只读的工具默认确认执行。
-- 两种工具都能切换执行方式；关闭并重开工具窗口后，选择仍保留，助手执行行为与保存策略一致。
+- 仅声明 `readOnlyHint: true` 的工具显示为直接执行并可直接调用；未声明或设为 `false` 的工具显示为确认执行。
+- 管理界面以只读徽章展示执行方式，不提供逐工具覆盖入口；`PUT /api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode` 不存在（返回 `404`）。
 - 确认执行模式下，取消不得调用 server，确认后只执行一次。
 - 停用或移除 server 后，新一轮对话不得再发现或调用其工具。
 - MCP 工具只在完整 UI 会话中开放；IM Bot 和群聊访客模式不可用。

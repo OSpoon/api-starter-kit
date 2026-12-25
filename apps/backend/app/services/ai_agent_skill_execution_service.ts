@@ -55,7 +55,8 @@ export async function wrapSkillBash(
   command: string,
   cwd: string,
   enabledSkills: readonly string[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  sandboxCwd?: string
 ) {
   const root = getSkillsRoot()
   if (resolve(cwd) !== root || !enabledSkills.length) throw new Error('技能工作区无效')
@@ -71,6 +72,7 @@ export async function wrapSkillBash(
       throw new Error('技能名称无效')
     return directory
   })
+  const effectiveCwd = sandboxCwd ? resolve(sandboxCwd) : root
   await getSandboxInitialization()
   return SandboxManager.wrapWithSandboxArgv(
     command,
@@ -82,13 +84,17 @@ export async function wrapSkillBash(
           getPiAgentPath(),
           resolve(process.env.HOME ?? '/home/node'),
         ],
-        allowRead: [...directories, ...(seccompHelperPath ? [seccompHelperPath] : [])],
+        allowRead: [
+          ...directories,
+          ...(sandboxCwd ? [effectiveCwd] : []),
+          ...(seccompHelperPath ? [seccompHelperPath] : []),
+        ],
         allowWrite: [],
         denyWrite: [resolve(process.cwd()), getPiAgentPath(), '/tmp/claude'],
       },
     },
     signal,
-    root
+    effectiveCwd
   )
 }
 
@@ -162,35 +168,31 @@ function createBoundedOutput() {
   }
 }
 
-function runSandboxProcess(input: {
+export function runSandboxedChildProcess(input: {
   argv: string[]
-  skillDirectory: string
-  temporaryDirectory: string
-  contextJson: string
+  cwd: string
+  env?: NodeJS.ProcessEnv
+  timeoutMs?: number
   signal?: AbortSignal
+  onStdout?: (chunk: Buffer) => void
+  onStderr?: (chunk: Buffer) => void
 }) {
   return new Promise<{
     exitCode: number | null
-    stdout: string
-    stderr: string
-    stdoutTruncated: boolean
-    stderrTruncated: boolean
+    errorMessage: string
+    aborted: boolean
+    timedOut: boolean
   }>((resolveResult, reject) => {
     const child = spawn(input.argv[0]!, input.argv.slice(1), {
-      cwd: input.skillDirectory,
+      cwd: input.cwd,
       detached: true,
-      env: {
-        PATH: runnerPath,
-        LANG: 'C.UTF-8',
-        HOME: input.temporaryDirectory,
-        TMPDIR: input.temporaryDirectory,
-        ASSISTANT_SKILL_CONTEXT_JSON: input.contextJson,
-      },
+      env: input.env ?? { PATH: runnerPath },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
-    const stdout = createBoundedOutput()
-    const stderr = createBoundedOutput()
     let errorMessage = ''
+    let settled = false
+    let aborted = false
+    let timedOut = false
 
     const signalProcessGroup = (signal: NodeJS.Signals) => {
       // shortcut: process groups miss scripts that deliberately start a new session; use cgroups if that threat becomes in scope.
@@ -206,31 +208,96 @@ function runSandboxProcess(input: {
       const forceKill = setTimeout(() => signalProcessGroup('SIGKILL'), 500)
       forceKill.unref()
     }
-    const abort = () => terminateProcessGroup()
-
-    child.stdout.on('data', (chunk: Buffer) => stdout.append(chunk))
-    child.stderr.on('data', (chunk: Buffer) => stderr.append(chunk))
-    child.on('error', (error) => {
-      errorMessage = error.message
-    })
-    child.on('close', (code) => {
-      input.signal?.removeEventListener('abort', abort)
+    const cleanup = () => {
+      if (timer) clearTimeout(timer)
+      input.signal?.removeEventListener('abort', onAbort)
       terminateProcessGroup()
-      if (input.signal?.aborted) {
-        reject(new DOMException('AI request was cancelled', 'AbortError'))
+      SandboxManager.cleanupAfterCommand()
+    }
+    const finish = (exitCode: number | null) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolveResult({ exitCode, errorMessage, aborted, timedOut })
+    }
+    const onAbort = () => {
+      aborted = true
+      terminateProcessGroup()
+    }
+
+    const timer =
+      input.timeoutMs && input.timeoutMs > 0
+        ? setTimeout(() => {
+            timedOut = true
+            terminateProcessGroup()
+          }, input.timeoutMs)
+        : undefined
+
+    if (input.signal?.aborted) {
+      aborted = true
+      finish(143)
+      return
+    }
+    input.signal?.addEventListener('abort', onAbort, { once: true })
+
+    child.stdout.on('data', (chunk: Buffer) => input.onStdout?.(chunk))
+    child.stderr.on('data', (chunk: Buffer) => input.onStderr?.(chunk))
+    child.once('error', (error) => {
+      errorMessage = error.message
+      if (child.pid === undefined) {
+        if (settled) return
+        settled = true
+        cleanup()
+        reject(error)
+      }
+    })
+    child.once('close', (code, signal) => {
+      if (aborted) {
+        finish(143)
         return
       }
-      resolveResult({
-        exitCode: code,
-        stdout: stdout.toString(),
-        stderr: stderr.toString() || errorMessage,
-        stdoutTruncated: stdout.truncated,
-        stderrTruncated: stderr.truncated,
-      })
+      if (timedOut) {
+        finish(124)
+        return
+      }
+      finish(code !== null ? code : signal ? 128 : null)
     })
-
-    input.signal?.addEventListener('abort', abort, { once: true })
   })
+}
+
+async function runSandboxProcess(input: {
+  argv: string[]
+  skillDirectory: string
+  temporaryDirectory: string
+  contextJson: string
+  signal?: AbortSignal
+}) {
+  const stdout = createBoundedOutput()
+  const stderr = createBoundedOutput()
+  const result = await runSandboxedChildProcess({
+    argv: input.argv,
+    cwd: input.skillDirectory,
+    env: {
+      PATH: runnerPath,
+      LANG: 'C.UTF-8',
+      HOME: input.temporaryDirectory,
+      TMPDIR: input.temporaryDirectory,
+      ASSISTANT_SKILL_CONTEXT_JSON: input.contextJson,
+    },
+    signal: input.signal,
+    onStdout: (chunk) => stdout.append(chunk),
+    onStderr: (chunk) => stderr.append(chunk),
+  })
+  if (result.aborted) {
+    throw new DOMException('AI request was cancelled', 'AbortError')
+  }
+  return {
+    exitCode: result.exitCode,
+    stdout: stdout.toString(),
+    stderr: stderr.toString() || result.errorMessage,
+    stdoutTruncated: stdout.truncated,
+    stderrTruncated: stderr.truncated,
+  }
 }
 
 export async function executeAiAgentSkillScript(input: {
@@ -295,17 +362,13 @@ export async function executeAiAgentSkillScript(input: {
       skillDirectory
     )
 
-    try {
-      return await runSandboxProcess({
-        argv: wrapped.argv,
-        skillDirectory,
-        temporaryDirectory,
-        contextJson,
-        signal: input.signal,
-      })
-    } finally {
-      SandboxManager.cleanupAfterCommand()
-    }
+    return await runSandboxProcess({
+      argv: wrapped.argv,
+      skillDirectory,
+      temporaryDirectory,
+      contextJson,
+      signal: input.signal,
+    })
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true })
   }

@@ -156,18 +156,6 @@ export const updateAiAgentMcpServerValidator = vine.compile(
   vine.object({ enabled: vine.boolean() })
 )
 
-export const updateAiAgentMcpToolExecutionModeValidator = vine.compile(
-  vine.object({
-    toolName: vine
-      .string()
-      .trim()
-      .minLength(1)
-      .maxLength(256)
-      .regex(/^[^\0]+$/),
-    mode: vine.enum(['direct', 'confirm'] as const),
-  })
-)
-
 export const aiAgentMcpServerIdValidator = vine.compile(
   vine.object({
     id: vine

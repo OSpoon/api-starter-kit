@@ -1,13 +1,17 @@
-import { spawn } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import type { BashOperations } from '@earendil-works/pi-coding-agent'
 
-import { wrapSkillBash } from '#services/ai_agent_skill_execution_service'
+import { runSandboxedChildProcess, wrapSkillBash } from '#services/ai_agent_skill_execution_service'
 
 /**
  * Pi-native `BashOperations` backed by `@anthropic-ai/sandbox-runtime`.
  * Prevents arbitrary network access and restricts filesystem writes when
  * Pi's built-in `bash` tool is enabled in an isolated workspace session.
+ * Runs commands from an empty readable temp directory so scripts calling
+ * `process.cwd()` do not fail with EPERM while disabled skills stay hidden.
  */
 export function createSandboxedBashOperations(options: {
   enabledSkills: readonly string[]
@@ -15,62 +19,29 @@ export function createSandboxedBashOperations(options: {
 }): BashOperations {
   return {
     async exec(command, cwd, execOptions) {
-      const { argv } = await wrapSkillBash(command, cwd, options.enabledSkills, execOptions.signal)
-      const effectiveTimeoutMs =
-        execOptions.timeout !== undefined ? execOptions.timeout * 1_000 : options?.timeoutMs
-
-      return new Promise<{ exitCode: number | null }>((resolve, reject) => {
-        const child = spawn(argv[0]!, argv.slice(1), {
+      const sandboxCwd = await mkdtemp(join(tmpdir(), 'ai-agent-skill-bash-'))
+      try {
+        const { argv } = await wrapSkillBash(
+          command,
           cwd,
-          env: { PATH: '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin' },
-          stdio: ['ignore', 'pipe', 'pipe'],
+          options.enabledSkills,
+          execOptions.signal,
+          sandboxCwd
+        )
+        const effectiveTimeoutMs =
+          execOptions.timeout !== undefined ? execOptions.timeout * 1_000 : options?.timeoutMs
+        const result = await runSandboxedChildProcess({
+          argv,
+          cwd: sandboxCwd,
+          timeoutMs: effectiveTimeoutMs,
+          signal: execOptions.signal,
+          onStdout: execOptions.onData,
+          onStderr: execOptions.onData,
         })
-
-        let settled = false
-        const finish = (exitCode: number | null) => {
-          if (settled) return
-          settled = true
-          if (timer) clearTimeout(timer)
-          execOptions.signal?.removeEventListener('abort', onAbort)
-          resolve({ exitCode })
-        }
-
-        const onAbort = () => {
-          child.kill('SIGTERM')
-          finish(143)
-        }
-
-        const timer =
-          effectiveTimeoutMs && effectiveTimeoutMs > 0
-            ? setTimeout(() => {
-                child.kill('SIGTERM')
-                finish(124)
-              }, effectiveTimeoutMs)
-            : undefined
-
-        if (execOptions.signal?.aborted) {
-          onAbort()
-          return
-        }
-        execOptions.signal?.addEventListener('abort', onAbort, { once: true })
-
-        child.stdout.on('data', (chunk: Buffer) => execOptions.onData(chunk))
-        child.stderr.on('data', (chunk: Buffer) => execOptions.onData(chunk))
-        child.once('error', (error) => {
-          if (settled) return
-          settled = true
-          if (timer) clearTimeout(timer)
-          execOptions.signal?.removeEventListener('abort', onAbort)
-          reject(error)
-        })
-        child.once('close', (code, signal) => {
-          if (code !== null) {
-            finish(code)
-            return
-          }
-          finish(signal ? 128 : null)
-        })
-      })
+        return { exitCode: result.exitCode }
+      } finally {
+        await rm(sandboxCwd, { recursive: true, force: true })
+      }
     },
   }
 }
