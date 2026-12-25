@@ -928,7 +928,7 @@ onMounted(load)
                       :disabled="saving || testing || !can('agent-config:update')"
                       @update:model-value="(next) => handleChange(Number(next))"
                     >
-                      <SelectTrigger class="w-full md:w-64">
+                      <SelectTrigger class="w-full min-w-0">
                         <SelectValue :placeholder="t('llm_config.dimensions_placeholder')" />
                       </SelectTrigger>
                       <SelectContent>
@@ -954,7 +954,7 @@ onMounted(load)
                       min="64"
                       max="4000"
                       step="1"
-                      class="md:w-64"
+                      class="w-full min-w-0"
                       :disabled="saving || testing || !can('agent-config:update')"
                       :placeholder="t('llm_config.dimensions_placeholder')"
                     />
