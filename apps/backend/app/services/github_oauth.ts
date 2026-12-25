@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 
 import { appName } from '#config/app'
@@ -178,29 +179,23 @@ export async function readGithubLoginChallenge(code: string) {
     .first()
   if (!challenge) throw githubOAuthErrors.invalidExchange
 
-  return {
-    id: challenge.id,
-    identity: {
-      githubId: challenge.githubId,
-      githubLogin: challenge.githubLogin,
-      email: challenge.githubEmail,
-    },
-  }
+  return challenge.id
 }
 
-export async function consumeGithubLoginChallenge(code: string) {
-  const challenge = await readGithubLoginChallenge(code)
-  const now = DateTime.now()
-
-  const consumed = await db
-    .from('github_login_challenges')
-    .where('id', challenge.id)
+export async function completeGithubBinding(
+  user: User,
+  challengeId: number,
+  trx: TransactionClientContract
+) {
+  const challenge = await GithubLoginChallenge.query({ client: trx })
+    .where('id', challengeId)
     .whereNull('used_at')
-    .update({ used_at: now.toSQL() })
-    .returning('id')
-  if (consumed.length !== 1) throw githubOAuthErrors.invalidExchange
-
-  return challenge.identity
+    .forUpdate()
+    .first()
+  if (!challenge || challenge.expiresAt <= DateTime.now()) throw githubOAuthErrors.invalidExchange
+  challenge.usedAt = DateTime.now()
+  await challenge.save()
+  await linkGithubIdentity(user, challenge, trx)
 }
 
 export async function createGithubLinkState(userId: number) {
@@ -240,23 +235,38 @@ export async function consumeGithubLinkState(state: string) {
 
 export async function linkGithubIdentity(
   user: User,
-  identity: { githubId: string; githubLogin: string }
+  identity: { githubId: string; githubLogin: string },
+  trx?: TransactionClientContract
 ) {
-  const existingGithubIdentity = await GithubIdentity.findBy('githubId', identity.githubId)
+  const existingGithubIdentity = await GithubIdentity.query({ client: trx })
+    .where('githubId', identity.githubId)
+    .first()
   if (existingGithubIdentity && existingGithubIdentity.userId !== user.id) {
     throw githubOAuthErrors.accountConflict
   }
-  const existingUserIdentity = await GithubIdentity.findBy('userId', user.id)
+  const existingUserIdentity = await GithubIdentity.query({ client: trx })
+    .where('userId', user.id)
+    .first()
   if (existingUserIdentity && existingUserIdentity.githubId !== identity.githubId) {
     throw githubOAuthErrors.accountConflict
   }
   if (existingGithubIdentity) return user
 
-  await GithubIdentity.create({
-    userId: user.id,
-    githubId: identity.githubId,
-    githubLogin: identity.githubLogin,
-  })
+  try {
+    await GithubIdentity.create(
+      {
+        userId: user.id,
+        githubId: identity.githubId,
+        githubLogin: identity.githubLogin,
+      },
+      { client: trx }
+    )
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === '23505') {
+      throw githubOAuthErrors.accountConflict
+    }
+    throw error
+  }
   return user
 }
 

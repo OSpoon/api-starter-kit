@@ -17,6 +17,7 @@ import {
 } from '#security/two_factor_secret_store'
 import { parseTwoFactorTempToken } from '#security/two_factor_token'
 import { recordAuditEvent } from '#services/audit_log'
+import { completeGithubBinding } from '#services/github_oauth'
 import { loadUserAccess } from '#services/user_access'
 import UserTransformer from '#transformers/user_transformer'
 import { enableTwoFactorValidator, verifyTwoFactorValidator } from '#validators/user'
@@ -111,9 +112,10 @@ export default class TwoFactorAuthController {
   })
   @ApiResponse({
     status: 401,
-    description: '临时会话过期或验证码无效',
+    description: '临时会话或 GitHub 凭据失效、账号锁定或验证码无效',
     schema: errorResponseSchema,
   })
+  @ApiResponse({ status: 409, description: 'GitHub 绑定冲突', schema: errorResponseSchema })
   @ApiResponse({ status: 422, description: '2FA 验证字段无效', schema: errorResponseSchema })
   async verify(ctx: HttpContext) {
     const { request, response, serialize } = ctx
@@ -171,6 +173,8 @@ export default class TwoFactorAuthController {
       candidate.failedLoginAttempts = 0
       candidate.lockedUntil = null
       await candidate.save()
+      if (pending.githubChallengeId !== undefined)
+        await completeGithubBinding(candidate, pending.githubChallengeId, trx)
       return { user: candidate, token: await candidate.issueToken(trx) }
     })
 
