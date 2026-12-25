@@ -80,18 +80,26 @@ export function serializeApiKey(key: ApiKey) {
   }
 }
 
+const API_KEY_LAST_USED_THROTTLE_MS = 5 * 60 * 1_000
+
 export async function authenticateApiKey(raw: string | null | undefined) {
   if (!raw?.trim()) {
     return null
   }
 
   const apiKey = await ApiKey.query().where('key_hash', hashApiKey(raw)).first()
-  if (!apiKey || apiKey.revokedAt || (apiKey.expiresAt && apiKey.expiresAt <= DateTime.now())) {
+  const now = DateTime.now()
+  if (!apiKey || apiKey.revokedAt || (apiKey.expiresAt && apiKey.expiresAt <= now)) {
     return null
   }
 
-  apiKey.lastUsedAt = DateTime.now()
-  await apiKey.save()
+  if (
+    !apiKey.lastUsedAt ||
+    now.toMillis() - apiKey.lastUsedAt.toMillis() >= API_KEY_LAST_USED_THROTTLE_MS
+  ) {
+    apiKey.lastUsedAt = now
+    await apiKey.save()
+  }
   return apiKey
 }
 

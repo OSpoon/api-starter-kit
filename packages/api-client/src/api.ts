@@ -9,7 +9,8 @@ const logoutPath = '/api/v1/account/logout'
 export class ApiError extends Error {
   constructor(
     message: string,
-    public readonly status: number
+    public readonly status: number,
+    public readonly code?: string
   ) {
     super(message)
     this.name = 'ApiError'
@@ -83,8 +84,14 @@ export interface RequestOptions extends RequestInit {
 }
 
 export interface ErrorPayload {
+  code?: string
   message?: string
   errors?: Array<{ message?: string }>
+}
+
+export function extractApiErrorCode(payload: unknown): string | undefined {
+  const error = payload as ErrorPayload | null | undefined
+  return typeof error?.code === 'string' && error.code.length > 0 ? error.code : undefined
 }
 
 export function extractApiErrorMessage(payload: unknown, fallback: string) {
@@ -131,7 +138,8 @@ export async function apiFetchRaw(
     }
     throw new ApiError(
       extractApiErrorMessage(payload, fallbackErrorMessage ?? 'Request failed'),
-      response.status
+      response.status,
+      extractApiErrorCode(payload)
     )
   }
 

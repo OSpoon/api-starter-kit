@@ -42,6 +42,9 @@ function serializeUserListItem(user: User) {
     fullName: user.fullName,
     email: user.email,
     twoFactorEnabled: user.twoFactorEnabled,
+    disabledAt: user.disabledAt,
+    lockedUntil: user.lockedUntil,
+    passwordChangedAt: user.passwordChangedAt,
     roles: roles.map((role) => ({ id: role.id, code: role.code, name: role.name })),
     permissions: roles.some((role) => role.code === 'super-admin')
       ? ['*']

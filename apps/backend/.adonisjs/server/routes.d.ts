@@ -37,6 +37,7 @@ export type ScannedRoutes = {
     'users.store': { paramsTuple?: []; params?: {} }
     'users.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'user_security.reset_password': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'user_security.set_status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'user_security.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'roles.catalog': { paramsTuple?: []; params?: {} }
     'roles.index': { paramsTuple?: []; params?: {} }
@@ -382,6 +383,7 @@ export type ScannedRoutes = {
     'data_sources.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PATCH: {
+    'user_security.set_status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat.update_approval_mode': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_management.set_enabled': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }

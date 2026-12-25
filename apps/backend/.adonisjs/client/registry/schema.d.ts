@@ -403,6 +403,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/users/security_controller').default['resetPassword']>>>
     }
   }
+  'user_security.set_status': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/system/users/:id/status'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/rbac').updateManagedUserStatusValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/rbac').updateManagedUserStatusValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/users/security_controller').default['setStatus']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/users/security_controller').default['setStatus']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'user_security.destroy': {
     methods: ["DELETE"]
     pattern: '/api/v1/system/users/:id'

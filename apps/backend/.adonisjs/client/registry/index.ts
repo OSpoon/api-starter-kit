@@ -204,6 +204,12 @@ const routes = {
     tokens: [{"old":"/api/v1/system/users/:id/reset-password","type":0,"val":"api","end":""},{"old":"/api/v1/system/users/:id/reset-password","type":0,"val":"v1","end":""},{"old":"/api/v1/system/users/:id/reset-password","type":0,"val":"system","end":""},{"old":"/api/v1/system/users/:id/reset-password","type":0,"val":"users","end":""},{"old":"/api/v1/system/users/:id/reset-password","type":1,"val":"id","end":""},{"old":"/api/v1/system/users/:id/reset-password","type":0,"val":"reset-password","end":""}],
     types: placeholder as Registry['user_security.reset_password']['types'],
   },
+  'user_security.set_status': {
+    methods: ["PATCH"],
+    pattern: '/api/v1/system/users/:id/status',
+    tokens: [{"old":"/api/v1/system/users/:id/status","type":0,"val":"api","end":""},{"old":"/api/v1/system/users/:id/status","type":0,"val":"v1","end":""},{"old":"/api/v1/system/users/:id/status","type":0,"val":"system","end":""},{"old":"/api/v1/system/users/:id/status","type":0,"val":"users","end":""},{"old":"/api/v1/system/users/:id/status","type":1,"val":"id","end":""},{"old":"/api/v1/system/users/:id/status","type":0,"val":"status","end":""}],
+    types: placeholder as Registry['user_security.set_status']['types'],
+  },
   'user_security.destroy': {
     methods: ["DELETE"],
     pattern: '/api/v1/system/users/:id',

@@ -239,13 +239,25 @@ async function handleSubmit() {
     await router.push(redirect)
   } catch (cause) {
     turnstileWidget.value?.reset()
-    toast.error(
-      cause instanceof ApiError && cause.status === 403
-        ? t('auth.security_check_failed')
-        : cause instanceof Error
-          ? cause.message
-          : t('auth.login_failed')
-    )
+    if (cause instanceof ApiError) {
+      if (cause.code === 'E_AUTH_ACCOUNT_DISABLED') {
+        toast.error(t('auth.account_disabled'))
+        return
+      }
+      if (cause.code === 'E_AUTH_ACCOUNT_LOCKED') {
+        toast.error(t('auth.account_locked'))
+        return
+      }
+      if (cause.code === 'E_AUTH_INVALID_CREDENTIALS') {
+        toast.error(t('auth.invalid_credentials'))
+        return
+      }
+      if (cause.status === 403) {
+        toast.error(t('auth.security_check_failed'))
+        return
+      }
+    }
+    toast.error(cause instanceof Error ? cause.message : t('auth.login_failed'))
   }
 }
 

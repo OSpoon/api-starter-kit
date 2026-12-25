@@ -100,6 +100,9 @@ export function registerCoreSystemRoutes() {
         .post('users/:id/reset-password', [UserSecurityController, 'resetPassword'])
         .use(middleware.permission(['users:update']))
       router
+        .patch('users/:id/status', [UserSecurityController, 'setStatus'])
+        .use(middleware.permission(['users:update']))
+      router
         .delete('users/:id', [UserSecurityController, 'destroy'])
         .use(middleware.permission(['users:delete']))
       router

@@ -1,4 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import db from '@adonisjs/lucid/services/db'
 import { ApiBody, ApiOperation, ApiResponse, ApiSecurity } from '@foadonis/openapi/decorators'
 import { DateTime } from 'luxon'
 
@@ -81,6 +82,7 @@ export default class ProfileController {
     user.password = payload.password
     user.passwordChangedAt = DateTime.now()
     await user.save()
+    await this.revokeOtherTokens(user)
     await recordAuditEvent(ctx, {
       actorUserId: user.id,
       action: 'account.password_changed',
@@ -117,6 +119,7 @@ export default class ProfileController {
     user.twoFactorSecret = null
     user.twoFactorRecoveryCodes = null
     await user.save()
+    await this.revokeOtherTokens(user)
     await recordAuditEvent(ctx, {
       actorUserId: user.id,
       action: 'account.two_factor_disabled',
@@ -167,6 +170,14 @@ export default class ProfileController {
     })
 
     return serialize(await this.profilePayload(user))
+  }
+
+  private async revokeOtherTokens(user: User) {
+    const query = db.from('auth_access_tokens').where('tokenable_id', user.id)
+    if (user.currentAccessToken) {
+      query.whereNot('id', String(user.currentAccessToken.identifier))
+    }
+    await query.delete()
   }
 
   private async profilePayload(user: User) {

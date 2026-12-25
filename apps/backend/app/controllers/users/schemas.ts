@@ -12,12 +12,25 @@ const userRoleSchema: ApiSchema = {
 
 export const userListItemSchema: ApiSchema = {
   type: 'object',
-  required: ['id', 'fullName', 'email', 'twoFactorEnabled', 'roles', 'permissions'],
+  required: [
+    'id',
+    'fullName',
+    'email',
+    'twoFactorEnabled',
+    'disabledAt',
+    'lockedUntil',
+    'passwordChangedAt',
+    'roles',
+    'permissions',
+  ],
   properties: {
     id: { type: 'integer' },
     fullName: { type: 'string' },
     email: { type: 'string', format: 'email' },
     twoFactorEnabled: { type: 'boolean' },
+    disabledAt: { type: 'string', format: 'date-time', nullable: true },
+    lockedUntil: { type: 'string', format: 'date-time', nullable: true },
+    passwordChangedAt: { type: 'string', format: 'date-time', nullable: true },
     roles: { type: 'array', items: userRoleSchema },
     permissions: { type: 'array', items: { type: 'string' } },
   },
@@ -40,13 +53,25 @@ export const managedUserSchema: ApiSchema = {
   },
 }
 
-export const securitySchemas: { resetPassword: ApiSchema; destroy: ApiSchema } = {
+export const securitySchemas: {
+  resetPassword: ApiSchema
+  setStatus: ApiSchema
+  destroy: ApiSchema
+} = {
   resetPassword: {
     type: 'object',
     required: ['id', 'initialPassword'],
     properties: {
       id: { type: 'integer' },
       initialPassword: { type: 'string', description: '仅在重置时返回一次' },
+    },
+  },
+  setStatus: {
+    type: 'object',
+    required: ['id', 'disabled'],
+    properties: {
+      id: { type: 'integer' },
+      disabled: { type: 'boolean' },
     },
   },
   destroy: {

@@ -16,6 +16,8 @@ import { loginValidator } from '#validators/user'
 import { dataEnvelope, errorResponseSchema } from '../../openapi/response_schemas.js'
 
 const INVALID_CREDENTIALS = { code: 'E_INVALID_CREDENTIALS', status: 401 }
+const MAX_FAILED_LOGIN_ATTEMPTS = 5
+const LOCKOUT_DURATION_MINUTES = 15
 
 export default class AccessTokensController {
   @ApiOperation({
@@ -60,13 +62,37 @@ export default class AccessTokensController {
         outcome: 'denied',
         reasonCode: 'account_disabled',
       })
-      throw INVALID_CREDENTIALS
+      throw { code: 'E_ACCOUNT_DISABLED', status: 401 }
+    }
+
+    if (userRecord?.lockedUntil && userRecord.lockedUntil > DateTime.now()) {
+      await recordAuditEvent(ctx, {
+        actorUserId: null,
+        actorType: 'anonymous',
+        action: 'auth.login_rejected',
+        targetType: 'user',
+        targetId: userRecord.id,
+        outcome: 'denied',
+        reasonCode: 'account_locked',
+      })
+      throw { code: 'E_ACCOUNT_LOCKED', status: 401 }
     }
 
     const user = await verifyUserCredentials(email, password)
     if (!user) {
       if (userRecord) {
-        await db.from('users').where('id', userRecord.id).increment('failed_login_attempts', 1)
+        const nextAttempts = (userRecord.failedLoginAttempts ?? 0) + 1
+        const lockedUntil =
+          nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS
+            ? DateTime.now().plus({ minutes: LOCKOUT_DURATION_MINUTES }).toSQL()
+            : null
+        await db
+          .from('users')
+          .where('id', userRecord.id)
+          .update({
+            failed_login_attempts: nextAttempts,
+            ...(lockedUntil ? { locked_until: lockedUntil } : {}),
+          })
       }
 
       await recordAuditEvent(ctx, {

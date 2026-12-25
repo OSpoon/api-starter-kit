@@ -107,3 +107,9 @@ export const updateManagedUserValidator = vine.compile(
     roleIds: vine.array(vine.number().positive()),
   })
 )
+
+export const updateManagedUserStatusValidator = vine.compile(
+  vine.object({
+    disabled: vine.boolean(),
+  })
+)

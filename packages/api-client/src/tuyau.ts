@@ -6,6 +6,7 @@ import {
   apiRequestCredentials,
   apiRequestHeaders,
   apiUrl,
+  extractApiErrorCode,
   extractApiErrorMessage,
   notifyUnauthorized,
 } from './api'
@@ -81,7 +82,8 @@ export async function unwrapTuyau<T>(request: Promise<T>): Promise<T> {
       const payload = error.response
       throw new ApiError(
         extractApiErrorMessage(payload, error.message || 'Request failed'),
-        error.status ?? 500
+        error.status ?? 500,
+        extractApiErrorCode(payload)
       )
     }
     throw error

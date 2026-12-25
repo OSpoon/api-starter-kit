@@ -13,6 +13,16 @@ const ERROR_CODE_MAP: Record<string, { status: number; code: string; message: st
     code: 'E_AUTH_INVALID_CREDENTIALS',
     message: 'Invalid email or password',
   },
+  E_ACCOUNT_DISABLED: {
+    status: 401,
+    code: 'E_AUTH_ACCOUNT_DISABLED',
+    message: 'Account is disabled',
+  },
+  E_ACCOUNT_LOCKED: {
+    status: 401,
+    code: 'E_AUTH_ACCOUNT_LOCKED',
+    message: 'Account is temporarily locked',
+  },
   E_AUTH_UNAUTHORIZED: {
     status: 403,
     code: 'E_AUTH_UNAUTHORIZED',
