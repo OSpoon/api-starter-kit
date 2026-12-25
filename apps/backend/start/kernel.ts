@@ -51,5 +51,6 @@ export const middleware = router.named({
   apiKey: () => import('#middleware/api_key_middleware'),
   embedApiKey: () => import('#middleware/embed_api_key_middleware'),
   permission: () => import('#middleware/permission_middleware'),
+  superAdmin: () => import('#middleware/super_admin_middleware'),
   throttle: () => import('#middleware/throttle_middleware'),
 })

@@ -16,6 +16,7 @@ import { createNl2SqlWorkflowTools } from '#nl2sql/tools/workflow_tools'
 import { getAiAgentToolSettings } from '#services/ai_agent_configuration_service'
 import { listEnabledAiAgentMcpServers } from '#services/ai_agent_mcp_configuration_service'
 import { createConfiguredMcpAgentTools } from '#services/ai_agent_mcp_service'
+import { isSuperAdminUserId } from '#services/super_admin_access'
 
 type WorkflowToolProvider = (context: AiAgentToolContext) => AgentTool[]
 
@@ -91,7 +92,8 @@ export async function createConfiguredAiAgentTools(
     createAiAgentToolSupport(configuredInput)
   )
   const mcpTools =
-    input.capabilityMode === undefined || input.capabilityMode === 'full'
+    (input.capabilityMode === undefined || input.capabilityMode === 'full') &&
+    (await isSuperAdminUserId(input.userId))
       ? await createConfiguredMcpAgentTools(await listEnabledAiAgentMcpServers(), configuredInput)
       : []
   const workflowTool = createRunAiWorkflowTool(configuredInput)

@@ -45,6 +45,20 @@ async function createActor(permissionCodes: string[]) {
   return token.value!.release()
 }
 
+async function createSuperAdminToken() {
+  const role =
+    (await Role.findBy('code', 'super-admin')) ??
+    (await Role.create({ code: 'super-admin', name: 'Super Admin' }))
+  const user = await User.create({
+    fullName: 'Agent config super admin',
+    email: `agent-config-sa-${crypto.randomUUID()}@example.com`,
+    password: generateInitialPassword(),
+  })
+  await user.related('roles').sync([role.id])
+  const token = await User.accessTokens.create(user)
+  return token.value!.release()
+}
+
 test.group('Agent configuration', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
 
@@ -83,7 +97,7 @@ test.group('Agent configuration', (group) => {
     client,
     assert,
   }) => {
-    const token = await createActor(['agent-config:read', 'agent-config:update'])
+    const token = await createSuperAdminToken()
     const [server] = await replaceAiAgentMcpConfiguration({
       'old-name': {
         type: 'stdio',
@@ -576,7 +590,7 @@ test.group('Agent configuration', (group) => {
 
   test('manages MinerU credentials without disclosing them', async ({ client, assert }) => {
     const reader = await createActor(['agent-config:read'])
-    const editor = await createActor(['agent-config:read', 'agent-config:update'])
+    const editor = await createSuperAdminToken()
     const endpoint = '/api/v1/system/agent-config/mineru'
     const secret = 'synthetic-mineru-web-token'
     await updateMineruToken(null)
@@ -1169,7 +1183,7 @@ test.group('Agent configuration', (group) => {
     const zip = (name: string) =>
       fileURLToPath(new URL(`../fixtures/skill-zip/${name}.zip`, import.meta.url))
     const reader = await createActor(['agent-config:read'])
-    const editor = await createActor(['agent-config:read', 'agent-config:update'])
+    const editor = await createSuperAdminToken()
     const code = 'zip-upload-regression'
     const unauthenticated = await client.get('/api/v1/ai-chat/skills')
     unauthenticated.assertStatus(401)
@@ -1237,28 +1251,30 @@ test.group('Agent configuration', (group) => {
       .bearerToken(unauthorizedToken)
     deniedList.assertStatus(403)
 
-    const readerToken = await createActor(['agent-config:read'])
+    const readerToken = await createSuperAdminToken()
     const listed = await client.get('/api/v1/system/agent-config/skills').bearerToken(readerToken)
     listed.assertStatus(200)
     assert.isArray((listed.body().data as { items: unknown[] }).items)
     assert.property(listed.body().data as { meta: object }, 'meta')
 
+    const nonSuperAdminReader = await createActor(['agent-config:read'])
     const deniedInstall = await client
       .post('/api/v1/system/agent-config/skills')
-      .bearerToken(readerToken)
+      .bearerToken(nonSuperAdminReader)
       .json({ source: 'vercel-labs/agent-skills' })
     deniedInstall.assertStatus(403)
     const deniedToggle = await client
       .put('/api/v1/system/agent-config/skills/not-installed')
-      .bearerToken(readerToken)
+      .bearerToken(nonSuperAdminReader)
       .json({ enabled: true })
     deniedToggle.assertStatus(403)
     const deniedRemoval = await client
       .delete('/api/v1/system/agent-config/skills/not-installed')
-      .bearerToken(readerToken)
+      .bearerToken(nonSuperAdminReader)
+      .json({})
     deniedRemoval.assertStatus(403)
 
-    const updaterToken = await createActor(['agent-config:read', 'agent-config:update'])
+    const updaterToken = await createSuperAdminToken()
     const invalidInstall = await client
       .post('/api/v1/system/agent-config/skills')
       .bearerToken(updaterToken)

@@ -22,6 +22,7 @@ import { listEnabledAiAgentMcpServers } from '#services/ai_agent_mcp_configurati
 import { listEnabledAiAgentSkills } from '#services/ai_agent_skill_service'
 import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
 import { resolveModelsDevPricing } from '#services/models_dev_pricing_service'
+import { isSuperAdminUserId } from '#services/super_admin_access'
 
 export function shouldStopAgentAfterTurn(input: {
   stopReason: string
@@ -150,12 +151,12 @@ export async function createAiAgentRuntime(
   const lastMessage = input.messages.at(-1)
   const history = lastMessage?.role === 'user' ? input.messages.slice(0, -1) : input.messages
   const summaryOptions = getAiAgentSummarizationOptions()
+  const allowSuperAdminTools =
+    (input.capabilityMode === undefined || input.capabilityMode === 'full') &&
+    input.enabledToolNames?.length !== 0 &&
+    (await isSuperAdminUserId(input.userId))
   const [availableSkills, availableWorkflows, availableMcpServers, model] = await Promise.all([
-    input.capabilityMode === 'knowledge-only' ||
-    input.capabilityMode === 'automation-readonly' ||
-    input.enabledToolNames?.length === 0
-      ? Promise.resolve([])
-      : listEnabledAiAgentSkills(),
+    allowSuperAdminTools ? listEnabledAiAgentSkills() : Promise.resolve([]),
     input.capabilityMode === 'knowledge-only' ||
     input.capabilityMode === 'automation-readonly' ||
     input.enabledToolNames?.length === 0
@@ -179,8 +180,7 @@ export async function createAiAgentRuntime(
               }
             })
           ),
-    (input.capabilityMode === undefined || input.capabilityMode === 'full') &&
-    input.enabledToolNames?.length !== 0
+    allowSuperAdminTools
       ? listEnabledAiAgentMcpServers().then((servers) =>
           servers.map((server) => ({
             name: server.name,
@@ -191,11 +191,9 @@ export async function createAiAgentRuntime(
     getAiAgentModelConfig(),
   ])
   const selectedSkills =
-    input.capabilityMode === 'knowledge-only' ||
-    input.capabilityMode === 'automation-readonly' ||
-    lastMessage?.role !== 'user'
-      ? []
-      : getAiAgentMentionedSkills(lastMessage.content, availableSkills)
+    allowSuperAdminTools && lastMessage?.role === 'user'
+      ? getAiAgentMentionedSkills(lastMessage.content, availableSkills)
+      : []
   const selectedWorkflows =
     input.capabilityMode === 'knowledge-only' ||
     input.capabilityMode === 'automation-readonly' ||
@@ -224,12 +222,11 @@ export async function createAiAgentRuntime(
       }),
     messages: history,
     sessionState: input.agentContext,
-    enableNativeSkills: input.capabilityMode === undefined || input.capabilityMode === 'full',
-    enabledSkillNames: availableSkills.map((skill) => skill.code),
-    expandPromptTemplates: input.capabilityMode === undefined || input.capabilityMode === 'full',
+    enableNativeSkills: allowSuperAdminTools,
+    enabledSkillNames: allowSuperAdminTools ? availableSkills.map((skill) => skill.code) : [],
+    expandPromptTemplates: allowSuperAdminTools,
     sandboxWorkspace:
-      (input.capabilityMode === undefined || input.capabilityMode === 'full') &&
-      availableSkills.length > 0
+      allowSuperAdminTools && availableSkills.length > 0
         ? {
             cwd: getPiAgentPath('skills', '.agents', 'skills'),
             allowedToolNames: ['read', 'bash'],

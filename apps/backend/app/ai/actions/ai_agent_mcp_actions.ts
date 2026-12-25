@@ -24,6 +24,7 @@ import {
   summarizeAiAgentMcpResult,
   validateAiAgentMcpArguments,
 } from '#services/ai_agent_mcp_service'
+import { isSuperAdmin } from '#services/super_admin_access'
 
 export function getAiAgentMcpResultText(result: CallToolResult) {
   return JSON.stringify(
@@ -68,6 +69,9 @@ const callMcpToolAction: AiAgentActionImplementation = {
   },
   async execute({ confirmation, ctx, signal }) {
     const actor = getAiAgentActor(ctx)
+    if (!(await isSuperAdmin(actor))) {
+      throw new Error('仅超级管理员可执行 MCP 工具')
+    }
     const encryptedArguments = string(confirmation.payload, 'encryptedArguments')
     const args = decryptActionArguments(encryptedArguments, 'MCP 工具参数已失效，请重新发起')
     const { result } = await callConfiguredAiAgentMcpTool({
