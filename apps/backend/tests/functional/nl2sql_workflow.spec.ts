@@ -192,15 +192,42 @@ test.group('Built-in NL2SQL workflow', (group) => {
     const originalFetch = globalThis.fetch
     const prompts: string[] = []
     globalThis.fetch = async (_input, init) => {
-      const body = JSON.parse(String(init?.body)) as { messages: Array<{ content: string }> }
-      const prompt = body.messages.map((message) => message.content).join('\n')
+      const body = JSON.parse(String(init?.body)) as {
+        messages: Array<{ content: string | Array<{ text?: string }> }>
+      }
+      const prompt = body.messages
+        .map((message) =>
+          typeof message.content === 'string'
+            ? message.content
+            : message.content.map((part) => part.text ?? '').join('')
+        )
+        .join('\n')
       prompts.push(prompt)
       const content = prompt.includes('可用数据源：')
         ? JSON.stringify({ dataSourceId: ds.id })
         : JSON.stringify({ sql: 'SELECT id FROM orders LIMIT 20' })
-      return Response.json({
-        choices: [{ message: { content } }],
-        usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+      const sse = [
+        `data: ${JSON.stringify({
+          id: 'chatcmpl-fixture',
+          object: 'chat.completion.chunk',
+          created: Math.floor(Date.now() / 1000),
+          model: 'fixture-model',
+          choices: [{ index: 0, delta: { role: 'assistant', content }, finish_reason: 'stop' }],
+        })}`,
+        `data: ${JSON.stringify({
+          id: 'chatcmpl-fixture',
+          object: 'chat.completion.chunk',
+          created: Math.floor(Date.now() / 1000),
+          model: 'fixture-model',
+          choices: [],
+          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+        })}`,
+        'data: [DONE]',
+        '',
+      ].join('\n\n')
+      return new Response(sse, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
       })
     }
     try {
