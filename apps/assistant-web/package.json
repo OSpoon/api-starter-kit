@@ -28,7 +28,7 @@
     "@tauri-apps/api": "^2.13.0",
     "@tuyau/core": "^1.2.2",
     "@vee-validate/zod": "^4.15.1",
-    "@vueuse/core": "^14.3.0",
+    "@vueuse/core": "^15.1.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.0",
     "pinia": "^3.0.4",
