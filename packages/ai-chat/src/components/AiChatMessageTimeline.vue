@@ -87,7 +87,9 @@ const {
                 </TraceLine>
               </TraceCollapsibleTrigger>
               <TraceCollapsibleContent>
-                <p class="text-sm wrap-anywhere whitespace-pre-wrap">{{ step.text }}</p>
+                <p class="text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap">
+                  {{ step.text }}
+                </p>
               </TraceCollapsibleContent>
             </TraceCollapsible>
 
