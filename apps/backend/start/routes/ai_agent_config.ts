@@ -60,43 +60,43 @@ export function registerAiAgentConfigRoutes() {
         .use(middleware.permission(['agent-config:update']))
       router
         .get('agent-config/skills', [AgentSkillsController, 'skills'])
-        .use(middleware.permission(['agent-config:read']))
+        .use([middleware.permission(['agent-config:read']), middleware.superAdmin()])
       router
         .post('agent-config/skills', [AgentSkillsController, 'installSkills'])
-        .use(middleware.permission(['agent-config:update']))
+        .use([middleware.permission(['agent-config:update']), middleware.superAdmin()])
       router
         .post('agent-config/skills/zip', [AgentSkillsController, 'installSkillZip'])
-        .use(middleware.permission(['agent-config:update']))
+        .use([middleware.permission(['agent-config:update']), middleware.superAdmin()])
       router
         .put('agent-config/skills/:code', [AgentSkillsController, 'updateSkill'])
-        .use(middleware.permission(['agent-config:update']))
+        .use([middleware.permission(['agent-config:update']), middleware.superAdmin()])
       router
         .delete('agent-config/skills/:code', [AgentSkillsController, 'removeSkill'])
-        .use(middleware.permission(['agent-config:update']))
+        .use([middleware.permission(['agent-config:update']), middleware.superAdmin()])
       router
         .get('agent-config/mcp-servers', [AgentMcpConfigurationsController, 'mcpServers'])
-        .use(middleware.permission(['agent-config:read']))
+        .use([middleware.permission(['agent-config:read']), middleware.superAdmin()])
       router
         .get('agent-config/mcp-servers/configuration', [
           AgentMcpConfigurationsController,
           'mcpConfiguration',
         ])
-        .use(middleware.permission(['agent-config:read']))
+        .use([middleware.permission(['agent-config:read']), middleware.superAdmin()])
       router
         .put('agent-config/mcp-servers/configuration', [
           AgentMcpConfigurationsController,
           'updateMcpConfiguration',
         ])
-        .use(middleware.permission(['agent-config:update']))
+        .use([middleware.permission(['agent-config:update']), middleware.superAdmin()])
       router
         .put('agent-config/mcp-servers/:id', [AgentMcpConfigurationsController, 'updateMcpServer'])
-        .use(middleware.permission(['agent-config:update']))
+        .use([middleware.permission(['agent-config:update']), middleware.superAdmin()])
       router
         .post('agent-config/mcp-servers/:id/discover', [
           AgentMcpToolsController,
           'discoverMcpTools',
         ])
-        .use(middleware.permission(['agent-config:update']))
+        .use([middleware.permission(['agent-config:update']), middleware.superAdmin()])
     })
     .prefix('system')
     .use(middleware.auth())

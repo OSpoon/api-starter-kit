@@ -30,13 +30,16 @@ async function createUserWithRole(roleCode: string, permissionCodes: string[] = 
 test.group('AI agent super-admin access for skills and MCP', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
 
-  test('denies MCP tool discovery and invocation for non-super-admin users even with agent-config permission', async ({
+  test('denies MCP tool registration, invocation, and HTTP management routes for non-super-admin users even with agent-config permissions', async ({
+    client,
     assert,
   }) => {
     const operator = await createUserWithRole(`operator-${crypto.randomUUID()}`, [
       'agent-config:read',
       'agent-config:update',
     ])
+    const accessToken = await User.accessTokens.create(operator)
+    const token = accessToken.value!.release()
     assert.isFalse(await isSuperAdminUserId(operator.id))
 
     const tools = await createConfiguredAiAgentTools({
@@ -57,11 +60,44 @@ test.group('AI agent super-admin access for skills and MCP', (group) => {
         }),
       '仅超级管理员可调用 MCP 工具'
     )
+
+    const deniedResponses = await Promise.all([
+      client.get('/api/v1/system/agent-config/mcp-servers').bearerToken(token),
+      client.get('/api/v1/system/agent-config/mcp-servers/configuration').bearerToken(token),
+      client
+        .put('/api/v1/system/agent-config/mcp-servers/configuration')
+        .bearerToken(token)
+        .json({ mcpServers: {} }),
+      client.post('/api/v1/system/agent-config/mcp-servers/missing/discover').bearerToken(token),
+      client.get('/api/v1/system/agent-config/skills').bearerToken(token),
+      client
+        .post('/api/v1/system/agent-config/skills')
+        .bearerToken(token)
+        .json({ source: 'owner/repo' }),
+      client.delete('/api/v1/system/agent-config/skills/sample').bearerToken(token),
+    ])
+    for (const response of deniedResponses) {
+      response.assertStatus(403)
+    }
   })
 
-  test('allows super-admin users past the MCP super-admin gate', async ({ assert }) => {
+  test('allows super-admin users past MCP and skills HTTP and runtime gates', async ({
+    client,
+    assert,
+  }) => {
     const superAdmin = await createUserWithRole('super-admin')
+    const accessToken = await User.accessTokens.create(superAdmin)
+    const token = accessToken.value!.release()
     assert.isTrue(await isSuperAdminUserId(superAdmin.id))
+
+    const mcpList = await client.get('/api/v1/system/agent-config/mcp-servers').bearerToken(token)
+    mcpList.assertStatus(200)
+    const skillsList = await client.get('/api/v1/system/agent-config/skills').bearerToken(token)
+    skillsList.assertStatus(200)
+    const discover = await client
+      .post('/api/v1/system/agent-config/mcp-servers/missing/discover')
+      .bearerToken(token)
+    assert.notEqual(discover.status(), 403)
 
     try {
       await callConfiguredAiAgentMcpTool({
