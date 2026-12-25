@@ -2,17 +2,7 @@ import '@adonisjs/core/providers/vinejs_provider'
 
 import vine from '@vinejs/vine'
 
-import { parsePinnedAiAgentPiExtensionSource } from '#ai/agent/pi/package_source'
 import { builtInAiAgentToolNames } from '#ai/core/ai_agent_tool_catalog'
-
-const validPiExtensionPackageSource = vine.createRule((value: unknown, _options, field) => {
-  if (typeof value !== 'string') return
-  try {
-    parsePinnedAiAgentPiExtensionSource(value)
-  } catch (error) {
-    field.report(error instanceof Error ? error.message : 'Pi 扩展包源无效', 'invalidSource', field)
-  }
-})
 
 export const updateAiAgentConfigurationValidator = vine.compile(
   vine.object({
@@ -213,10 +203,6 @@ export const installAiAgentSkillsValidator = vine.compile(
         /^(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:@[A-Za-z0-9._/-]+)?|git@[A-Za-z0-9.-]+:[^\s]+\.git|https:\/\/\S+|ssh:\/\/(?:git@)?\S+\.git)$/i
       ),
   })
-)
-
-export const aiAgentPiExtensionPackageSourceValidator = vine.compile(
-  vine.object({ source: vine.string().trim().minLength(1).use(validPiExtensionPackageSource()) })
 )
 
 export const installAiAgentSkillZipValidator = vine.compile(

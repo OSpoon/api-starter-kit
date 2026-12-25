@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
+import db from '@adonisjs/lucid/services/db'
 import type { AiChatRunUsage } from '@api-starter-kit/ai-chat-contract'
 
 import { createFinalResponseState, snapshotAgentSessionState } from '#ai/agent'
@@ -98,6 +99,7 @@ export async function runAiChatAssistantTurn(input: {
   let modelResponseIndex = 0
   let activeModelResponse: { callId: string; startedAt: number } | undefined
   const pendingModelText = new Map<string, string>()
+  const pendingModelTextTimings = new Map<string, { startedAt: number; lastAt: number }>()
   const attachedConfirmations: Array<
     Awaited<ReturnType<typeof attachAgentRunConfirmations>>[number] & { messageId: number }
   > = []
@@ -183,7 +185,17 @@ export async function runAiChatAssistantTurn(input: {
     logAgentPhase(phase.name, phase.state, phase.durationMs, phase.outcome)
   }
 
+  let retryPending = false
   const startModelResponse = async () => {
+    if (retryPending) {
+      await emit('agent_status', {
+        name: 'model_retry',
+        callId: runtimePhaseId,
+        state: 'done',
+        displayName: '模型重试',
+      })
+      retryPending = false
+    }
     modelResponseIndex += 1
     usage.modelCalls += 1
     activeModelResponse = {
@@ -210,6 +222,13 @@ export async function runAiChatAssistantTurn(input: {
     activeModelResponse = undefined
   }
 
+  const touchModelTextTiming = (callId: string) => {
+    const now = Date.now()
+    const timing = pendingModelTextTimings.get(callId)
+    if (timing) timing.lastAt = now
+    else pendingModelTextTimings.set(callId, { startedAt: now, lastAt: now })
+  }
+
   const updateModelTextDetail = async (
     callId: string,
     text: string,
@@ -220,21 +239,38 @@ export async function runAiChatAssistantTurn(input: {
     const existingIndex = runtimeDetails.findIndex(
       (item) => item.kind === 'model_text' && item.callId === callId
     )
-    const previousText =
+    const previousDetail =
       existingIndex >= 0 && runtimeDetails[existingIndex]?.kind === 'model_text'
-        ? runtimeDetails[existingIndex].text
-        : ''
+        ? runtimeDetails[existingIndex]
+        : undefined
+    const previousText = previousDetail?.text ?? ''
+    const timing = pendingModelTextTimings.get(callId)
+    const startedAt = timing?.startedAt ?? previousDetail?.startedAt
+    const durationMs =
+      !streaming && timing
+        ? Math.max(0, timing.lastAt - timing.startedAt)
+        : previousDetail?.durationMs
     const detail: AiChatRuntimeDetail = {
       kind: 'model_text',
       callId,
       text: append ? previousText + text : text,
+      ...(startedAt !== undefined ? { startedAt } : {}),
+      ...(durationMs !== undefined ? { durationMs } : {}),
     }
     if (existingIndex >= 0) runtimeDetails[existingIndex] = detail
     else runtimeDetails.push(detail)
-    await emit('agent_model_text', { callId, text, streaming, append })
+    await emit('agent_model_text', {
+      callId,
+      text,
+      streaming,
+      append,
+      ...(startedAt !== undefined ? { startedAt } : {}),
+      ...(durationMs !== undefined ? { durationMs } : {}),
+    })
   }
 
   const removeModelTextDetail = async (callId: string) => {
+    pendingModelTextTimings.delete(callId)
     const existingIndex = runtimeDetails.findIndex(
       (item) => item.kind === 'model_text' && item.callId === callId
     )
@@ -251,6 +287,7 @@ export async function runAiChatAssistantTurn(input: {
     }
     if (pendingModelText.size) await persistAssistantMessage(true)
     pendingModelText.clear()
+    pendingModelTextTimings.clear()
   }
 
   const persistAssistantMessage = async (allowEmpty = false) => {
@@ -395,6 +432,18 @@ export async function runAiChatAssistantTurn(input: {
           'AI usage event could not be recorded'
         )
       }
+    }
+    const showRetry = async (event: Extract<AiAgentTurnEvent, { source: 'retry' }>) => {
+      retryPending = true
+      const message = `模型暂时不可用，${Math.ceil(event.delayMs / 1000)} 秒后重试（${event.attempt}/${event.maxAttempts}）`
+      if (isChannelTurn) await emit('channel_progress', { content: message })
+      await emit('agent_status', {
+        name: 'model_retry',
+        callId: runtimePhaseId,
+        state: 'running',
+        displayName: '模型重试',
+        message,
+      })
     }
     aiFailureStage = 'message_stream'
     for await (const event of streamAiAgentTurnEvents(
@@ -542,6 +591,10 @@ export async function runAiChatAssistantTurn(input: {
         await emit('assistant_segment_start', {})
         continue
       }
+      if (event.source === 'retry') {
+        await showRetry(event)
+        continue
+      }
       if (event.source === 'message_start') {
         await startModelResponse()
         continue
@@ -552,6 +605,7 @@ export async function runAiChatAssistantTurn(input: {
         const previousText = pendingModelText.get(thinkingCallId) ?? ''
         const text = `${previousText}${event.value}`
         pendingModelText.set(thinkingCallId, text)
+        touchModelTextTiming(thinkingCallId)
         if (text.trim()) {
           const append = Boolean(previousText.trim())
           await updateModelTextDetail(thinkingCallId, append ? event.value : text, true, append)
@@ -563,6 +617,7 @@ export async function runAiChatAssistantTurn(input: {
         const previousText = pendingModelText.get(activeModelResponse.callId) ?? ''
         const text = `${previousText}${event.value}`
         pendingModelText.set(activeModelResponse.callId, text)
+        touchModelTextTiming(activeModelResponse.callId)
         if (isChannelTurn) {
           await emit('channel_preview', { callId: activeModelResponse.callId, text })
         } else if (text.trim()) {
@@ -596,6 +651,10 @@ export async function runAiChatAssistantTurn(input: {
           run,
           event.value.hasToolCall ? 'tool_call' : 'final_response'
         )
+        if (event.value.retrying) {
+          if (modelCallId) pendingModelText.delete(modelCallId)
+          continue
+        }
         if (event.value.error) {
           if (captureModelText && modelCallId) {
             const partialText = pendingModelText.get(modelCallId)
@@ -667,6 +726,10 @@ export async function runAiChatAssistantTurn(input: {
         if (input.signal.aborted) {
           throw new DOMException('AI request was cancelled', 'AbortError')
         }
+        if (event.source === 'retry') {
+          await showRetry(event)
+          continue
+        }
         if (event.source === 'message_start') {
           await startModelResponse()
           continue
@@ -677,6 +740,7 @@ export async function runAiChatAssistantTurn(input: {
         }
         if (event.source === 'message_end') {
           await recordModelResponse(event.value, finalizer, 'final_response')
+          if (event.value.retrying) continue
           if (event.value.error) throw event.value.error
           await persistAssistantMessage()
           continue
@@ -719,11 +783,35 @@ export async function runAiChatAssistantTurn(input: {
     }
 
     try {
-      assistantMessage.agentContext = snapshotAgentSessionState(
+      const snapshot = snapshotAgentSessionState(
         sessionRun.session.getSessionState(),
         assistantMessage.id
       )
-      await assistantMessage.save()
+      assistantMessage.agentContext = snapshot
+      if (snapshot.summary) {
+        // The retained Pi messages are authoritative even when a tool turn is split.
+        const firstId = snapshot.messages.reduce(
+          (id, message) => Math.min(id, message.sourceMessageId ?? id),
+          assistantMessage.id
+        )
+        await db.transaction(async (trx) => {
+          await assistantMessage.useTransaction(trx).save()
+          const previous = await AiChatMessage.query({ client: trx })
+            .where('conversation_id', conversation.id)
+            .where('id', '<', firstId)
+            .orderBy('id', 'desc')
+            .first()
+          await conversation
+            .useTransaction(trx)
+            .merge({
+              contextSummary: snapshot.summary,
+              contextSummaryMessageId: previous?.id ?? null,
+            })
+            .save()
+        })
+      } else {
+        await assistantMessage.save()
+      }
     } catch (error) {
       logger.warn(
         { err: error, conversationId: conversation.id, agentRunId: run.agentRunId },
@@ -754,6 +842,13 @@ export async function runAiChatAssistantTurn(input: {
     })
     return assistantMessage
   } catch (error) {
+    if (retryPending)
+      await emit('agent_status', {
+        name: 'model_retry',
+        callId: runtimePhaseId,
+        state: 'error',
+        displayName: '模型重试',
+      })
     await finishModelResponse('error')
     for (const [callId, text] of pendingModelText) {
       if (text.trim()) await updateModelTextDetail(callId, text, false)

@@ -6,7 +6,7 @@ import {
   type AgentTurnContext,
 } from '@earendil-works/pi-agent-core'
 import type { AssistantMessage, AssistantMessageEventStream, Usage } from '@earendil-works/pi-ai'
-import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent'
+import { type AgentSessionEvent, convertToLlm } from '@earendil-works/pi-coding-agent'
 import {
   InMemoryTelemetryContext,
   NOOP_TELEMETRY_CONTEXT,
@@ -14,6 +14,7 @@ import {
 } from '@earendil-works/pi-telemetry'
 import { Type } from 'typebox'
 
+import { redactAiAgentSensitiveText } from '#ai/core/ai_agent_sensitive_data'
 import { isRecord } from '#support/is_record'
 
 import type {
@@ -26,16 +27,9 @@ import type {
   AgentToolResult,
 } from '../agent.js'
 import { restoreAgentSessionState } from '../session_state.js'
-import {
-  compactPiContext,
-  estimatePiMessages,
-  getPiContextMessages,
-  trimPiContextToTokenBudget,
-  truncateTextToTokenBudget,
-} from './context_compaction.js'
-import { createPiSdkSession } from './extensions.js'
 import { createAiPrivacySession } from './privacy_boundary.js'
 import { createPiModels } from './provider.js'
+import { createPiSdkSession } from './session.js'
 import { toAgentTrace } from './trace.js'
 import type { PiAgentMessage } from './types.js'
 
@@ -240,11 +234,17 @@ function toolResult(value: unknown): AgentToolResult {
 
 function emitPiEvent(event: AgentSessionEvent, emit: (event: AgentEvent) => void, end: () => void) {
   switch (event.type) {
-    case 'agent_end':
-      if (!event.willRetry) {
-        emit({ type: 'agent_end' })
-        end()
-      }
+    case 'auto_retry_start':
+      emit({
+        type: 'retry',
+        attempt: event.attempt,
+        maxAttempts: event.maxAttempts,
+        delayMs: event.delayMs,
+      })
+      return
+    case 'agent_settled':
+      emit({ type: 'agent_end' })
+      end()
       return
     case 'message_start':
       if (event.message.role === 'user' || event.message.role === 'assistant') {
@@ -315,10 +315,7 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
   const getTelemetrySpan = () => activeSpan
   const emit = (event: AgentEvent) => events.push(event)
   const tools = typeof input.tools === 'function' ? await input.tools(emit) : input.tools
-  const sessionState = restoreAgentSessionState(
-    input.sessionState,
-    input.summary?.coveredThroughMessageId
-  )
+  const sessionState = restoreAgentSessionState(input.sessionState)
   // Seed known values before context compaction can remove their structured source.
   privacy.prepareContext({ messages: [...input.messages, ...sessionState.messages] })
   const historicalMessages = new Map<number, AgentRunOptions['messages'][number]>()
@@ -346,18 +343,8 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
             }
           }) as PiAgentMessage[])
       : toPiMessages(input.messages, input.model.providerId, input.model.api)
-  const summaryOptions = input.summary ?? {
-    enabled: false,
-    maxInputTokens: 0,
-    maxOutputTokens: 0,
-    prompt: '',
-  }
-  let contextSummary = truncateTextToTokenBudget(
-    input.summary?.text ?? '',
-    summaryOptions.maxOutputTokens
-  )
-  let contextSummaryMessageId = input.summary?.coveredThroughMessageId ?? 0
-
+  let summary = sessionState.summary ?? input.summary?.text ?? undefined
+  const reserveTokens = Math.min(model.maxTokens, Math.floor(model.contextWindow / 2))
   const initialMessages: PiAgentMessage[] = [
     {
       role: 'system',
@@ -365,16 +352,6 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
       sections: { runtime_context: input.runtimeContext?.initialValue ?? '' },
       timestamp: Date.now(),
     } as PiAgentMessage,
-    ...(contextSummary
-      ? [
-          {
-            role: 'user' as const,
-            content: `<conversation-summary>\n${contextSummary}\n</conversation-summary>`,
-            timestamp: Date.now(),
-            isContextSummary: true,
-          },
-        ]
-      : []),
     ...priorMessages,
   ]
   let hasQueuedMessages = () => false
@@ -439,37 +416,14 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
     steeringMode: 'one-at-a-time',
     followUpMode: 'one-at-a-time',
     sessionId: input.sessionId,
-    convertToLlm: getPiContextMessages,
-    transformContext: async (messages, signal) => {
-      const tokenBudget = Math.max(model.contextWindow - model.maxTokens, 1)
-      if (summaryOptions.enabled && estimatePiMessages(messages) > tokenBudget) {
-        try {
-          const compacted = await compactPiContext({
-            messages,
-            models,
-            model,
-            tokenBudget,
-            previousSummary: contextSummary,
-            coveredThroughMessageId: contextSummaryMessageId,
-            summaryInputTokenBudget: summaryOptions.maxInputTokens,
-            summaryOutputTokenBudget: Math.min(summaryOptions.maxOutputTokens, model.maxTokens),
-            summaryPrompt: summaryOptions.prompt,
-            signal,
-            onCompaction: summaryOptions.save,
-            onUsage: summaryOptions.onUsage,
-            getTelemetrySpan,
-          })
-          if (compacted) {
-            contextSummary = compacted.summary
-            contextSummaryMessageId = compacted.coveredThroughMessageId
-            return trimPiContextToTokenBudget(compacted.messages, tokenBudget)
-          }
-        } catch {
-          // A failed summary request falls back to trimming the current context.
-        }
-      }
-      return trimPiContextToTokenBudget(messages, tokenBudget)
-    },
+    convertToLlm: (messages) =>
+      convertToLlm(
+        messages.map((message) => {
+          const copy = { ...message } as PiAgentMessage
+          delete copy.sourceMessageId
+          return copy
+        })
+      ),
     finishTurn: (context: AgentTurnContext) =>
       input.shouldStopAfterTurn?.({
         stopReason: context.message.stopReason,
@@ -486,7 +440,15 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
       : undefined,
   })
   const piSession = await createPiSdkSession({
-    loadExtensions: false,
+    summary,
+    compaction: {
+      enabled: input.summary?.enabled ?? false,
+      reserveTokens,
+      keepRecentTokens: Math.min(
+        input.summary?.keepRecentTokens ?? 6000,
+        Math.floor((model.contextWindow - reserveTokens) / 2)
+      ),
+    },
     enableNativeSkills: input.enableNativeSkills,
     enabledSkillNames: input.enabledSkillNames,
     sandboxWorkspace: input.sandboxWorkspace,
@@ -505,7 +467,45 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
     events.end()
   }
   let pendingSourceMessageId: number | undefined
+  let pendingFailure: AssistantMessage | undefined
+  const usageWrites: Promise<void>[] = []
   piSession.subscribe((event) => {
+    if (event.type === 'compaction_end' && event.result) {
+      summary = redactAiAgentSensitiveText(event.result.summary)
+      if (event.result.usage && input.summary?.onUsage) {
+        usageWrites.push(
+          Promise.resolve(
+            input.summary.onUsage({
+              providerId: model.provider,
+              modelId: model.id,
+              baseUrl: model.baseUrl,
+              status: 'completed',
+              usage: event.result.usage,
+            })
+          )
+        )
+      }
+    }
+    // Pi can recover a failed attempt before the session settles.
+    if (event.type === 'message_end' && event.message.role === 'assistant') {
+      if (event.message.stopReason === 'error') {
+        pendingFailure = event.message
+        return
+      }
+      pendingFailure = undefined
+    }
+    if (pendingFailure && event.type === 'message_start' && event.message.role === 'assistant') {
+      emit({
+        type: 'message_end',
+        message: normalizeAssistantMessage(pendingFailure),
+        retrying: true,
+      })
+      pendingFailure = undefined
+    }
+    if (event.type === 'agent_settled' && pendingFailure) {
+      emit({ type: 'message_end', message: normalizeAssistantMessage(pendingFailure) })
+      pendingFailure = undefined
+    }
     if (event.type === 'message_start' && event.message.role === 'user') {
       if (pendingSourceMessageId !== undefined) {
         ;(event.message as PiAgentMessage).sourceMessageId = pendingSourceMessageId
@@ -547,13 +547,15 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
         })
       } finally {
         pendingSourceMessageId = undefined
+        await Promise.all(usageWrites.splice(0))
       }
     },
     hasQueuedMessages: () => piSession.pendingMessageCount > 0,
     getSessionState: () => ({
       version: 1,
+      ...(summary ? { summary } : {}),
       messages: piSession.messages.filter(
-        (message) => message.role !== 'system'
+        (message) => message.role !== 'system' && message.role !== 'compactionSummary'
       ) as AgentSessionMessage[],
     }),
     dispose,

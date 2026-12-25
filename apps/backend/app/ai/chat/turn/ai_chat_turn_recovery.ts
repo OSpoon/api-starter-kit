@@ -1,7 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
 
-import { AiAgentContextOverflowError } from '#ai/agent/pi/context_compaction'
 import { failUnattachedAgentRunConfirmations } from '#ai/core/ai_agent_confirmation'
 
 const MAX_CONFIRMATION_CLEANUP_ATTEMPTS = 3
@@ -17,9 +16,6 @@ export function shouldPreserveInterruptedRun(error: unknown) {
 
 export function getSafeAiErrorMessage(error: unknown) {
   if (isAbortError(error)) return '本次回复已停止'
-  if (error instanceof AiAgentContextOverflowError) {
-    return '对话内容过长，暂时无法生成回复。请缩短问题或新建会话后重试。'
-  }
   if (
     error instanceof Error &&
     error.message.startsWith('Model output contains an unrecoverable tool call.')

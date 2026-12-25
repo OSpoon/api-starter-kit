@@ -1,39 +1,28 @@
 import { spawn } from 'node:child_process'
 
-import { SandboxManager } from '@anthropic-ai/sandbox-runtime'
 import type { BashOperations } from '@earendil-works/pi-coding-agent'
 
-let sandboxInitPromise: Promise<void> | undefined
-
-function ensureSandboxInitialized() {
-  sandboxInitPromise ??= SandboxManager.initialize({
-    network: { allowedDomains: [], deniedDomains: [], strictAllowlist: true },
-    filesystem: { denyRead: [], allowWrite: [], denyWrite: [] },
-    enableWeakerNestedSandbox: false,
-  }).catch((error: unknown) => {
-    sandboxInitPromise = undefined
-    throw error
-  })
-  return sandboxInitPromise
-}
+import { wrapSkillBash } from '#services/ai_agent_skill_execution_service'
 
 /**
  * Pi-native `BashOperations` backed by `@anthropic-ai/sandbox-runtime`.
  * Prevents arbitrary network access and restricts filesystem writes when
  * Pi's built-in `bash` tool is enabled in an isolated workspace session.
  */
-export function createSandboxedBashOperations(options?: { timeoutMs?: number }): BashOperations {
+export function createSandboxedBashOperations(options: {
+  enabledSkills: readonly string[]
+  timeoutMs?: number
+}): BashOperations {
   return {
     async exec(command, cwd, execOptions) {
-      await ensureSandboxInitialized()
-      const wrappedCommand = await SandboxManager.wrapWithSandbox(command)
+      const { argv } = await wrapSkillBash(command, cwd, options.enabledSkills, execOptions.signal)
       const effectiveTimeoutMs =
         execOptions.timeout !== undefined ? execOptions.timeout * 1_000 : options?.timeoutMs
 
       return new Promise<{ exitCode: number | null }>((resolve, reject) => {
-        const child = spawn('/bin/bash', ['-lc', wrappedCommand], {
+        const child = spawn(argv[0]!, argv.slice(1), {
           cwd,
-          env: execOptions.env ?? { PATH: process.env.PATH ?? '/usr/bin:/bin' },
+          env: { PATH: '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin' },
           stdio: ['ignore', 'pipe', 'pipe'],
         })
 

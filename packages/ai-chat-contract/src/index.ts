@@ -90,7 +90,14 @@ export interface AiChatRunMeta {
 }
 
 export type AiChatTimelineItem =
-  | { kind: 'model_text'; callId: string; text: string; streaming?: boolean }
+  | {
+      kind: 'model_text'
+      callId: string
+      text: string
+      streaming?: boolean
+      startedAt?: number
+      durationMs?: number
+    }
   | {
       kind: 'plan'
       turn?: number
@@ -161,7 +168,14 @@ export interface AiChatStreamEventMap {
   delta: { content: string }
   assistant_segment_start: Record<string, never>
   agent_status: AiChatAgentActivity
-  agent_model_text: { callId: string; text: string; streaming: boolean; append: boolean }
+  agent_model_text: {
+    callId: string
+    text: string
+    streaming: boolean
+    append: boolean
+    startedAt?: number
+    durationMs?: number
+  }
   agent_model_text_clear: { callId: string }
   agent_plan: {
     turn?: number

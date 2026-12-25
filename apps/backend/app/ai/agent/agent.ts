@@ -10,7 +10,6 @@ export type AgentSessionMessage = {
   content: string | AgentContentPart[]
   timestamp: number
   sourceMessageId?: number
-  isContextSummary?: boolean
   [key: string]: unknown
 }
 
@@ -42,6 +41,7 @@ export type AgentTrace = StoredTrace
 export type AgentUsage = Usage
 
 export type AgentTool = {
+  exposure?: 'deferred'
   name: string
   label?: string
   description: string
@@ -97,6 +97,7 @@ export type AgentAssistantMessage = {
 
 export type AgentEvent =
   | { type: 'agent_end' }
+  | { type: 'retry'; attempt: number; maxAttempts: number; delayMs: number }
   | { type: 'message_start'; role: 'user' | 'assistant' }
   | { type: 'text_delta'; delta: string }
   | { type: 'thinking_delta'; delta: string }
@@ -104,6 +105,7 @@ export type AgentEvent =
   | {
       type: 'message_end'
       message: AgentAssistantMessage
+      retrying?: boolean
     }
   | { type: 'tool_start'; toolCallId: string; toolName: string; args: unknown }
   | {
@@ -125,6 +127,7 @@ export type AgentEvent =
 
 export type AgentSessionState = {
   version: 1
+  summary?: string
   messages: AgentSessionMessage[]
 }
 
@@ -158,7 +161,6 @@ export type AgentRunOptions = {
   tools: AgentTool[] | ((emit: (event: AgentEvent) => void) => Promise<AgentTool[]>)
   messages: AgentChatMessage[]
   sessionState?: unknown
-  loadPiExtensions?: boolean
   enableNativeSkills?: boolean
   enabledSkillNames?: string[]
   expandPromptTemplates?: boolean
@@ -177,12 +179,8 @@ export type AgentRunOptions = {
   }
   summary?: {
     text?: string | null
-    coveredThroughMessageId?: number | null
     enabled: boolean
-    maxInputTokens: number
-    maxOutputTokens: number
-    prompt: string
-    save?: (summary: string, coveredThroughMessageId: number) => Promise<void>
+    keepRecentTokens: number
     onUsage?: (usage: AgentModelUsage) => void | Promise<void>
   }
   telemetry?: {

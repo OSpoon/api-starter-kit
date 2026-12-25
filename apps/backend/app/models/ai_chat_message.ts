@@ -25,7 +25,12 @@ export function isCitation(value: unknown): value is AiChatCitation {
 function isRuntimeDetail(value: unknown): value is AiChatRuntimeDetail {
   if (!isJsonRecord(value)) return false
   if (value.kind === 'model_text') {
-    return typeof value.callId === 'string' && typeof value.text === 'string'
+    return (
+      typeof value.callId === 'string' &&
+      typeof value.text === 'string' &&
+      (value.startedAt === undefined || typeof value.startedAt === 'number') &&
+      (value.durationMs === undefined || typeof value.durationMs === 'number')
+    )
   }
   if (value.kind === 'tool') {
     return (

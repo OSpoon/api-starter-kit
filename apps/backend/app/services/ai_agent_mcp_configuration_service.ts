@@ -3,6 +3,7 @@ import { isAbsolute } from 'node:path'
 
 import encryption from '@adonisjs/core/services/encryption'
 import db from '@adonisjs/lucid/services/db'
+import { validateMcpServerConfig } from '@earendil-works/pi-mcp'
 
 import { closeAllAiAgentMcpClients, invalidateAiAgentMcpClient } from '#ai/agent/mcp/mcp_client'
 import { builtInAiAgentToolNames } from '#ai/core/ai_agent_tool_catalog'
@@ -72,28 +73,35 @@ function assertIntegerOption(value: number | undefined, name: string, min: numbe
 
 export function assertAiAgentMcpConfiguration(input: AiAgentMcpProcessConfiguration) {
   assertIntegerOption(input.maxMessageBytes, '消息大小限制', 1)
-  if (input.timeout !== undefined && (!Number.isFinite(input.timeout) || input.timeout <= 0)) {
+  if (input.timeout !== undefined && !Number.isFinite(input.timeout)) {
     throw new Error('MCP 请求超时无效')
   }
   if (input.type === 'http' || input.type === 'streamable-http' || 'url' in input) {
+    const validated = validateMcpServerConfig('mcp-server', {
+      type: input.type,
+      url: input.url,
+      headers: input.headers,
+      enabled: input.enabled,
+      description: input.description,
+      timeout: input.timeout,
+    })
+    if (validated.kind !== 'http') {
+      throw new Error(
+        validated.kind === 'invalid' ? `MCP 配置无效: ${validated.error}` : 'MCP HTTP 配置无效'
+      )
+    }
     assertIntegerOption(input.reconnect?.initialDelayMs, '重连初始延迟', 0)
     assertIntegerOption(input.reconnect?.maxDelayMs, '重连最大延迟', 0)
     assertIntegerOption(input.reconnect?.maxRetries, '重连次数', 0)
-    let url: URL
-    try {
-      url = new URL(input.url)
-    } catch {
-      throw new Error('MCP URL 无效')
-    }
-    const headers = input.headers ?? {}
+    const url = new URL(validated.config.url)
+    const headers = validated.config.headers ?? {}
     const seenHeaders = new Set<string>()
     if (
-      !['http:', 'https:'].includes(url.protocol) ||
       !url.hostname ||
       url.username ||
       url.password ||
       url.hash ||
-      input.url.includes('#') ||
+      validated.config.url.includes('#') ||
       (url.href.slice(url.protocol.length + 2).split(/[/?#]/, 1)[0] ?? '').includes('@') ||
       Object.entries(headers).some(([name, value]) => {
         const normalizedName = name.toLowerCase()
@@ -123,10 +131,27 @@ export function assertAiAgentMcpConfiguration(input: AiAgentMcpProcessConfigurat
     }
   }
 
+  const validated = validateMcpServerConfig('mcp-server', {
+    type: input.type,
+    command: input.command.trim(),
+    args: input.args,
+    cwd: input.cwd?.trim() || undefined,
+    env: input.environment,
+    enabled: input.enabled,
+    description: input.description,
+    timeout: input.timeout,
+  })
+  if (validated.kind !== 'stdio') {
+    throw new Error(
+      validated.kind === 'invalid' ? `MCP 配置无效: ${validated.error}` : 'MCP stdio 配置无效'
+    )
+  }
   assertIntegerOption(input.maxStderrBytes, '错误输出大小限制', 1)
   assertIntegerOption(input.closeTimeoutMs, '关闭超时', 0)
-  const command = input.command.trim()
-  const cwd = input.cwd?.trim() || undefined
+  const command = validated.config.command
+  const cwd = validated.config.cwd
+  const args = validated.config.args ?? []
+  const environment = validated.config.env ?? {}
   if (
     (!isAbsolute(command) && !/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(command)) ||
     command.includes('\0')
@@ -136,10 +161,9 @@ export function assertAiAgentMcpConfiguration(input: AiAgentMcpProcessConfigurat
   if (cwd && (!isAbsolute(cwd) || cwd.includes('\0'))) {
     throw new Error('MCP 工作目录必须是服务器上的绝对路径')
   }
-  if (input.args.some((argument) => argument.includes('\0'))) {
+  if (args.some((argument) => argument.includes('\0'))) {
     throw new Error('MCP 参数包含无效字符')
   }
-  const environment = input.environment ?? {}
   if (
     Object.entries(environment).some(
       ([key, value]) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || value.includes('\0')
@@ -153,7 +177,7 @@ export function assertAiAgentMcpConfiguration(input: AiAgentMcpProcessConfigurat
     enabled: input.enabled,
     timeout: input.timeout,
     command,
-    args: input.args,
+    args,
     cwd,
     environment,
     inheritEnv: input.inheritEnv,

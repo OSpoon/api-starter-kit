@@ -16,7 +16,7 @@ import {
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 
-import { parse } from 'yaml'
+import { parseFrontmatter } from '@earendil-works/pi-coding-agent'
 
 import { getPiAgentPath } from '#ai/agent/pi/paths'
 import type {
@@ -91,12 +91,10 @@ async function writeState(workspace: string, state: Record<string, boolean>) {
 }
 
 function parseSkillFrontmatter(content: string) {
-  const match = /^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(content)
-  if (!match) return {}
   try {
-    const parsed: unknown = parse(match[1]!)
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
+    const { frontmatter } = parseFrontmatter(content)
+    return frontmatter && typeof frontmatter === 'object' && !Array.isArray(frontmatter)
+      ? frontmatter
       : {}
   } catch {
     return {}

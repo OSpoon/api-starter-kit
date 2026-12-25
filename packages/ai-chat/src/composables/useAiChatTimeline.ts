@@ -47,6 +47,7 @@ export type NormalizedTimelineStep =
       item: Extract<AiChatTimelineItem, { kind: 'model_text' }>
       status: TraceItemStatus
       label: string
+      duration?: string
       text: string
     }
   | {
@@ -295,6 +296,11 @@ export function useAiChatTimeline(
           item,
           status: item.streaming ? 'running' : undefined,
           label: t('ai_chat.timeline.model_text'),
+          duration: getDurationText(
+            item.streaming ? 'running' : 'done',
+            item.startedAt,
+            item.durationMs
+          ),
           text,
         })
         continue

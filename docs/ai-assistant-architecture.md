@@ -23,21 +23,21 @@ flowchart TB
 - Backend 管理会话编排、提示策略、授权、审计、工具注册和持久化；可复用的领域逻辑位于 `apps/backend/app/services`。
 - HTTP controller 处理会话归属、输入校验、消息持久化和 SSE 生命周期。渠道 adapter 将平台消息转换为共享 Agent 输入，不另建 AI runtime。
 - `ai_agent_runtime` 组合模型配置与 backend 工具，并通过 Pi 原生 `customTools` 与 `allowedToolNames` 控制可见范围。
-- Pi SDK 提供会话与摘要生成；backend 保留摘要覆盖的消息边界、完整历史及数据库持久化。
+- Pi AgentSession 负责自动压缩、上下文溢出恢复和瞬时错误重试，服务端在 agent_settled 后结束流。AI_AGENT_CONTEXT_SUMMARY_ENABLED 默认开启，AI_AGENT_CONTEXT_KEEP_RECENT_TOKENS 默认保留最近 6000 个 token，最多占可用输入窗口的一半。后端保留完整历史，按 Pi 保留的消息恢复会话，数据库消息边界仅用于历史查询。
 - 第三方 Pi 扩展包管理与扩展加载已禁用（`noExtensions: true`）；原生技能通过 `DefaultResourceLoader`（`skillsOverride` 与数据库启停状态同步）加载，并在 `full` 模式下将 `read` 与受 OS sandbox 隔离的 `bash`（`BashOperations`）作用域限定到托管技能目录。技能内容是非可信输入，不能定义权限或替代工具契约。
-- MCP 支持管理员配置的 stdio 子进程和 Streamable HTTP，运行时按 `serverId` 与配置指纹复用长连接，监听 `notifications/tools/list_changed` 自动失效工具缓存，并在配置变更、停用或进程退出时关闭连接。stdio 进程以 backend 用户身份运行且不经过技能 sandbox；HTTP 请求由 backend 发起。只配置可信程序和服务地址。每个工具可设置为直接执行或确认执行；新工具默认根据 `readOnlyHint` 初始化，之后以保存的逐工具策略为准。
+- MCP 支持管理员配置的 stdio 子进程和 Streamable HTTP，运行时按 `serverId` 与配置指纹复用长连接，监听 `notifications/tools/list_changed` 自动失效工具缓存，并在配置变更、停用或进程退出时关闭连接。stdio 进程以 backend 用户身份运行且不经过技能 sandbox；HTTP 请求由 backend 发起。只配置可信程序和服务地址。Pi 的 `tool_search` 按需加载已注册的 MCP 服务端工具。每个工具可设置为直接执行或确认执行；新工具默认根据 `readOnlyHint` 初始化，之后以保存的逐工具策略为准。
 
 ## 提示词与工具描述的维护入口
 
-| 内容                             | 源码位置                                                                                                                         |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Agent 系统、领域、渠道与摘要提示 | `apps/backend/app/ai/policy/ai_agent_prompt_policy.ts`                                                                           |
-| 工作流工具适配与只读注册         | `apps/backend/app/ai/registry/ai_workflow_tool_adapters.ts`、`workflowToolProviders` in `ai_agent_tool_registry.ts`              |
-| 工具描述与参数 schema            | `apps/backend/app/ai/registry/ai_agent_tool_registry.ts`、`apps/backend/app/ai/tools/`、`apps/backend/app/ai/agent/pi/engine.ts` |
-| 动态 OpenAPI 工具                | `apps/backend/app/ai/registry/ai_agent_openapi_tool_registry.ts`                                                                 |
-| 操作与确认续答                   | `apps/backend/app/ai/core/ai_agent_action_registry.ts`、`apps/backend/app/ai/chat/confirmed_tool_result_summary.ts`              |
-| 知识元数据提示                   | `apps/backend/app/services/knowledge_metadata_service.ts`                                                                        |
-| 界面文案与 CLI 回归校验          | `apps/frontend/src/locales/`、`apps/backend/commands/ai_evaluate.ts`、`apps/backend/tests/`                                      |
+| 内容                       | 源码位置                                                                                                                         |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Agent 系统、领域与渠道提示 | `apps/backend/app/ai/policy/ai_agent_prompt_policy.ts`                                                                           |
+| 工作流工具适配与只读注册   | `apps/backend/app/ai/registry/ai_workflow_tool_adapters.ts`、`workflowToolProviders` in `ai_agent_tool_registry.ts`              |
+| 工具描述与参数 schema      | `apps/backend/app/ai/registry/ai_agent_tool_registry.ts`、`apps/backend/app/ai/tools/`、`apps/backend/app/ai/agent/pi/engine.ts` |
+| 动态 OpenAPI 工具          | `apps/backend/app/ai/registry/ai_agent_openapi_tool_registry.ts`                                                                 |
+| 操作与确认续答             | `apps/backend/app/ai/core/ai_agent_action_registry.ts`、`apps/backend/app/ai/chat/confirmed_tool_result_summary.ts`              |
+| 知识元数据提示             | `apps/backend/app/services/knowledge_metadata_service.ts`                                                                        |
+| 界面文案与 CLI 回归校验    | `apps/frontend/src/locales/`、`apps/backend/commands/ai_evaluate.ts`、`apps/backend/tests/`                                      |
 
 行为规则变更同步更新 backend 测试或评估用例；用户可见文案以 locale 源文件为准。工具、查询、操作和确认契约见 [`apps/backend/AGENTS.md`](../apps/backend/AGENTS.md)。
 

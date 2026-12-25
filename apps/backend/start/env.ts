@@ -63,8 +63,7 @@ export default await Env.create(new URL('../', import.meta.url), {
   KNOWLEDGE_CHUNK_MAX_CHARACTERS: Env.schema.number.optional(),
   KNOWLEDGE_CHUNK_OVERLAP_CHARACTERS: Env.schema.number.optional(),
   AI_AGENT_CONTEXT_SUMMARY_ENABLED: Env.schema.boolean.optional(),
-  AI_AGENT_CONTEXT_SUMMARY_MAX_INPUT_TOKENS: Env.schema.number.optional(),
-  AI_AGENT_CONTEXT_SUMMARY_MAX_OUTPUT_TOKENS: Env.schema.number.optional(),
+  AI_AGENT_CONTEXT_KEEP_RECENT_TOKENS: Env.schema.number.optional(),
   PI_AGENT_HOME: Env.schema.string.optional(),
 
   // Observability

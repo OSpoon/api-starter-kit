@@ -40,6 +40,7 @@ export type AiAgentToolFrame =
   | { event: 'agent_confirmation'; data: AiChatStreamEventMap['agent_confirmation'] }
 
 export type AiAgentTurnEvent =
+  | { source: 'retry'; attempt: number; maxAttempts: number; delayMs: number }
   | { source: 'queued_user_message' }
   | { source: 'message_start' }
   | { source: 'model_text_delta'; value: string }
@@ -58,6 +59,7 @@ export type AiAgentTurnEvent =
         cacheReadTokens: number
         cacheWriteTokens: number
         totalTokens: number
+        retrying?: boolean
         error?: Error
       }
     }
@@ -341,6 +343,15 @@ export async function* streamAiAgentTurnEvents(
   let userMessagesSeen = 0
   for await (const event of run.session.events) {
     if (signal.aborted) throw new DOMException('AI request was cancelled', 'AbortError')
+    if (event.type === 'retry') {
+      yield {
+        source: 'retry',
+        attempt: event.attempt,
+        maxAttempts: event.maxAttempts,
+        delayMs: event.delayMs,
+      }
+      continue
+    }
     if (event.type === 'confirmation_requested') {
       const confirmation = event.confirmation as AiAgentConfirmationSummary
       pendingConfirmations.set(event.toolCallId, confirmation)
@@ -407,7 +418,10 @@ export async function* streamAiAgentTurnEvents(
     if (event.type === 'message_end') {
       const { hasToolCall, text: rawText } = event.message
       const finalText = rawText || assistantTextBuffer
-      if (!hasToolCall && !options.streamText) {
+      if (event.retrying) {
+        assistantTextBuffer = ''
+        assistantTextDeltas = []
+      } else if (!hasToolCall && !options.streamText) {
         for (const delta of getAssistantTextDeltas(
           finalText,
           assistantTextBuffer,
@@ -435,6 +449,7 @@ export async function* streamAiAgentTurnEvents(
       yield {
         source: 'message_end',
         value: {
+          ...(event.retrying ? { retrying: true } : {}),
           providerId: event.message.providerId,
           modelId: event.message.modelId,
           baseUrl: run.model.baseUrl,

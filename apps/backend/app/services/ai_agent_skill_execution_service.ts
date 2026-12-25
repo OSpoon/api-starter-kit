@@ -51,6 +51,47 @@ function getSkillsRoot() {
   return getPiAgentPath('skills', '.agents', 'skills')
 }
 
+export async function wrapSkillBash(
+  command: string,
+  cwd: string,
+  enabledSkills: readonly string[],
+  signal?: AbortSignal
+) {
+  const root = getSkillsRoot()
+  if (resolve(cwd) !== root || !enabledSkills.length) throw new Error('技能工作区无效')
+  const directories = enabledSkills.map((code) => {
+    const directory = resolve(root, code)
+    if (
+      !code ||
+      code === '.' ||
+      code === '..' ||
+      relative(root, directory) !== code ||
+      code.includes(sep)
+    )
+      throw new Error('技能名称无效')
+    return directory
+  })
+  await getSandboxInitialization()
+  return SandboxManager.wrapWithSandboxArgv(
+    command,
+    '/bin/bash',
+    {
+      filesystem: {
+        denyRead: [
+          resolve(process.cwd()),
+          getPiAgentPath(),
+          resolve(process.env.HOME ?? '/home/node'),
+        ],
+        allowRead: [...directories, ...(seccompHelperPath ? [seccompHelperPath] : [])],
+        allowWrite: [],
+        denyWrite: [resolve(process.cwd()), getPiAgentPath(), '/tmp/claude'],
+      },
+    },
+    signal,
+    root
+  )
+}
+
 async function validateSkillSources(skillDirectory: string) {
   const pending = [skillDirectory]
   const scripts: string[] = []
