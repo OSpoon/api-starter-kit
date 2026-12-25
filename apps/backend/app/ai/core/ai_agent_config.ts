@@ -16,19 +16,12 @@ export function getAiAgentModelName() {
 }
 
 export function getAiAgentSummarizationOptions() {
-  const clampTokens = (value: number | undefined, fallback: number, maximum: number) =>
-    Math.min(Math.max(Math.floor(value ?? fallback), 128), maximum)
-  const maxInputTokens = clampTokens(
-    env.get('AI_AGENT_CONTEXT_SUMMARY_MAX_INPUT_TOKENS'),
-    6000,
-    32000
-  )
-
   return {
     enabled: env.get('AI_AGENT_CONTEXT_SUMMARY_ENABLED') ?? true,
-    thresholdTokens: maxInputTokens,
-    maxInputTokens,
-    maxOutputTokens: clampTokens(env.get('AI_AGENT_CONTEXT_SUMMARY_MAX_OUTPUT_TOKENS'), 1200, 8192),
+    keepRecentTokens: Math.max(
+      128,
+      Math.floor(env.get('AI_AGENT_CONTEXT_KEEP_RECENT_TOKENS') ?? 6000)
+    ),
   }
 }
 

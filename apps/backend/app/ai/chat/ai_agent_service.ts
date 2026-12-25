@@ -38,15 +38,13 @@ async function buildLiveSessionContext(
 ) {
   const runtimeContext = `\nServer-generated runtime context (JSON): ${serializeAiAgentRuntimeContext(undefined, timeZone)}`
   let contextSummary: string | null = null
-  let contextSummaryMessageId: number | null = null
   try {
     const conversation = await AiChatConversation.query()
       .where('id', conversationId)
       .where('user_id', userId)
-      .select(['context_summary', 'context_summary_message_id'])
+      .select(['context_summary'])
       .first()
     contextSummary = conversation?.contextSummary ?? null
-    contextSummaryMessageId = conversation?.contextSummaryMessageId ?? null
     const hasPdfAttachments = includeAttachments
       ? await hasAiChatPdfAttachments(conversationId, userId)
       : false
@@ -66,7 +64,6 @@ async function buildLiveSessionContext(
     return {
       context: `${runtimeContext} ${pendingConfirmationContext}${attachmentContext}`,
       contextSummary,
-      contextSummaryMessageId,
       hasPdfAttachments,
     }
   } catch (error) {
@@ -102,15 +99,6 @@ export async function createAiAgentStream(
     includeAttachments,
     timeZone
   )
-  const persistCompaction = async (summary: string, coveredThroughMessageId: number) => {
-    await AiChatConversation.query()
-      .where('id', input.conversationId)
-      .where('user_id', input.userId)
-      .update({
-        context_summary: summary,
-        context_summary_message_id: coveredThroughMessageId || null,
-      })
-  }
   const session = await createAiAgentRuntime({
     ...runtimeInput,
     agentRunId,
@@ -118,7 +106,6 @@ export async function createAiAgentStream(
     liveSessionContext: sessionContext.context,
     hasPdfAttachments: sessionContext.hasPdfAttachments,
     contextSummary: sessionContext.contextSummary,
-    contextSummaryMessageId: sessionContext.contextSummaryMessageId,
     getLiveSessionContext: async () => {
       const refreshedContext = await buildLiveSessionContext(
         input.conversationId,
@@ -128,7 +115,6 @@ export async function createAiAgentStream(
       )
       return refreshedContext.context
     },
-    onCompaction: persistCompaction,
     onCompactionUsage: async (usage) => {
       try {
         await recordAiUsageEvent({

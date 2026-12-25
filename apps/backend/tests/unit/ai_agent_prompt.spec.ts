@@ -52,7 +52,7 @@ test.group('AI agent prompt', () => {
     )
     assert.include(
       prompt,
-      "Select among tools, MCP tools, relevant skills, and Pi extension tools by semantic fit between the user's intent and each capability's registered description"
+      "Select among tools, MCP tools, and relevant skills by semantic fit between the user's intent and each capability's registered description"
     )
     assert.include(
       prompt,

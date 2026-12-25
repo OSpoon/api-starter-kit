@@ -15,10 +15,16 @@ import { createPiAgentSession } from '#ai/agent/pi'
 import env from '#start/env'
 
 type MockReply =
+  | { kind: 'busy' }
   | { kind: 'text'; text: string }
   | { kind: 'tool_call'; id: string; name: string; args: Record<string, unknown> }
 
 function writeSseReply(res: import('node:http').ServerResponse, reply: MockReply) {
+  if (reply.kind === 'busy') {
+    res.writeHead(503, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ error: { message: 'Service unavailable' } }))
+    return
+  }
   res.writeHead(200, { 'content-type': 'text/event-stream' })
   if (reply.kind === 'text') {
     res.write(
@@ -59,10 +65,16 @@ function writeSseReply(res: import('node:http').ServerResponse, reply: MockReply
 
 async function startMockOpenAiServer(replies: MockReply[], onFirstRequest?: () => Promise<void>) {
   let index = 0
+  const requests: string[] = []
   let requestCount = 0
   const server: Server = createServer((req, res) => {
-    req.resume()
+    let body = ''
+    req.setEncoding('utf8')
+    req.on('data', (chunk) => {
+      body += chunk
+    })
     req.on('end', async () => {
+      requests.push(body)
       requestCount += 1
       if (requestCount === 1) await onFirstRequest?.()
       const reply = replies[index++] ?? { kind: 'text', text: `reply-${requestCount}` }
@@ -73,6 +85,7 @@ async function startMockOpenAiServer(replies: MockReply[], onFirstRequest?: () =
   const { port } = server.address() as AddressInfo
   return {
     baseUrl: `http://127.0.0.1:${port}/v1`,
+    requests,
     getRequestCount: () => requestCount,
     close: () =>
       new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
@@ -105,6 +118,102 @@ test.group('Pi agent session lifecycle', (group) => {
     await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
   })
 
+  test('settles after a transient model error without exposing a terminal failure', async ({
+    assert,
+  }) => {
+    const server = await startMockOpenAiServer([
+      { kind: 'busy' },
+      { kind: 'text', text: 'recovered' },
+    ])
+    servers.push(server)
+    const session = await createPiAgentSession({
+      model: modelConfig(server.baseUrl),
+      systemPrompt: 'Test',
+      tools: [],
+      messages: [],
+      sessionId: crypto.randomUUID(),
+      initialPrompt: 'hello',
+    })
+    const events: AgentEvent[] = []
+    for await (const event of session.events) events.push(event)
+    await session.completion
+    assert.equal(server.getRequestCount(), 2)
+    assert.equal(events.at(-1)?.type, 'agent_end')
+    assert.deepEqual(
+      events
+        .filter((e) => e.type === 'message_end')
+        .filter((e) => !e.retrying)
+        .map((e) => e.message.text),
+      ['recovered']
+    )
+  }).timeout(15000)
+
+  test('compacts long history through Pi and restores the retained tail once', async ({
+    assert,
+  }) => {
+    const server = await startMockOpenAiServer([{ kind: 'text', text: 'durable-goal' }])
+    servers.push(server)
+    const options = {
+      model: { ...modelConfig(server.baseUrl), contextWindow: 4096, maxTokens: 1024 },
+      systemPrompt: 'Test',
+      tools: [],
+      sessionId: crypto.randomUUID(),
+      summary: { enabled: true, keepRecentTokens: 256 },
+    }
+    const session = await createPiAgentSession({
+      ...options,
+      messages: [
+        { role: 'user', id: 1, content: 'old-detail '.repeat(1500) },
+        { role: 'assistant', id: 2, content: 'ok' },
+        { role: 'user', id: 3, content: 'recent '.repeat(200) },
+        { role: 'assistant', id: 4, content: 'ack' },
+      ],
+      initialPrompt: 'continuation',
+      initialPromptMessageId: 5,
+    })
+    await session.completion
+    const state = snapshotAgentSessionState(session.getSessionState(), 6)
+    assert.include(state.summary ?? '', 'durable-goal')
+    const next = await createPiAgentSession({
+      ...options,
+      sessionState: state,
+      messages: [],
+      initialPrompt: 'next',
+    })
+    await next.completion
+    const request = server.requests.at(-1)!
+    assert.notInclude(request, 'old-detail')
+    assert.lengthOf(request.match(/durable-goal/g) ?? [], 1)
+    assert.include(request, 'continuation')
+  })
+
+  test('restores a native summary and only the retained messages', async ({ assert }) => {
+    const server = await startMockOpenAiServer([])
+    servers.push(server)
+    const session = await createPiAgentSession({
+      model: modelConfig(server.baseUrl),
+      systemPrompt: 'Test',
+      tools: [],
+      messages: [{ role: 'user', content: 'old' }],
+      sessionId: crypto.randomUUID(),
+      initialPrompt: 'continue',
+      initialPromptMessageId: 12,
+      sessionState: {
+        version: 1,
+        summary: 'prior goal',
+        messages: [{ role: 'user', content: 'kept', timestamp: 1, sourceMessageId: 11 }],
+      },
+      summary: { enabled: true, keepRecentTokens: 1000 },
+    })
+    await session.completion
+    const state = session.getSessionState()
+    assert.equal(state.summary, 'prior goal')
+    assert.deepEqual(
+      state.messages.filter((m) => m.role === 'user').map((m) => m.sourceMessageId),
+      [11, 12]
+    )
+  })
+
   test('keeps identical queued prompts tied to their IDs in Pi delivery order', async ({
     assert,
   }) => {
@@ -128,10 +237,7 @@ test.group('Pi agent session lifecycle', (group) => {
         snapshot.messages.filter((m) => m.role === 'user').map((m) => m.sourceMessageId),
         [10, 13, 12]
       )
-      assert.deepEqual(
-        restoreAgentSessionState(snapshot, 11).messages.map((m) => m.sourceMessageId),
-        [13, 12]
-      )
+      assert.deepEqual(restoreAgentSessionState(snapshot).messages, snapshot.messages)
     } finally {
       session.dispose?.()
     }
@@ -167,6 +273,43 @@ test.group('Pi agent session lifecycle', (group) => {
       session.dispose?.()
       session.dispose?.()
     }
+  })
+
+  test('discovers a deferred MCP tool without bypassing confirmation', async ({ assert }) => {
+    const name = 'mcp__warehouse__dispatch'
+    const server = await startMockOpenAiServer([
+      { kind: 'tool_call', id: 'search', name: 'tool_search', args: { query: 'dispatch' } },
+      { kind: 'tool_call', id: 'dispatch', name, args: {} },
+    ])
+    servers.push(server)
+    const session = await createPiAgentSession({
+      model: modelConfig(server.baseUrl),
+      systemPrompt: 'Test',
+      messages: [],
+      sessionId: crypto.randomUUID(),
+      initialPrompt: 'send',
+      tools: [
+        {
+          name,
+          description: 'dispatch shipments',
+          exposure: 'deferred',
+          parameters: { type: 'object', properties: {} },
+          prepareConfirmation: async () => ({ id: 'pending' }),
+          execute: async () => {
+            throw new Error('unexpected execution')
+          },
+        },
+      ],
+    })
+    const events: AgentEvent[] = []
+    for await (const event of session.events) events.push(event)
+    await session.completion
+    const names = server.requests.map((body) =>
+      JSON.parse(body).tools.map((tool: { function: { name: string } }) => tool.function.name)
+    )
+    assert.deepEqual(names[0], ['tool_search'])
+    assert.include(names[1], name)
+    assert.isTrue(events.some((event) => event.type === 'confirmation_requested'))
   })
 
   test('emits confirmation_requested and skips execute when prepareConfirmation is set', async ({

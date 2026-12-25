@@ -9,7 +9,6 @@ import type { AiAgentPageContext } from '#ai/policy/ai_agent_prompt_policy'
 import type { AiAgentAvailableSkill } from '#ai/policy/ai_agent_prompt_policy'
 import {
   aiAgentImageOnlyPrompt,
-  aiAgentSummaryPrompt,
   createAiAgentSystemPrompt,
 } from '#ai/policy/ai_agent_prompt_policy'
 import { createConfiguredAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
@@ -70,11 +69,9 @@ export async function createAiAgentRuntime(
     context?: AiAgentPageContext
     liveSessionContext?: string
     contextSummary?: string | null
-    contextSummaryMessageId?: number | null
     getLiveSessionContext?: () => Promise<string | undefined>
     agentRunId: string
     finalResponseOnly?: boolean
-    onCompaction?: (summary: string, coveredThroughMessageId: number) => Promise<void>
     onCompactionUsage?: (usage: AgentModelUsage) => void | Promise<void>
   }
 ): Promise<AgentSession> {
@@ -145,7 +142,6 @@ export async function createAiAgentRuntime(
       }),
     messages: history,
     sessionState: input.agentContext,
-    loadPiExtensions: false,
     enableNativeSkills: input.capabilityMode === undefined || input.capabilityMode === 'full',
     enabledSkillNames: availableSkills.map((skill) => skill.code),
     expandPromptTemplates: input.capabilityMode === undefined || input.capabilityMode === 'full',
@@ -172,12 +168,7 @@ export async function createAiAgentRuntime(
     },
     summary: {
       text: input.contextSummary,
-      coveredThroughMessageId: input.contextSummaryMessageId,
-      enabled: summaryOptions.enabled,
-      maxInputTokens: summaryOptions.maxInputTokens,
-      maxOutputTokens: summaryOptions.maxOutputTokens,
-      prompt: aiAgentSummaryPrompt,
-      save: input.onCompaction,
+      ...summaryOptions,
       onUsage: input.onCompactionUsage,
     },
     telemetry: { enabled: isAiTelemetryEnabled() },

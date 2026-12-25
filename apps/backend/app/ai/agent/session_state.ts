@@ -51,21 +51,14 @@ function copySafeMessage(message: AgentSessionMessage): AgentSessionMessage {
   return copy
 }
 
-export function restoreAgentSessionState(
-  value: unknown,
-  coveredThroughMessageId?: number | null
-): AgentSessionState {
+export function restoreAgentSessionState(value: unknown): AgentSessionState {
   const rawMessages = isRecord(value) && value.version === 1 ? value.messages : undefined
-  const messages = Array.isArray(rawMessages)
-    ? rawMessages.filter(isSessionMessage).filter((message) => {
-        if (message.isContextSummary) return false
-        if (coveredThroughMessageId && message.sourceMessageId !== undefined) {
-          return message.sourceMessageId > coveredThroughMessageId
-        }
-        return true
-      })
-    : []
-  return { version: 1, messages }
+  const messages = Array.isArray(rawMessages) ? rawMessages.filter(isSessionMessage) : []
+  const summary =
+    isRecord(value) && value.version === 1 && typeof value.summary === 'string'
+      ? value.summary
+      : undefined
+  return { version: 1, messages, ...(summary ? { summary } : {}) }
 }
 
 export function upsertAgentToolResult(

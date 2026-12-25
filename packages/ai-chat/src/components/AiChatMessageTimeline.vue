@@ -83,6 +83,7 @@ const {
                     <Activity v-else />
                   </TraceIcon>
                   <TraceTitle>{{ step.label }}</TraceTitle>
+                  <TraceDescription v-if="step.duration">{{ step.duration }}</TraceDescription>
                 </TraceLine>
               </TraceCollapsibleTrigger>
               <TraceCollapsibleContent>

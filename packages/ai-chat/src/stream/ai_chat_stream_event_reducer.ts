@@ -85,12 +85,16 @@ export function applyAiChatStreamEvent(
               ...existing,
               text: event.append ? existing.text + event.text : event.text,
               streaming: event.streaming,
+              ...(event.startedAt !== undefined ? { startedAt: event.startedAt } : {}),
+              ...(event.durationMs !== undefined ? { durationMs: event.durationMs } : {}),
             }
           : {
               kind: 'model_text',
               callId: event.callId,
               text: event.text,
               streaming: event.streaming,
+              ...(event.startedAt !== undefined ? { startedAt: event.startedAt } : {}),
+              ...(event.durationMs !== undefined ? { durationMs: event.durationMs } : {}),
             },
         (item) => item.kind === 'model_text' && item.callId === event.callId
       )
