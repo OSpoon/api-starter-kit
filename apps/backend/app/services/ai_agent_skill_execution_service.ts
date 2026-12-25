@@ -55,7 +55,8 @@ export async function wrapSkillBash(
   command: string,
   cwd: string,
   enabledSkills: readonly string[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  sandboxCwd?: string
 ) {
   const root = getSkillsRoot()
   if (resolve(cwd) !== root || !enabledSkills.length) throw new Error('技能工作区无效')
@@ -71,6 +72,7 @@ export async function wrapSkillBash(
       throw new Error('技能名称无效')
     return directory
   })
+  const effectiveCwd = sandboxCwd ? resolve(sandboxCwd) : root
   await getSandboxInitialization()
   return SandboxManager.wrapWithSandboxArgv(
     command,
@@ -82,13 +84,17 @@ export async function wrapSkillBash(
           getPiAgentPath(),
           resolve(process.env.HOME ?? '/home/node'),
         ],
-        allowRead: [...directories, ...(seccompHelperPath ? [seccompHelperPath] : [])],
+        allowRead: [
+          ...directories,
+          ...(sandboxCwd ? [effectiveCwd] : []),
+          ...(seccompHelperPath ? [seccompHelperPath] : []),
+        ],
         allowWrite: [],
         denyWrite: [resolve(process.cwd()), getPiAgentPath(), '/tmp/claude'],
       },
     },
     signal,
-    root
+    effectiveCwd
   )
 }
 

@@ -311,6 +311,7 @@ export class AiPrivacySession {
       .replace(urlCredentialPattern, '$1[REDACTED]@')
       .replace(emailPattern, (email) => this.maskPii(email, 'EMAIL'))
       .replace(phonePattern, (phone) => {
+        if (isValidIpv4(phone) || /^\d+\.\d+$/.test(phone)) return phone
         const digitCount = phone.replace(/\D/g, '').length
         return digitCount >= 10 && digitCount <= 15 ? this.maskPii(phone, 'PHONE') : phone
       })

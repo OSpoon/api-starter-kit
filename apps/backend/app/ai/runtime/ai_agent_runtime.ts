@@ -18,6 +18,7 @@ import {
 import { createConfiguredAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
 import { isAiTelemetryEnabled } from '#ai/runtime/ai_agent_telemetry_exporter'
 import AiWorkflow from '#models/ai_workflow'
+import { listEnabledAiAgentMcpServers } from '#services/ai_agent_mcp_configuration_service'
 import { listEnabledAiAgentSkills } from '#services/ai_agent_skill_service'
 import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
 import { resolveModelsDevPricing } from '#services/models_dev_pricing_service'
@@ -149,7 +150,7 @@ export async function createAiAgentRuntime(
   const lastMessage = input.messages.at(-1)
   const history = lastMessage?.role === 'user' ? input.messages.slice(0, -1) : input.messages
   const summaryOptions = getAiAgentSummarizationOptions()
-  const [availableSkills, availableWorkflows, model] = await Promise.all([
+  const [availableSkills, availableWorkflows, availableMcpServers, model] = await Promise.all([
     input.capabilityMode === 'knowledge-only' ||
     input.capabilityMode === 'automation-readonly' ||
     input.enabledToolNames?.length === 0
@@ -178,6 +179,15 @@ export async function createAiAgentRuntime(
               }
             })
           ),
+    (input.capabilityMode === undefined || input.capabilityMode === 'full') &&
+    input.enabledToolNames?.length !== 0
+      ? listEnabledAiAgentMcpServers().then((servers) =>
+          servers.map((server) => ({
+            name: server.name,
+            description: server.description ?? '',
+          }))
+        )
+      : Promise.resolve([]),
     getAiAgentModelConfig(),
   ])
   const selectedSkills =
@@ -203,7 +213,8 @@ export async function createAiAgentRuntime(
       input.finalResponseOnly,
       selectedSkills,
       selectedWorkflows,
-      availableWorkflows
+      availableWorkflows,
+      availableMcpServers
     ),
     tools: async (emit: (event: AgentEvent) => void) =>
       createConfiguredAiAgentTools({

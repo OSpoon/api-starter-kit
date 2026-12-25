@@ -22,10 +22,10 @@ flowchart TB
 - `apps/backend/app/ai/agent` 定义 Agent、Tool、Event 和 Session 契约，并复用 `@earendil-works/pi-ai` / `@earendil-works/pi-telemetry` 原生类型；`createPiAgentSession` 直接基于 Pi `AgentSession` 提供会话、原生技能加载与工具调用运行时。
 - Backend 管理会话编排、提示策略、授权、审计、工具注册和持久化；可复用的领域逻辑位于 `apps/backend/app/services`。
 - HTTP controller 处理会话归属、输入校验、消息持久化和 SSE 生命周期。渠道 adapter 将平台消息转换为共享 Agent 输入，不另建 AI runtime。
-- `ai_agent_runtime` 组合模型配置与 backend 工具，并通过 Pi 原生 `customTools` 与 `allowedToolNames` 控制可见范围。
-- Pi AgentSession 负责自动压缩、上下文溢出恢复和瞬时错误重试，服务端在 agent_settled 后结束流。AI_AGENT_CONTEXT_SUMMARY_ENABLED 默认开启，AI_AGENT_CONTEXT_KEEP_RECENT_TOKENS 默认保留最近 6000 个 token，最多占可用输入窗口的一半。后端保留完整历史，按 Pi 保留的消息恢复会话，数据库消息边界仅用于历史查询。
-- 第三方 Pi 扩展包管理与扩展加载已禁用（`noExtensions: true`）；原生技能通过 `DefaultResourceLoader`（`skillsOverride` 与数据库启停状态同步）加载，并在 `full` 模式下将 `read` 与受 OS sandbox 隔离的 `bash`（`BashOperations`）作用域限定到托管技能目录。技能内容是非可信输入，不能定义权限或替代工具契约。
-- MCP 支持管理员配置的 stdio 子进程和 Streamable HTTP，运行时按 `serverId` 与配置指纹复用长连接，监听 `notifications/tools/list_changed` 自动失效工具缓存，并在配置变更、停用或进程退出时关闭连接。stdio 进程以 backend 用户身份运行且不经过技能 sandbox；HTTP 请求由 backend 发起。只配置可信程序和服务地址。Pi 的 `tool_search` 按需加载已注册的 MCP 服务端工具。每个工具可设置为直接执行或确认执行；新工具默认根据 `readOnlyHint` 初始化，之后以保存的逐工具策略为准。
+- `ai_agent_runtime` 组合模型配置与 backend 工具，并通过 Pi 原生 `customTools` 与 `allowedToolNames` 控制可见范围。工作流 LLM 节点与知识元数据提取也通过 `completeConfiguredAiChat` 复用 Pi provider 与请求脱敏边界。
+- Pi AgentSession 负责自动压缩、上下文溢出恢复和瞬时错误重试，服务端在 agent_settled 后结束流。AI_AGENT_CONTEXT_SUMMARY_ENABLED 默认开启，AI_AGENT_CONTEXT_KEEP_RECENT_TOKENS 默认保留最近 6000 个 token，最多占可用输入窗口的一半。后端保留完整历史，压缩摘要仅持久化在会话的 `contextSummary`（与边界 `contextSummaryMessageId` 同事务更新），不重复写入 `assistantMessage.agentContext`；按 Pi 保留的消息恢复会话，数据库消息边界仅用于历史查询。
+- 第三方 Pi 扩展包管理与扩展加载已禁用（`noExtensions: true`）；原生技能通过 `DefaultResourceLoader`（`skillsOverride` 与数据库启停状态同步）加载，并在 `full` 模式下将 `read` 与受 OS sandbox 隔离的 `bash`（`BashOperations`）作用域限定到托管技能目录。技能 bash 与显式技能脚本共用 `wrapSkillBash` 与 `runSandboxedChildProcess` 管理沙箱与子进程生命周期；技能 bash 在独立的空临时目录（`sandboxCwd`）中执行，使 `process.cwd()` 可用且不泄露仓库源码或未启用技能。技能内容是非可信输入，不能定义权限或替代工具契约。
+- MCP 支持管理员配置的 stdio 子进程和 Streamable HTTP，运行时按 `serverId` 与配置指纹复用长连接，监听 `notifications/tools/list_changed` 自动失效工具缓存，并在配置变更、停用或进程退出时关闭连接。stdio 进程以 backend 用户身份运行且不经过技能 sandbox；HTTP 请求由 backend 发起。只配置可信程序和服务地址。Pi 的 `tool_search` 按需加载已注册的 MCP 服务端工具；完整模式下系统提示词仅注入已启用 MCP 服务的 `name` 与 `description`（`<available-mcp-servers>`），不含敏感配置。仅声明 `readOnlyHint: true` 的工具直接执行，其余 MCP 工具调用必须走持久化确认流，不提供逐工具执行方式覆盖。
 
 ## 提示词与工具描述的维护入口
 
