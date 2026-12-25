@@ -1447,18 +1447,6 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/mcp_controller').default['updateMcpServer']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'agent_mcp_tools.update_mcp_tool_execution_mode': {
-    methods: ["PUT"]
-    pattern: '/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/ai_agent_configuration').updateAiAgentMcpToolExecutionModeValidator)>|InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentMcpServerIdValidator)>>
-      paramsTuple: [ParamValue]
-      params: { id: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/ai_agent_configuration').updateAiAgentMcpToolExecutionModeValidator)>|InferInput<(typeof import('#validators/ai_agent_configuration').aiAgentMcpServerIdValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_configurations/tools_controller').default['updateMcpToolExecutionMode']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_configurations/tools_controller').default['updateMcpToolExecutionMode']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
   'agent_mcp_tools.discover_mcp_tools': {
     methods: ["POST"]
     pattern: '/api/v1/system/agent-config/mcp-servers/:id/discover'

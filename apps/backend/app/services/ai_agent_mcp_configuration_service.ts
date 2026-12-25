@@ -393,7 +393,6 @@ export async function replaceAiAgentMcpConfiguration(
           openGetStream: processConfiguration.openGetStream,
           maxMessageBytes: processConfiguration.maxMessageBytes,
           reconnect: processConfiguration.reconnect,
-          toolExecutionModes: existing?.toolExecutionModes,
           headers: updateAiAgentMcpSecrets(
             existing?.headers,
             processConfiguration.headers,
@@ -438,7 +437,6 @@ export async function replaceAiAgentMcpConfiguration(
           maxMessageBytes: processConfiguration.maxMessageBytes,
           maxStderrBytes: processConfiguration.maxStderrBytes,
           closeTimeoutMs: processConfiguration.closeTimeoutMs,
-          toolExecutionModes: existing?.toolExecutionModes,
           environment: updateAiAgentMcpSecrets(
             existing?.environment,
             processConfiguration.environment,
@@ -480,21 +478,4 @@ export async function updateAiAgentMcpServer(id: string, input: { enabled: boole
 
 export async function getAiAgentMcpServer(id: string) {
   return serverFromConfiguration(await readMcpServers(), id)
-}
-
-export async function setAiAgentMcpToolExecutionMode(
-  serverId: string,
-  toolName: string,
-  mode: AiAgentMcpToolExecutionMode
-) {
-  return mutateMcpServers((servers) => {
-    const server = serverFromConfiguration(servers, serverId)
-    const configuration = servers[server.name]!
-    configuration.toolExecutionModes = {
-      ...(configuration.toolExecutionModes ?? {}),
-      [toolName]: mode,
-    }
-    configuration.updatedAt = new Date().toISOString()
-    return { toolName, mode }
-  })
 }

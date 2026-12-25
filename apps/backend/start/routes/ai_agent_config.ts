@@ -92,12 +92,6 @@ export function registerAiAgentConfigRoutes() {
         .put('agent-config/mcp-servers/:id', [AgentMcpConfigurationsController, 'updateMcpServer'])
         .use(middleware.permission(['agent-config:update']))
       router
-        .put('agent-config/mcp-servers/:id/tool-execution-mode', [
-          AgentMcpToolsController,
-          'updateMcpToolExecutionMode',
-        ])
-        .use(middleware.permission(['agent-config:update']))
-      router
         .post('agent-config/mcp-servers/:id/discover', [
           AgentMcpToolsController,
           'discoverMcpTools',

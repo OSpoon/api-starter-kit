@@ -787,8 +787,9 @@ export async function runAiChatAssistantTurn(input: {
         sessionRun.session.getSessionState(),
         assistantMessage.id
       )
-      assistantMessage.agentContext = snapshot
-      if (snapshot.summary) {
+      const { summary, ...messagesOnlySnapshot } = snapshot
+      assistantMessage.agentContext = messagesOnlySnapshot
+      if (summary) {
         // The retained Pi messages are authoritative even when a tool turn is split.
         const firstId = snapshot.messages.reduce(
           (id, message) => Math.min(id, message.sourceMessageId ?? id),
@@ -804,7 +805,7 @@ export async function runAiChatAssistantTurn(input: {
           await conversation
             .useTransaction(trx)
             .merge({
-              contextSummary: snapshot.summary,
+              contextSummary: summary,
               contextSummaryMessageId: previous?.id ?? null,
             })
             .save()

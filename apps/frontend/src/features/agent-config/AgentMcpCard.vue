@@ -20,7 +20,6 @@ import {
   type AgentMcpConfigurationDocument,
   type AgentMcpServer,
   type AgentMcpTool,
-  type AgentMcpToolExecutionMode,
   discoverAgentMcpTools,
   getAgentMcpConfiguration,
   listAgentMcpServers,
@@ -112,18 +111,6 @@ async function openConfiguration(server: AgentMcpServer | null = null) {
     configurationOpen.value = true
   } catch (error) {
     toast.error(error instanceof Error ? error.message : t('agent_config.mcp_load_failed'))
-  }
-}
-
-function updateToolExecutionMode(toolName: string, mode: AgentMcpToolExecutionMode) {
-  const serverId = selectedServer.value?.id
-  const state = serverId ? runtime.value[serverId] : undefined
-  if (!serverId || !state) return
-  runtime.value[serverId] = {
-    ...state,
-    tools: state.tools.map((tool) =>
-      tool.name === toolName ? { ...tool, executionMode: mode } : tool
-    ),
   }
 }
 
@@ -433,7 +420,6 @@ const removalDescription = computed(() =>
     :tools="selectedRuntime?.tools ?? []"
     :capabilities="selectedRuntime?.capabilities"
     :error="selectedRuntime?.error"
-    @tool-execution-mode-updated="updateToolExecutionMode"
   />
   <ConfirmDialog
     v-model:open="removeOpen"

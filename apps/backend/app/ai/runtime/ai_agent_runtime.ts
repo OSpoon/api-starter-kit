@@ -1,6 +1,10 @@
+import { randomUUID } from 'node:crypto'
+
 import type { AgentEvent, AgentModelConfig, AgentModelUsage, AgentSession } from '#ai/agent'
 import { createPiAgentSession } from '#ai/agent/pi'
 import { getPiAgentPath } from '#ai/agent/pi/paths'
+import { createAiPrivacySession } from '#ai/agent/pi/privacy_boundary'
+import { createPiModels } from '#ai/agent/pi/provider'
 import { getAiAgentSummarizationOptions } from '#ai/core/ai_agent_config'
 import type { AiAgentToolRequestContext } from '#ai/core/ai_agent_tool_context'
 import { isAiAgentTerminalToolResult } from '#ai/core/ai_agent_tool_errors'
@@ -43,9 +47,11 @@ export function getAiAgentMentionedSkills(
   return availableSkills.filter((skill) => mentionedCodes.has(skill.code))
 }
 
-export async function getAiAgentModelConfig(): Promise<AgentModelConfig> {
+export async function getAiAgentModelConfig(overrides?: {
+  modelId?: string
+}): Promise<AgentModelConfig> {
   const config = await readRuntimeLlmConfiguration()
-  const modelId = config.chat.model
+  const modelId = overrides?.modelId?.trim() || config.chat.model
   const baseUrl = config.chat.baseURL ?? 'https://api.openai.com/v1'
   const pricing = await resolveModelsDevPricing(modelId, baseUrl)
   return {
@@ -59,6 +65,71 @@ export async function getAiAgentModelConfig(): Promise<AgentModelConfig> {
     reasoning: config.chat.reasoningLevel !== 'off',
     reasoningLevel: config.chat.reasoningLevel,
     cost: pricing?.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  }
+}
+
+export async function completeConfiguredAiChat(input: {
+  sessionScope: string
+  systemPrompt?: string
+  prompt: string
+  modelId?: string
+  maxTokens?: number
+  temperature?: number
+  responseFormat?: 'text' | 'json'
+  signal?: AbortSignal
+}): Promise<{
+  content: string
+  usage: { promptTokens: number; completionTokens: number; totalTokens: number }
+}> {
+  const modelConfig = await getAiAgentModelConfig({ modelId: input.modelId })
+  const models = await createPiModels(
+    modelConfig,
+    createAiPrivacySession(`${input.sessionScope}:${randomUUID()}`)
+  )
+  const model = models.getModel(modelConfig.providerId, modelConfig.modelId)
+  if (!model) {
+    throw new Error(`Configured chat model is unavailable: ${modelConfig.modelId}`)
+  }
+
+  const response = await models.completeSimple(
+    model,
+    {
+      ...(input.systemPrompt?.trim() ? { systemPrompt: input.systemPrompt.trim() } : {}),
+      messages: [{ role: 'user', content: input.prompt, timestamp: Date.now() }],
+    },
+    {
+      maxTokens: input.maxTokens ?? (modelConfig.maxTokens || 2048),
+      ...(typeof input.temperature === 'number' &&
+      !Number.isNaN(input.temperature) &&
+      input.temperature >= 0 &&
+      input.temperature <= 2
+        ? { temperature: input.temperature }
+        : {}),
+      ...(input.responseFormat === 'json'
+        ? { samplingParams: { response_format: { type: 'json_object' } } }
+        : {}),
+      ...(input.signal ? { signal: input.signal } : {}),
+    }
+  )
+
+  if (response.stopReason === 'aborted') {
+    throw new DOMException('AI request was cancelled', 'AbortError')
+  }
+  if (response.stopReason === 'error') {
+    throw new Error(response.errorMessage ?? 'LLM 调用失败')
+  }
+
+  const content = response.content
+    .filter((part): part is { type: 'text'; text: string } => part.type === 'text')
+    .map((part) => part.text)
+    .join('')
+    .trim()
+  const promptTokens = Number(response.usage.input ?? 0) || 0
+  const completionTokens = Number(response.usage.output ?? 0) || 0
+  const totalTokens = Number(response.usage.totalTokens ?? promptTokens + completionTokens) || 0
+  return {
+    content,
+    usage: { promptTokens, completionTokens, totalTokens },
   }
 }
 

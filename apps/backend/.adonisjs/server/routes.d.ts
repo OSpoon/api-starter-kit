@@ -124,7 +124,6 @@ export type ScannedRoutes = {
     'agent_mcp_configurations.mcp_configuration': { paramsTuple?: []; params?: {} }
     'agent_mcp_configurations.update_mcp_configuration': { paramsTuple?: []; params?: {} }
     'agent_mcp_configurations.update_mcp_server': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'agent_mcp_tools.update_mcp_tool_execution_mode': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent_mcp_tools.discover_mcp_tools': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'knowledge_documents.index': { paramsTuple?: []; params?: {} }
     'knowledge_document_ingestion.metadata_preview': { paramsTuple?: []; params?: {} }
@@ -363,7 +362,6 @@ export type ScannedRoutes = {
     'agent_skills.update_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
     'agent_mcp_configurations.update_mcp_configuration': { paramsTuple?: []; params?: {} }
     'agent_mcp_configurations.update_mcp_server': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'agent_mcp_tools.update_mcp_tool_execution_mode': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'knowledge_documents.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_management.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_workflows.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

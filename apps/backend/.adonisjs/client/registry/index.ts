@@ -726,12 +726,6 @@ const routes = {
     tokens: [{"old":"/api/v1/system/agent-config/mcp-servers/:id","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id","type":0,"val":"mcp-servers","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['agent_mcp_configurations.update_mcp_server']['types'],
   },
-  'agent_mcp_tools.update_mcp_tool_execution_mode': {
-    methods: ["PUT"],
-    pattern: '/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode',
-    tokens: [{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":0,"val":"api","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":0,"val":"v1","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":0,"val":"system","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":0,"val":"agent-config","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":0,"val":"mcp-servers","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":1,"val":"id","end":""},{"old":"/api/v1/system/agent-config/mcp-servers/:id/tool-execution-mode","type":0,"val":"tool-execution-mode","end":""}],
-    types: placeholder as Registry['agent_mcp_tools.update_mcp_tool_execution_mode']['types'],
-  },
   'agent_mcp_tools.discover_mcp_tools': {
     methods: ["POST"],
     pattern: '/api/v1/system/agent-config/mcp-servers/:id/discover',
