@@ -3,6 +3,7 @@ import { test } from '@japa/runner'
 import {
   createFinalResponseState,
   restoreAgentSessionState,
+  snapshotAgentSessionState,
   upsertAgentToolResult,
 } from '#ai/agent'
 
@@ -11,6 +12,30 @@ test.group('agent session state', () => {
     const messages = [{ role: 'user', content: 'hello', timestamp: 1, sourceMessageId: 10 }]
     assert.deepEqual(restoreAgentSessionState(messages).messages, [])
     assert.deepEqual(restoreAgentSessionState({ version: 1, messages }).messages, messages)
+  })
+
+  test('redacts tool metadata as well as model-facing text in persisted snapshots', ({
+    assert,
+  }) => {
+    const state = snapshotAgentSessionState(
+      {
+        version: 1,
+        messages: [
+          {
+            role: 'toolResult',
+            toolCallId: 'call',
+            toolName: 'test',
+            timestamp: 1,
+            content: [],
+            details: { password: 'private-value', count: 2 },
+            structuredContent: { nested: { apiKey: 'private-value' } },
+          },
+        ],
+      },
+      12
+    )
+    assert.notInclude(JSON.stringify(state), 'private-value')
+    assert.deepEqual(state.messages[0].details, { password: '[redacted]', count: 2 })
   })
 
   test('upserts a complete tool result and redacts sensitive output', ({ assert }) => {

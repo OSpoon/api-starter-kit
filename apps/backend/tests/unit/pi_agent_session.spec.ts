@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -12,14 +13,24 @@ import {
   snapshotAgentSessionState,
 } from '#ai/agent'
 import { createPiAgentSession } from '#ai/agent/pi'
+import { streamAiAgentTurnEvents } from '#ai/chat/ai_chat_sse_adapter'
 import env from '#start/env'
 
+type ToolCall = { id: string; name: string; args: Record<string, unknown> }
+
 type MockReply =
+  | { kind: 'failure' }
+  | { kind: 'batch'; calls: ToolCall[] }
   | { kind: 'busy' }
   | { kind: 'text'; text: string }
-  | { kind: 'tool_call'; id: string; name: string; args: Record<string, unknown> }
+  | ({ kind: 'tool_call' } & ToolCall)
 
 function writeSseReply(res: import('node:http').ServerResponse, reply: MockReply) {
+  if (reply.kind === 'failure') {
+    res.writeHead(400, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ error: { message: 'Invalid request' } }))
+    return
+  }
   if (reply.kind === 'busy') {
     res.writeHead(503, { 'content-type': 'application/json' })
     res.end(JSON.stringify({ error: { message: 'Service unavailable' } }))
@@ -41,14 +52,12 @@ function writeSseReply(res: import('node:http').ServerResponse, reply: MockReply
             index: 0,
             delta: {
               role: 'assistant',
-              tool_calls: [
-                {
-                  index: 0,
-                  id: reply.id,
-                  type: 'function',
-                  function: { name: reply.name, arguments: JSON.stringify(reply.args) },
-                },
-              ],
+              tool_calls: (reply.kind === 'batch' ? reply.calls : [reply]).map((call, index) => ({
+                index,
+                id: call.id,
+                type: 'function',
+                function: { name: call.name, arguments: JSON.stringify(call.args) },
+              })),
             },
             finish_reason: null,
           },
@@ -101,7 +110,7 @@ function modelConfig(baseUrl: string) {
     contextWindow: 128_000,
     maxTokens: 4_096,
     reasoning: false,
-    reasoningLevel: 'off',
+    reasoningLevel: 'off' as const,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   }
 }
@@ -138,7 +147,7 @@ test.group('Pi agent session lifecycle', (group) => {
     for await (const event of session.events) events.push(event)
     await session.completion
     assert.equal(server.getRequestCount(), 2)
-    assert.equal(events.at(-1)?.type, 'agent_end')
+    assert.equal(events.at(-1)?.type, 'agent_settled')
     assert.deepEqual(
       events
         .filter((e) => e.type === 'message_end')
@@ -239,7 +248,7 @@ test.group('Pi agent session lifecycle', (group) => {
       )
       assert.deepEqual(restoreAgentSessionState(snapshot).messages, snapshot.messages)
     } finally {
-      session.dispose?.()
+      session.dispose()
     }
   })
 
@@ -256,12 +265,37 @@ test.group('Pi agent session lifecycle', (group) => {
       tools: [],
       messages: [],
       sessionId: `multi-turn:${crypto.randomUUID()}`,
-      telemetry: { enabled: false },
+      telemetry: { enabled: true, agentRunId: 'test-run' },
     })
 
     try {
       await session.prompt('turn 1')
       await session.prompt('turn 2')
+      session.dispose()
+      const events = await Array.fromAsync(session.events)
+      assert.equal(
+        events
+          .filter((event) => event.type === 'text_delta')
+          .map((event) => event.delta)
+          .join(''),
+        'first-turnsecond-turn'
+      )
+      assert.lengthOf(
+        events.filter((event) => event.type === 'agent_settled'),
+        2
+      )
+      const traces = await session.traceStore!.findTraces({ limit: 5 })
+      assert.lengthOf(traces.traces, 2)
+      for (const trace of traces.traces) {
+        assert.sameMembers(
+          trace.spans.map((span) => span.name),
+          ['api-starter.ai.agent_run', 'api-starter.ai.model_call']
+        )
+        const generation = trace.spans.find((span) => span.name === 'api-starter.ai.model_call')
+        assert.equal(generation?.attributes.model, 'mock-model')
+        const root = trace.spans.find((span) => span.name === 'api-starter.ai.agent_run')
+        assert.equal(root?.attributes['app.ai.agent_run_id'], 'test-run')
+      }
       const state = session.getSessionState()
       const userCount = state.messages.filter((message) => message.role === 'user').length
       const assistantCount = state.messages.filter((message) => message.role === 'assistant').length
@@ -270,8 +304,8 @@ test.group('Pi agent session lifecycle', (group) => {
       assert.equal(userCount, 2)
       assert.equal(assistantCount, 2)
     } finally {
-      session.dispose?.()
-      session.dispose?.()
+      session.dispose()
+      session.dispose()
     }
   })
 
@@ -312,7 +346,7 @@ test.group('Pi agent session lifecycle', (group) => {
     assert.isTrue(events.some((event) => event.type === 'confirmation_requested'))
   })
 
-  test('emits confirmation_requested and skips execute when prepareConfirmation is set', async ({
+  test('streams a single confirmation between running and done without executing the tool', async ({
     assert,
   }) => {
     const server = await startMockOpenAiServer([
@@ -347,24 +381,125 @@ test.group('Pi agent session lifecycle', (group) => {
       telemetry: { enabled: false },
     })
 
-    const events: AgentEvent[] = []
-    for await (const event of session.events) {
-      events.push(event)
+    const frames = []
+    for await (const event of streamAiAgentTurnEvents(session, new AbortController().signal)) {
+      if (event.source === 'frame') frames.push(event.value)
     }
     await session.completion
-
     assert.isFalse(executed)
     assert.equal(server.getRequestCount(), 1)
-    assert.isTrue(
-      events.some(
-        (event) => event.type === 'confirmation_requested' && event.toolCallId === 'call-confirm-1'
-      )
+    assert.deepEqual(
+      frames.map((frame) => frame.event),
+      ['agent_status', 'agent_confirmation', 'agent_status']
     )
+    assert.deepInclude(frames[0]!.data, { callId: 'call-confirm-1', state: 'running' })
+    assert.deepInclude(frames[1]!.data, { id: 'prop-1' })
+    assert.deepInclude(frames[2]!.data, { callId: 'call-confirm-1', state: 'done' })
   })
 
-  test('terminates after tool execution when afterToolCall requests termination', async ({
-    assert,
-  }) => {
+  test('does not start a cancelled run', async ({ assert }) => {
+    const server = await startMockOpenAiServer([])
+    servers.push(server)
+    await assert.rejects(
+      () =>
+        createPiAgentSession({
+          model: modelConfig(server.baseUrl),
+          systemPrompt: 'Test',
+          tools: [],
+          messages: [],
+          sessionId: crypto.randomUUID(),
+          initialPrompt: 'run',
+          signal: AbortSignal.abort(),
+        }),
+      /abort/i
+    )
+    assert.equal(server.getRequestCount(), 0)
+  })
+
+  for (const reason of ['error', 'aborted'] as const) {
+    test(`ends a Pi run after ${reason}`, async ({ assert }) => {
+      const controller = new AbortController()
+      const server = await startMockOpenAiServer([{ kind: 'failure' }], async () => {
+        if (reason === 'aborted') controller.abort()
+      })
+      servers.push(server)
+      const session = await createPiAgentSession({
+        model: modelConfig(server.baseUrl),
+        systemPrompt: 'Test',
+        tools: [],
+        messages: [],
+        sessionId: crypto.randomUUID(),
+        initialPrompt: 'run',
+        signal: controller.signal,
+      })
+      const events = await Array.fromAsync(session.events)
+      await session.completion
+      assert.isEmpty(getEventListeners(controller.signal, 'abort'))
+      assert.equal(server.getRequestCount(), 1)
+      assert.isTrue(
+        events.some((event) => event.type === 'message_end' && event.message.stopReason === reason)
+      )
+      assert.equal(events.at(-1)?.type, 'agent_settled')
+    })
+  }
+
+  for (const scenario of ['all terminal', 'mixed', 'queued', 'recoverable'] as const) {
+    test(`handles ${scenario} tool results in the Pi loop`, async ({ assert }) => {
+      const read = { id: 'read-id', name: 'read_record', args: {} }
+      const change = { id: 'change-id', name: 'change_record', args: {} }
+      const calls = scenario === 'recoverable' ? [read] : [change, read]
+      const server = await startMockOpenAiServer(
+        [
+          { kind: 'batch', calls },
+          { kind: 'text', text: 'continued' },
+        ],
+        async () => {
+          if (scenario === 'queued') await session.control.followUp('next', 42)
+        }
+      )
+      servers.push(server)
+      const denied = scenario === 'all terminal' || scenario === 'queued'
+      const tools: AgentTool[] = [
+        {
+          name: change.name,
+          description: 'Change a record',
+          parameters: { type: 'object' },
+          prepareConfirmation: async () => ({ id: 'proposal' }),
+          execute: async () => assert.fail('must wait for confirmation'),
+        },
+        {
+          name: read.name,
+          description: 'Read a record',
+          parameters: { type: 'object' },
+          execute: async () => ({
+            content: [],
+            details: { kind: 'query_error', code: denied ? 'permission_denied' : 'failed' },
+          }),
+        },
+      ]
+      const session = await createPiAgentSession({
+        model: modelConfig(server.baseUrl),
+        systemPrompt: 'Test',
+        tools,
+        messages: [],
+        sessionId: crypto.randomUUID(),
+        initialPrompt: 'run',
+      })
+      const events = await Array.fromAsync(session.events)
+      await session.completion
+      assert.equal(server.getRequestCount(), scenario === 'all terminal' ? 1 : 2)
+      assert.lengthOf(
+        events.filter((event) => event.type === 'confirmation_requested'),
+        calls.length - 1
+      )
+      const results = events.filter((event) => event.type === 'tool_execution_end')
+      assert.lengthOf(results, calls.length)
+      assert.isTrue(results.every((event) => !event.isError))
+      if (scenario === 'queued') assert.include(server.requests[1]!, 'next')
+    })
+  }
+
+  test('stops after a permission denial using native tool termination', async ({ assert }) => {
     const server = await startMockOpenAiServer([
       { kind: 'tool_call', id: 'call-term-1', name: 'stop_tool', args: {} },
       { kind: 'text', text: 'should-not-run' },
@@ -378,7 +513,10 @@ test.group('Pi agent session lifecycle', (group) => {
       parameters: { type: 'object', properties: {} },
       execute: async () => {
         executed = true
-        return { content: [{ type: 'text', text: 'done' }], details: { kind: 'stop' } }
+        return {
+          content: [{ type: 'text', text: 'done' }],
+          details: { kind: 'action_error', code: 'permission_denied' },
+        }
       },
     }
 
@@ -390,7 +528,6 @@ test.group('Pi agent session lifecycle', (group) => {
       sessionId: `after-tool:${crypto.randomUUID()}`,
       initialPrompt: 'run stop_tool',
       telemetry: { enabled: false },
-      afterToolCall: ({ toolName }) => ({ terminate: toolName === 'stop_tool' }),
     })
 
     const events: AgentEvent[] = []
@@ -402,7 +539,7 @@ test.group('Pi agent session lifecycle', (group) => {
     assert.isTrue(executed)
     assert.equal(server.getRequestCount(), 1)
     assert.isTrue(
-      events.some((event) => event.type === 'tool_end' && event.toolName === 'stop_tool')
+      events.some((event) => event.type === 'tool_execution_end' && event.toolName === 'stop_tool')
     )
   })
 
@@ -424,7 +561,7 @@ test.group('Pi agent session lifecycle', (group) => {
       await session.prompt('hi')
       assert.equal(server.getRequestCount(), 1)
     } finally {
-      session.dispose?.()
+      session.dispose()
     }
   })
 })

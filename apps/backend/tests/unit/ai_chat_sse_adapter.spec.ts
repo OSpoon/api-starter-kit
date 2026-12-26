@@ -2,13 +2,8 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { test } from '@japa/runner'
 
 import type { AgentEvent, AgentToolResult } from '#ai/agent'
-import type { createAiAgentStream } from '#ai/chat/ai_agent_service'
 import type { AiAgentTurnEvent } from '#ai/chat/ai_chat_sse_adapter'
-import {
-  streamAiAgentToolStatuses,
-  streamAiAgentTurnEvents,
-  writeAiChatSse,
-} from '#ai/chat/ai_chat_sse_adapter'
+import { streamAiAgentTurnEvents, writeAiChatSse } from '#ai/chat/ai_chat_sse_adapter'
 
 type FakeToolCall = {
   name: string
@@ -25,7 +20,7 @@ function createFakeRun(toolCalls: FakeToolCall[]) {
   async function* generate(): AsyncGenerator<AgentEvent> {
     for (const toolCall of toolCalls) {
       yield {
-        type: 'tool_start',
+        type: 'tool_execution_start',
         toolCallId: toolCall.callId,
         toolName: toolCall.name,
         args: toolCall.input,
@@ -40,7 +35,7 @@ function createFakeRun(toolCalls: FakeToolCall[]) {
       const state = await toolCall.status
       for (const partialResult of toolCall.updates ?? []) {
         yield {
-          type: 'tool_update',
+          type: 'tool_execution_update',
           toolCallId: toolCall.callId,
           toolName: toolCall.name,
           args: toolCall.input,
@@ -57,7 +52,7 @@ function createFakeRun(toolCalls: FakeToolCall[]) {
               : undefined,
       }
       yield {
-        type: 'tool_end',
+        type: 'tool_execution_end',
         toolCallId: toolCall.callId,
         toolName: toolCall.name,
         result,
@@ -100,11 +95,11 @@ function textDelta(delta: string): AgentEvent {
 }
 
 function toolCallStart(): AgentEvent {
-  return { type: 'tool_call_start' }
+  return { type: 'toolcall_start' }
 }
 
 function toolStart(toolCallId: string, toolName: string, args: unknown): AgentEvent {
-  return { type: 'tool_start', toolCallId, toolName, args }
+  return { type: 'tool_execution_start', toolCallId, toolName, args }
 }
 
 function toolEnd(
@@ -114,7 +109,7 @@ function toolEnd(
   isError = false
 ): AgentEvent {
   return {
-    type: 'tool_end',
+    type: 'tool_execution_end',
     toolCallId,
     toolName,
     result: { content: [], details },
@@ -127,10 +122,27 @@ function createFakeEventRun(events: Iterable<AgentEvent> | AsyncIterable<AgentEv
     for await (const event of events) yield event
   }
   return {
-    agentRunId: 'agent-run-1',
-    session: { events: generate() },
+    events: generate(),
     model: { baseUrl: 'https://chat.example' },
-  } as unknown as Awaited<ReturnType<typeof createAiAgentStream>>
+  }
+}
+
+async function collectToolFrames(
+  session: ReturnType<typeof createFakeEventRun>,
+  response: HttpContext['response'],
+  signal: AbortSignal
+) {
+  const completedToolNames: string[] = []
+  for await (const event of streamAiAgentTurnEvents(session, signal)) {
+    if (event.source !== 'frame') continue
+    const frame = event.value
+    if (frame.event === 'tool_completed') {
+      completedToolNames.push(frame.data.name)
+      continue
+    }
+    writeAiChatSse(response, frame.event, frame.data)
+  }
+  return completedToolNames
 }
 
 function createFakeResponse() {
@@ -473,7 +485,7 @@ test.group('AI chat SSE adapter', () => {
       },
     ])
 
-    await streamAiAgentToolStatuses(run, response, new AbortController().signal)
+    await collectToolFrames(run, response, new AbortController().signal)
     const failed = parseSse(writes)[1].data as Record<string, unknown>
 
     assert.equal(failed.state, 'error')
@@ -499,17 +511,7 @@ test.group('AI chat SSE adapter', () => {
         }),
       },
     ])
-    const completedNames: string[] = []
-
-    const result = await streamAiAgentToolStatuses(
-      run,
-      response,
-      new AbortController().signal,
-      (name, output) => {
-        completedNames.push(name)
-        void output
-      }
-    )
+    const result = await collectToolFrames(run, response, new AbortController().signal)
     const frames = parseSse(writes)
 
     assert.deepEqual(
@@ -534,8 +536,7 @@ test.group('AI chat SSE adapter', () => {
     assert.isAtLeast(done.durationMs as number, 0)
     assert.equal((done.detail as Record<string, unknown>).resultCount, 3)
 
-    assert.deepEqual(completedNames, ['run_registered_query'])
-    assert.isTrue(result.has('run_registered_query'))
+    assert.deepEqual(result, ['run_registered_query'])
   })
 
   test('maps Agent tool progress to bounded agent_status details', async ({ assert }) => {
@@ -551,7 +552,7 @@ test.group('AI chat SSE adapter', () => {
       },
     ])
 
-    await streamAiAgentToolStatuses(run, response, new AbortController().signal)
+    await collectToolFrames(run, response, new AbortController().signal)
     const frames = parseSse(writes)
     assert.equal(frames.length, 3)
     assert.equal((frames[1].data as Record<string, unknown>).state, 'running')
@@ -585,7 +586,7 @@ test.group('AI chat SSE adapter', () => {
       },
     ])
 
-    await streamAiAgentToolStatuses(run, response, new AbortController().signal)
+    await collectToolFrames(run, response, new AbortController().signal)
     const frames = parseSse(writes)
 
     assert.deepEqual(
@@ -630,7 +631,7 @@ test.group('AI chat SSE adapter', () => {
       },
     ])
 
-    await streamAiAgentToolStatuses(run, response, new AbortController().signal)
+    await collectToolFrames(run, response, new AbortController().signal)
     const done = parseSse(writes).find(
       (frame) => frame.event === 'agent_status' && frame.data?.state === 'done'
     )?.data as Record<string, unknown>
@@ -657,7 +658,7 @@ test.group('AI chat SSE adapter', () => {
       },
     ])
 
-    const result = await streamAiAgentToolStatuses(run, response, new AbortController().signal)
+    const result = await collectToolFrames(run, response, new AbortController().signal)
     const frames = parseSse(writes)
 
     const running = frames[0].data as Record<string, unknown>
@@ -677,7 +678,7 @@ test.group('AI chat SSE adapter', () => {
       frames.map((frame) => frame.event),
       'agent_confirmation'
     )
-    assert.isTrue(result.has('system_management_change'))
+    assert.deepEqual(result, ['system_management_change'])
   })
 
   test('emits resolved displayName on running and terminal agent_status frames', async ({
@@ -828,10 +829,7 @@ test.group('AI chat SSE adapter', () => {
       },
     ])
 
-    await assert.rejects(
-      () => streamAiAgentToolStatuses(run, response, controller.signal),
-      DOMException
-    )
+    await assert.rejects(() => collectToolFrames(run, response, controller.signal), DOMException)
     assert.equal(writes.length, 0)
   })
 

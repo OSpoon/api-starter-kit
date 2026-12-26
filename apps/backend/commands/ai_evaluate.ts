@@ -63,7 +63,7 @@ export default class AiEvaluate extends BaseCommand {
           }
         }
       } finally {
-        session.dispose?.()
+        session.dispose()
       }
     }
     if (failures.length) {

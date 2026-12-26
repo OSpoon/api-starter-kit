@@ -1,5 +1,4 @@
 import type { AgentTool } from '#ai/agent'
-import { isAiAgentTerminalToolResult } from '#ai/core/ai_agent_tool_errors'
 import { appName } from '#config/app'
 
 export type AiEvaluationTurn = {
@@ -241,7 +240,6 @@ export function createAiEvaluationTools(
       return {
         content: [{ type: 'text', text: JSON.stringify(details) }],
         details,
-        terminate: isAiAgentTerminalToolResult(name, details),
       }
     },
   }))

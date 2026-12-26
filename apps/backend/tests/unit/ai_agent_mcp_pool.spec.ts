@@ -111,6 +111,42 @@ test.group('AI agent MCP client pool', (group) => {
     )
   })
 
+  test('shares a single replacement when callers reconnect concurrently', async ({ assert }) => {
+    const server = makeServer()
+    let calls = 0
+    const connector = async () => {
+      calls++
+      return createFakeMcpClient([]).client
+    }
+    await acquireAiAgentMcpClient(server, undefined, connector)
+    const changed = { ...server, url: 'http://127.0.0.1:8888/mcp' }
+    const [a, b] = await Promise.all([
+      acquireAiAgentMcpClient(changed, undefined, connector),
+      acquireAiAgentMcpClient(changed, undefined, connector),
+    ])
+    assert.strictEqual(a.client, b.client)
+    assert.equal(calls, 2)
+  })
+
+  test('does not overwrite a newer configuration while closing the previous client', async ({
+    assert,
+  }) => {
+    const server = makeServer()
+    const connector = async () => createFakeMcpClient([]).client
+    await acquireAiAgentMcpClient(server, undefined, connector)
+    const stale = { ...server, url: 'http://127.0.0.1:8888/mcp' }
+    const latest = { ...server, url: 'http://127.0.0.1:7777/mcp' }
+    const [, second] = await Promise.all([
+      assert.rejects(
+        () => acquireAiAgentMcpClient(stale, undefined, connector),
+        /configuration changed/
+      ),
+      acquireAiAgentMcpClient(latest, undefined, connector),
+    ])
+    const reused = await acquireAiAgentMcpClient(latest, undefined, connector)
+    assert.strictEqual(reused.client, second.client)
+  })
+
   test('reconnects when configuration changes or client is invalidated', async ({ assert }) => {
     const fakes = [createFakeMcpClient([]), createFakeMcpClient([]), createFakeMcpClient([])]
     let index = 0
