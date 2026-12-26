@@ -10,6 +10,7 @@ import {
 import {
   type AgentSessionEvent,
   convertToLlm,
+  estimateTokens,
   type ToolDefinition,
 } from '@earendil-works/pi-coding-agent'
 import {
@@ -241,6 +242,21 @@ function emitPiEvent(event: AgentSessionEvent, emit: (event: AgentEvent) => void
   }
 }
 
+// Keep whole user turns so a fallback cannot detach tool results from their calls.
+function recentRequestMessages(messages: PiAgentMessage[], budget: number) {
+  let start = messages.findLastIndex((message) => message.role === 'user')
+  if (start < 0) return messages
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]!
+    if (message.role === 'system') continue
+    budget -= estimateTokens(message)
+    if (budget < 0) break
+    if (message.role === 'user') start = i
+    if (message.role === 'compactionSummary' && i + 1 === start) start = i
+  }
+  return messages.filter((message, index) => message.role === 'system' || index >= start)
+}
+
 export async function createPiAgentSession(input: AgentRunOptions): Promise<AgentSession> {
   input.signal?.throwIfAborted()
   const privacy = createAiPrivacySession(input.sessionId)
@@ -288,7 +304,16 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
           }) as PiAgentMessage[])
       : toPiMessages(input.messages, input.model.providerId, input.model.api)
   let summary = sessionState.summary ?? input.summary?.text ?? undefined
-  const reserveTokens = Math.min(model.maxTokens, Math.floor(model.contextWindow / 2))
+  // Pi 1.11 reserves 4096 tokens in streamSimple even when the requested output is smaller.
+  const reserveTokens = Math.min(
+    Math.max(4096, model.maxTokens),
+    Math.floor(model.contextWindow / 2)
+  )
+  const keepRecentTokens = Math.min(
+    input.summary?.keepRecentTokens ?? 6000,
+    Math.floor((model.contextWindow - reserveTokens) / 2)
+  )
+  let compactionFailed = false
   const initialMessages: PiAgentMessage[] = [
     {
       role: 'system',
@@ -348,6 +373,17 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
     steeringMode: 'one-at-a-time',
     followUpMode: 'one-at-a-time',
     sessionId: input.sessionId,
+    transformContext: input.summary?.enabled
+      ? async (messages) => {
+          // Pi can skip compaction if the oldest turn is the only possible cut point.
+          const overBudget =
+            messages.reduce((sum, message) => sum + estimateTokens(message), 0) >
+            model.contextWindow - reserveTokens
+          return compactionFailed || overBudget
+            ? recentRequestMessages(messages, keepRecentTokens)
+            : messages
+        }
+      : undefined,
     convertToLlm: (messages) =>
       convertToLlm(
         messages.map((message) => {
@@ -365,10 +401,7 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
     compaction: {
       enabled: input.summary?.enabled ?? false,
       reserveTokens,
-      keepRecentTokens: Math.min(
-        input.summary?.keepRecentTokens ?? 6000,
-        Math.floor((model.contextWindow - reserveTokens) / 2)
-      ),
+      keepRecentTokens,
     },
     enableNativeSkills: input.enableNativeSkills,
     enabledSkillNames: input.enabledSkillNames,
@@ -396,6 +429,9 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
   let pendingFailure: AssistantMessage | undefined
   const usageWrites: Promise<void>[] = []
   piSession.subscribe((event) => {
+    if (event.type === 'compaction_end' && !event.aborted) {
+      compactionFailed = !event.result
+    }
     if (event.type === 'compaction_end' && event.result) {
       summary = redactAiAgentSensitiveText(event.result.summary)
       if (event.result.usage && input.summary?.onUsage) {
