@@ -90,19 +90,17 @@ HTTPS overlay 默认只为管理端配置 Caddy 站点。助手 Web 是独立的
 - **Streamable HTTP** 只连接可信地址。容器间使用服务名，密钥放在请求头中。客户端不跟随重定向。
 - 环境变量和请求头凭据加密保存，不回显。未接入交互式 OAuth 和旧式 HTTP+SSE。
 
-### Pi 目录和扩展
+### Pi 运行时目录
 
 | 位置                           | 用途                                                                         |
 | ------------------------------ | ---------------------------------------------------------------------------- |
 | 本地 `apps/backend/storage/pi` | 默认根目录，需可写并持久化。                                                 |
 | Compose `/data/pi`             | 挂载宿主机 `PI_AGENT_DIR`，默认 `./apps/backend/config/pi`。需可写并持久化。 |
-| `agent/`                       | 设置及扩展包。                                                               |
+| `agent/`                       | Pi 运行时目录；应用禁用第三方 Pi 扩展包加载。                                |
 | `skills/`                      | 应用管理的技能，多个服务共享 `assistant-skills` 卷。                         |
 | `mcp/`                         | MCP 工具输出。                                                               |
 
-扩展直接在后端进程内运行。持有 `agent-config:update` 的管理员应先审查源码，再到「助手配置 → 扩展」安装精确版本，如 `npm:@scope/package@1.2.3`。
-
-新会话离线加载扩展。与应用工具重名时加载失败。Pi 原生技能、提示词模板、主题、项目上下文和自带编码工具不会自动启用。
+当前 Pi runtime 设置 `noExtensions: true`，不从 `agent/` 安装或加载第三方 Pi 扩展包。技能和 MCP 的管理方式与权限边界见[AI 助手架构中的二次开发入口](ai-assistant-architecture.md#二次开发入口)。
 
 ## 首次启动与更新
 
