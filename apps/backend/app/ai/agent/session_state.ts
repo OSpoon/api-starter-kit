@@ -39,6 +39,9 @@ function copySafeMessage(message: AgentSessionMessage): AgentSessionMessage {
       .filter((part) => !isRecord(part) || part.type !== 'thinking')
       .map((part) => redactAiAgentSensitiveValue(part)) as AgentContentPart[]
   } else if (copy.role === 'toolResult' && Array.isArray(copy.content)) {
+    if ('details' in copy) copy.details = redactAiAgentSensitiveValue(copy.details)
+    if ('structuredContent' in copy)
+      copy.structuredContent = redactAiAgentSensitiveValue(copy.structuredContent)
     copy.content = copy.content.map((part) => {
       if (isRecord(part) && part.type === 'text' && typeof part.text === 'string') {
         return { ...part, text: redactToolText(part.text) }

@@ -172,7 +172,10 @@ export async function acquireAiAgentMcpClient(
       entry.client?.connectionState === 'closed')
   ) {
     await invalidateAiAgentMcpClient(server.id)
-    entry = undefined
+    entry = mcpClientPool.get(server.id)
+    if (entry && entry.fingerprint !== fingerprint) {
+      throw new DOMException('MCP configuration changed while reconnecting', 'AbortError')
+    }
   }
 
   if (!entry) {
@@ -242,19 +245,15 @@ export async function acquireAiAgentMcpClient(
         if (activeEntry.toolsVersion === version && !activeEntry.closed) {
           activeEntry.toolsCache = tools
         }
-        if (activeEntry.toolsPromise === request) {
-          activeEntry.toolsPromise = undefined
-        }
         return tools
       })
       activeEntry.toolsPromise = request
       try {
         return await request
-      } catch (error) {
+      } finally {
         if (activeEntry.toolsPromise === request) {
           activeEntry.toolsPromise = undefined
         }
-        throw error
       }
     },
   }

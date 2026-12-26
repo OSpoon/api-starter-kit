@@ -11,7 +11,6 @@ import { AiAgentPermissionDeniedError } from '#ai/core/ai_agent_authorization'
 import type { AiAgentConfirmationSummary } from '#ai/core/ai_agent_confirmation'
 import { AiAgentConfirmationError, proposeAiAgentAction } from '#ai/core/ai_agent_confirmation'
 import type { AiAgentToolContext } from '#ai/core/ai_agent_tool_context'
-import { isAiAgentTerminalToolResult } from '#ai/core/ai_agent_tool_errors'
 import { getAiAgentToolSettings } from '#services/ai_agent_configuration_service'
 
 export type AiAgentToolWithConfirmation = AgentTool & {
@@ -70,7 +69,6 @@ export function createAiAgentTool<TZodSchema extends z.ZodTypeAny, TResult>(
       return {
         content: [{ type: 'text' as const, text: JSON.stringify(details) }],
         details,
-        terminate: isAiAgentTerminalToolResult(options.name, details),
       }
     },
   }

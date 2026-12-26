@@ -14,7 +14,6 @@ import {
   exportAiAgentTraceToLangfuse,
   hasLangfuseTelemetryDestination,
 } from '#ai/runtime/ai_agent_telemetry_exporter'
-import AiChatConversation from '#models/ai_chat_conversation'
 import { hasAiChatPdfAttachments } from '#services/ai_chat_pdf_service'
 import { recordAiUsageEvent } from '#services/ai_usage_service'
 import { setAgentRunId } from '#support/request_correlation'
@@ -37,14 +36,7 @@ async function buildLiveSessionContext(
   timeZone?: string
 ) {
   const runtimeContext = `\nServer-generated runtime context (JSON): ${serializeAiAgentRuntimeContext(undefined, timeZone)}`
-  let contextSummary: string | null = null
   try {
-    const conversation = await AiChatConversation.query()
-      .where('id', conversationId)
-      .where('user_id', userId)
-      .select(['context_summary'])
-      .first()
-    contextSummary = conversation?.contextSummary ?? null
     const hasPdfAttachments = includeAttachments
       ? await hasAiChatPdfAttachments(conversationId, userId)
       : false
@@ -63,7 +55,6 @@ async function buildLiveSessionContext(
     )}</pending-confirmations>`
     return {
       context: `${runtimeContext} ${pendingConfirmationContext}${attachmentContext}`,
-      contextSummary,
       hasPdfAttachments,
     }
   } catch (error) {
@@ -79,6 +70,7 @@ export async function createAiAgentStream(
   input: AiAgentToolRequestContext & {
     messages: AiAgentMessage[]
     agentContext?: unknown
+    contextSummary: string | null
     context?: AiAgentPageContext
     onCompactionUsage?: (usage: AgentModelUsage) => void
     finalResponseOnly?: boolean
@@ -105,7 +97,6 @@ export async function createAiAgentStream(
     finalResponseOnly: input.finalResponseOnly,
     liveSessionContext: sessionContext.context,
     hasPdfAttachments: sessionContext.hasPdfAttachments,
-    contextSummary: sessionContext.contextSummary,
     getLiveSessionContext: async () => {
       const refreshedContext = await buildLiveSessionContext(
         input.conversationId,
@@ -175,7 +166,6 @@ export async function createAiAgentStream(
   return {
     session,
     agentRunId,
-    model: session.model,
     nextModelCallSequence,
     getNextModelCallSequence: () => callSequence,
   }

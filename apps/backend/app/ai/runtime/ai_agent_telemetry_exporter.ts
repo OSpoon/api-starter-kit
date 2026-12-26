@@ -1,18 +1,18 @@
 import { createHash } from 'node:crypto'
 
+import type { AttributeValue, StoredSpan, StoredTrace } from '@earendil-works/pi-telemetry'
 import * as api from '@opentelemetry/api'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
 import { resourceFromAttributes } from '@opentelemetry/resources'
 import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 
-import type { AgentTrace, AgentTraceAttributeValue, AgentTraceSpan } from '#ai/agent'
 import env from '#start/env'
 
 const serviceName = 'api-starter-kit-backend'
 const instrumentationName = 'api-starter-kit.ai'
 let tracerProvider: TracerProvider | undefined
 
-type TelemetryAttribute = AgentTraceAttributeValue | undefined
+type TelemetryAttribute = AttributeValue | undefined
 
 function getLangfuseConfig() {
   const baseUrl = env.get('LANGFUSE_BASE_URL')?.trim().replace(/\/+$/, '')
@@ -69,7 +69,7 @@ function getSpanContextKey(traceId: string, spanId: string) {
   return `${traceId}:${spanId}`
 }
 
-function toLangfuseAttributes(span: AgentTraceSpan, conversationId: number) {
+function toLangfuseAttributes(span: StoredSpan, conversationId: number) {
   const attributes: Record<string, TelemetryAttribute> = {
     ...span.attributes,
     'langfuse.observation.type':
@@ -119,13 +119,13 @@ function toLangfuseAttributes(span: AgentTraceSpan, conversationId: number) {
 
   return Object.fromEntries(
     Object.entries(attributes).filter(
-      (entry): entry is [string, AgentTraceAttributeValue] => entry[1] !== undefined
+      (entry): entry is [string, AttributeValue] => entry[1] !== undefined
     )
   ) as api.Attributes
 }
 
 function toOpenTelemetryLinks(
-  span: AgentTraceSpan,
+  span: StoredSpan,
   recordedSpanContexts: ReadonlyMap<string, api.SpanContext>
 ): api.Link[] {
   return span.links.map((link) => ({
@@ -141,7 +141,7 @@ function toOpenTelemetryLinks(
   }))
 }
 
-export async function exportAiAgentTraceToLangfuse(trace: AgentTrace, conversationId: number) {
+export async function exportAiAgentTraceToLangfuse(trace: StoredTrace, conversationId: number) {
   if (!isAiTelemetryEnabled() || !hasLangfuseTelemetryDestination() || !tracerProvider) return
   if (trace.spans.length === 0) return
 

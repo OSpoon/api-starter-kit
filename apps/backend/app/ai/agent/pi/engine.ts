@@ -1,12 +1,17 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
+import { Agent } from '@earendil-works/pi-agent-core'
 import {
-  Agent,
-  type AgentTool as PiTool,
-  type AgentTurnContext,
-} from '@earendil-works/pi-agent-core'
-import type { AssistantMessage, AssistantMessageEventStream, Usage } from '@earendil-works/pi-ai'
-import { type AgentSessionEvent, convertToLlm } from '@earendil-works/pi-coding-agent'
+  type AssistantMessage,
+  type AssistantMessageEventStream,
+  EventStream,
+  type Usage,
+} from '@earendil-works/pi-ai'
+import {
+  type AgentSessionEvent,
+  convertToLlm,
+  type ToolDefinition,
+} from '@earendil-works/pi-coding-agent'
 import {
   InMemoryTelemetryContext,
   NOOP_TELEMETRY_CONTEXT,
@@ -15,6 +20,7 @@ import {
 import { Type } from 'typebox'
 
 import { redactAiAgentSensitiveText } from '#ai/core/ai_agent_sensitive_data'
+import { isAiAgentTerminalToolResult } from '#ai/core/ai_agent_tool_errors'
 import { isRecord } from '#support/is_record'
 
 import type {
@@ -55,35 +61,6 @@ const EMPTY_USAGE: Usage = {
   cacheWrite: 0,
   totalTokens: 0,
   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-}
-
-class AsyncQueue<T> implements AsyncIterable<T> {
-  private readonly values: T[] = []
-  private readonly waiters: Array<(result: IteratorResult<T>) => void> = []
-  private closed = false
-
-  push(value: T) {
-    if (this.closed) return
-    const waiter = this.waiters.shift()
-    if (waiter) waiter({ done: false, value })
-    else this.values.push(value)
-  }
-
-  end() {
-    this.closed = true
-    while (this.waiters.length > 0) this.waiters.shift()?.({ done: true, value: undefined })
-  }
-
-  [Symbol.asyncIterator]() {
-    return {
-      next: async (): Promise<IteratorResult<T>> => {
-        const value = this.values.shift()
-        if (value !== undefined) return { done: false, value }
-        if (this.closed) return { done: true, value: undefined }
-        return new Promise((resolve) => this.waiters.push(resolve))
-      },
-    }
-  }
 }
 
 function toPiMessages(
@@ -129,14 +106,13 @@ function instrumentTool(
   options: {
     getTelemetrySpan: () => TelemetrySpan | undefined
     emit: (event: AgentEvent) => void
-    afterToolCall?: AgentRunOptions['afterToolCall']
   }
-): PiTool {
-  const { getTelemetrySpan, emit, afterToolCall } = options
+): ToolDefinition {
+  const { getTelemetrySpan, emit } = options
   return {
     ...tool,
     label: tool.label ?? tool.name,
-    parameters: Type.Unsafe(tool.parameters as PiTool['parameters']),
+    parameters: Type.Unsafe(tool.parameters),
     execute: async (toolCallId, params, signal, onUpdate) => {
       if (!params || typeof params !== 'object' || Array.isArray(params)) {
         throw new Error('工具参数必须是对象')
@@ -155,7 +131,12 @@ function instrumentTool(
           terminate: true,
         }
       }
-      const runExecute = () => tool.execute(toolCallId, params, signal, onUpdate)
+      const runExecute = async () => {
+        const result = await tool.execute(toolCallId, params, signal, onUpdate)
+        if (isAiAgentTerminalToolResult(tool.name, result.details))
+          return { ...result, terminate: true }
+        return result
+      }
       const span = getTelemetrySpan()
       const result = span
         ? await span.startSpan(
@@ -173,11 +154,7 @@ function instrumentTool(
             }
           )
         : await runExecute()
-      const normalizedResult = toolResult(result)
-      const details =
-        normalizedResult.details && typeof normalizedResult.details === 'object'
-          ? (normalizedResult.details as { kind?: unknown; confirmation?: unknown })
-          : undefined
+      const details = isRecord(result.details) ? result.details : undefined
       if (details?.kind === 'confirmation_required' && details.confirmation) {
         emit({
           type: 'confirmation_requested',
@@ -185,15 +162,7 @@ function instrumentTool(
           confirmation: details.confirmation,
         })
       }
-      const outcome = afterToolCall?.({
-        toolName: tool.name,
-        result: normalizedResult,
-        isError: false,
-      })
-      return {
-        ...result,
-        terminate: result.terminate === true || outcome?.terminate === true,
-      }
+      return result
     },
   }
 }
@@ -232,7 +201,7 @@ function toolResult(value: unknown): AgentToolResult {
   }
 }
 
-function emitPiEvent(event: AgentSessionEvent, emit: (event: AgentEvent) => void, end: () => void) {
+function emitPiEvent(event: AgentSessionEvent, emit: (event: AgentEvent) => void) {
   switch (event.type) {
     case 'auto_retry_start':
       emit({
@@ -243,8 +212,9 @@ function emitPiEvent(event: AgentSessionEvent, emit: (event: AgentEvent) => void
       })
       return
     case 'agent_settled':
-      emit({ type: 'agent_end' })
-      end()
+    case 'tool_execution_start':
+    case 'tool_execution_update':
+      emit(event)
       return
     case 'message_start':
       if (event.message.role === 'user' || event.message.role === 'assistant') {
@@ -253,18 +223,10 @@ function emitPiEvent(event: AgentSessionEvent, emit: (event: AgentEvent) => void
       return
     case 'message_update': {
       const update = event.assistantMessageEvent
-      if (update.type === 'text_delta') {
-        emit({ type: 'text_delta', delta: update.delta })
-      } else if (update.type === 'thinking_delta') {
-        emit({ type: 'thinking_delta', delta: update.delta })
+      if (update.type === 'text_delta' || update.type === 'thinking_delta') {
+        emit({ type: update.type, delta: update.delta })
       } else if (update.type === 'toolcall_start') {
-        const part = update.partial.content[update.contentIndex]
-        const toolCall = part?.type === 'toolCall' ? part : undefined
-        emit({
-          type: 'tool_call_start',
-          ...(toolCall?.id ? { toolCallId: toolCall.id } : {}),
-          ...(toolCall?.name ? { toolName: toolCall.name } : {}),
-        })
+        emit({ type: update.type })
       }
       return
     }
@@ -273,42 +235,24 @@ function emitPiEvent(event: AgentSessionEvent, emit: (event: AgentEvent) => void
         emit({ type: 'message_end', message: normalizeAssistantMessage(event.message) })
       }
       return
-    case 'tool_execution_start':
-      emit({
-        type: 'tool_start',
-        toolCallId: event.toolCallId,
-        toolName: event.toolName,
-        args: event.args,
-      })
-      return
-    case 'tool_execution_update':
-      emit({
-        type: 'tool_update',
-        toolCallId: event.toolCallId,
-        toolName: event.toolName,
-        args: event.args,
-        partialResult: event.partialResult,
-      })
-      return
     case 'tool_execution_end':
-      emit({
-        type: 'tool_end',
-        toolCallId: event.toolCallId,
-        toolName: event.toolName,
-        result: toolResult(event.result),
-        isError: event.isError,
-      })
+      emit({ ...event, result: toolResult(event.result) })
       return
   }
 }
 
 export async function createPiAgentSession(input: AgentRunOptions): Promise<AgentSession> {
+  input.signal?.throwIfAborted()
   const privacy = createAiPrivacySession(input.sessionId)
   const models = await createPiModels(input.model, privacy)
   const model = models.getModel(input.model.providerId, input.model.modelId)
   if (!model) throw new Error(`Configured Pi model was not found: ${input.model.modelId}`)
 
-  const events = new AsyncQueue<AgentEvent>()
+  const initialPrompt = input.initialPrompt
+  const events = new EventStream<AgentEvent, null>(
+    (event) => !!initialPrompt && event.type === 'agent_settled',
+    () => null
+  )
   const telemetryStore = input.telemetry?.enabled ? new InMemoryTelemetryContext() : undefined
   const telemetry = telemetryStore ?? NOOP_TELEMETRY_CONTEXT
   let activeSpan: TelemetrySpan | undefined
@@ -354,21 +298,12 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
     } as PiAgentMessage,
     ...priorMessages,
   ]
-  let hasQueuedMessages = () => false
   const agent = new ChatAgent({
     initialState: {
       systemPrompt: input.systemPrompt,
       model,
-      tools: tools.map((tool) =>
-        instrumentTool(tool, {
-          getTelemetrySpan,
-          emit,
-          afterToolCall: input.afterToolCall,
-        })
-      ),
-      messages: initialMessages as never,
-      thinkingLevel: (input.model as AgentRunOptions['model'] & { reasoningLevel?: string })
-        .reasoningLevel as never,
+      messages: initialMessages,
+      thinkingLevel: input.model.reasoningLevel,
     },
     streamFn: (requestModel, context, options) => {
       const spanParent = getTelemetrySpan()
@@ -378,10 +313,7 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
           .startSpan(
             {
               name: 'api-starter.ai.model_call',
-              attributes: {
-                'langfuse.observation.type': 'generation',
-                'langfuse.observation.model.name': requestModel.id,
-              },
+              attributes: { model: requestModel.id },
             },
             async (span) => {
               const stream = models.streamSimple(requestModel, context, {
@@ -403,7 +335,7 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
                   status: 'error',
                   error: {
                     name: 'ProviderError',
-                    message: response.errorMessage ?? 'AI provider error',
+                    message: 'AI provider error',
                   },
                 })
               }
@@ -424,17 +356,6 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
           return copy
         })
       ),
-    finishTurn: (context: AgentTurnContext) =>
-      input.shouldStopAfterTurn?.({
-        stopReason: context.message.stopReason,
-        toolResults: context.toolResults.map((result) => ({
-          toolName: result.toolName,
-          details: result.details,
-        })),
-        hasQueuedMessages: hasQueuedMessages(),
-      })
-        ? { action: 'end' }
-        : undefined,
     prepareRequest: input.runtimeContext?.refresh
       ? createRequestContextSectionPreparer(input.runtimeContext)
       : undefined,
@@ -456,15 +377,20 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
     systemPrompt: input.systemPrompt,
     agent,
     modelRuntime: models,
+    tools: tools.map((tool) => instrumentTool(tool, { getTelemetrySpan, emit })),
     messages: agent.state.messages,
   })
-  hasQueuedMessages = () => piSession.pendingMessageCount > 0
+  const abort = () => {
+    void piSession.abort()
+  }
+  input.signal?.addEventListener('abort', abort, { once: true })
   let disposed = false
   const dispose = () => {
     if (disposed) return
     disposed = true
+    input.signal?.removeEventListener('abort', abort)
     piSession.dispose()
-    events.end()
+    events.end(null)
   }
   let pendingSourceMessageId: number | undefined
   let pendingFailure: AssistantMessage | undefined
@@ -512,7 +438,7 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
         pendingSourceMessageId = undefined
       }
     }
-    emitPiEvent(event, emit, () => events.end())
+    emitPiEvent(event, emit)
   })
 
   const session: AgentSession = {
@@ -524,9 +450,7 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
       async followUp(content, id) {
         await queuedSourceId.run(id, () => piSession.followUp(content))
       },
-      abort() {
-        void piSession.abort()
-      },
+      abort,
     },
     model: {
       providerId: model.provider,
@@ -536,21 +460,40 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
       maxTokens: model.maxTokens,
     },
     prompt: async (content, sourceMessageId, image) => {
-      try {
-        pendingSourceMessageId = sourceMessageId
-        await piSession.prompt(content, {
-          source: 'rpc',
-          expandPromptTemplates: input.expandPromptTemplates === true,
-          ...(image
-            ? { images: [{ type: 'image' as const, data: image.data, mimeType: image.mimeType }] }
-            : {}),
-        })
-      } finally {
-        pendingSourceMessageId = undefined
-        await Promise.all(usageWrites.splice(0))
-      }
+      input.signal?.throwIfAborted()
+      await telemetry.startSpan(
+        {
+          name: 'api-starter.ai.agent_run',
+          attributes: { 'app.ai.agent_run_id': input.telemetry?.agentRunId ?? input.sessionId },
+        },
+        async (span) => {
+          activeSpan = span
+          pendingSourceMessageId = sourceMessageId
+          try {
+            await piSession.prompt(content, {
+              source: 'rpc',
+              expandPromptTemplates: input.expandPromptTemplates === true,
+              ...(image
+                ? {
+                    images: [
+                      { type: 'image' as const, data: image.data, mimeType: image.mimeType },
+                    ],
+                  }
+                : {}),
+            })
+            const response = piSession.messages.findLast((message) => message.role === 'assistant')
+            if (response?.role === 'assistant')
+              span.setAttributes({
+                'app.ai.response_character_count': messageText(response.content).length,
+              })
+          } finally {
+            activeSpan = undefined
+            pendingSourceMessageId = undefined
+            await Promise.all(usageWrites.splice(0))
+          }
+        }
+      )
     },
-    hasQueuedMessages: () => piSession.pendingMessageCount > 0,
     getSessionState: () => ({
       version: 1,
       ...(summary ? { summary } : {}),
@@ -569,37 +512,15 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
           },
         }
       : {}),
-    completion: Promise.resolve(),
+    completion: events.result().then(() => undefined),
   }
-  const initialPrompt = input.initialPrompt
   if (initialPrompt) {
-    session.completion = telemetry.startSpan(
-      {
-        name: 'api-starter.ai.agent_run',
-        attributes: {
-          'app.ai.agent_run_id': input.sessionId,
-        },
-      },
-      async (span) => {
-        activeSpan = span
-        try {
-          await session.prompt(initialPrompt, input.initialPromptMessageId, input.initialImage)
-          const response = piSession.messages.findLast((message) => message.role === 'assistant')
-          if (response?.role === 'assistant')
-            span.setAttributes({
-              'app.ai.response_character_count': messageText(response.content).length,
-            })
-        } finally {
-          activeSpan = undefined
-          dispose()
-        }
-      }
+    session.completion = session.prompt(
+      initialPrompt,
+      input.initialPromptMessageId,
+      input.initialImage
     )
-    void session.completion.catch(() => dispose())
-  }
-  if (input.signal) {
-    if (input.signal.aborted) void piSession.abort()
-    else input.signal.addEventListener('abort', () => void piSession.abort(), { once: true })
+    void session.completion.then(dispose, dispose)
   }
   return session
 }

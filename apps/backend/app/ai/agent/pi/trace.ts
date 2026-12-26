@@ -1,8 +1,6 @@
 import type { StoredTrace } from '@earendil-works/pi-telemetry'
 
-import type { AgentTrace } from '../agent.js'
-
-export function toAgentTrace(trace: StoredTrace): AgentTrace {
+export function toAgentTrace(trace: StoredTrace): StoredTrace {
   return {
     traceId: trace.traceId,
     spans: trace.spans.filter(

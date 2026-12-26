@@ -1,5 +1,7 @@
+import type { AgentToolResult as PiToolResult, ThinkingLevel } from '@earendil-works/pi-agent-core'
 import type { Model, Usage } from '@earendil-works/pi-ai'
-import type { AttributeValue, StoredSpan, StoredTrace } from '@earendil-works/pi-telemetry'
+import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent'
+import type { StoredTrace } from '@earendil-works/pi-telemetry'
 
 export type AgentTextPart = { type: 'text'; text: string }
 export type AgentToolCallPart = { type: 'toolCall'; id?: string; name: string; arguments?: unknown }
@@ -20,11 +22,7 @@ export type AgentChatMessage = {
   image?: { data: string; mimeType: string }
 }
 
-export type AgentToolResult = {
-  content: Array<{ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }>
-  details: unknown
-  terminate?: boolean
-}
+export type AgentToolResult = PiToolResult<unknown>
 
 export type AgentToolParameters = {
   type: 'object'
@@ -35,11 +33,6 @@ export type AgentToolParameters = {
 }
 
 export type AgentModelCost = Model<'openai-completions'>['cost']
-export type AgentTraceAttributeValue = AttributeValue
-export type AgentTraceSpan = StoredSpan
-export type AgentTrace = StoredTrace
-export type AgentUsage = Usage
-
 export type AgentTool = {
   exposure?: 'deferred'
   name: string
@@ -65,7 +58,7 @@ export type AgentModelConfig = {
   contextWindow: number
   maxTokens: number
   reasoning: boolean
-  reasoningLevel: string
+  reasoningLevel: ThinkingLevel
   cost: AgentModelCost
 }
 
@@ -81,7 +74,7 @@ export type AgentModelUsage = {
   providerId: string
   modelId: string
   baseUrl: string
-  usage: AgentUsage
+  usage: Usage
   status: 'completed' | 'failed'
 }
 
@@ -90,38 +83,29 @@ export type AgentAssistantMessage = {
   modelId: string
   text: string
   hasToolCall: boolean
-  usage: AgentUsage
+  usage: Usage
   stopReason: string
   errorMessage?: string
 }
 
 export type AgentEvent =
-  | { type: 'agent_end' }
+  | Extract<
+      AgentSessionEvent,
+      { type: 'agent_settled' | 'tool_execution_start' | 'tool_execution_update' }
+    >
   | { type: 'retry'; attempt: number; maxAttempts: number; delayMs: number }
   | { type: 'message_start'; role: 'user' | 'assistant' }
   | { type: 'text_delta'; delta: string }
   | { type: 'thinking_delta'; delta: string }
-  | { type: 'tool_call_start'; toolCallId?: string; toolName?: string }
+  | { type: 'toolcall_start' }
   | {
       type: 'message_end'
       message: AgentAssistantMessage
       retrying?: boolean
     }
-  | { type: 'tool_start'; toolCallId: string; toolName: string; args: unknown }
-  | {
-      type: 'tool_update'
-      toolCallId: string
-      toolName: string
-      args: unknown
-      partialResult: unknown
-    }
-  | {
-      type: 'tool_end'
-      toolCallId: string
-      toolName: string
+  | (Omit<Extract<AgentSessionEvent, { type: 'tool_execution_end' }>, 'result'> & {
       result: AgentToolResult
-      isError: boolean
-    }
+    })
   | { type: 'confirmation_requested'; toolCallId: string; confirmation: unknown }
   | { type: 'task_plan_updated'; steps: Array<Record<string, unknown>> }
 
@@ -143,16 +127,15 @@ export type AgentSession = {
   completion: Promise<void>
   model: AgentModelInfo
   traceStore?: {
-    findTraces(input: { limit: number }): Promise<{ traces: readonly AgentTrace[] }>
+    findTraces(input: { limit: number }): Promise<{ traces: readonly StoredTrace[] }>
   }
   prompt(
     content: string,
     sourceMessageId?: number,
     image?: { data: string; mimeType: string }
   ): Promise<void>
-  hasQueuedMessages(): boolean
   getSessionState(): AgentSessionState
-  dispose?(): void
+  dispose(): void
 }
 
 export type AgentRunOptions = {
@@ -185,13 +168,6 @@ export type AgentRunOptions = {
   }
   telemetry?: {
     enabled: boolean
-  }
-  shouldStopAfterTurn?: (input: {
-    stopReason: string
-    toolResults: Array<{ toolName: string; details?: unknown }>
-    hasQueuedMessages: boolean
-  }) => boolean
-  afterToolCall?: (input: { toolName: string; result: AgentToolResult; isError: boolean }) => {
-    terminate: boolean
+    agentRunId?: string
   }
 }

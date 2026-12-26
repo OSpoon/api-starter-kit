@@ -87,7 +87,7 @@ function modelConfig(baseUrl: string) {
     contextWindow: 128_000,
     maxTokens: 4_096,
     reasoning: false,
-    reasoningLevel: 'off',
+    reasoningLevel: 'off' as const,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   }
 }
@@ -152,7 +152,7 @@ test.group('Pi native capabilities end-to-end', (group) => {
       assert.include(userText, 'Demo Skill Body')
       assert.notInclude(userText, 'disabled-skill')
     } finally {
-      session.dispose?.()
+      session.dispose()
     }
   })
 
@@ -198,7 +198,7 @@ test.group('Pi native capabilities end-to-end', (group) => {
     await session.completion
 
     assert.deepEqual(received, { message: 'hello-pi' })
-    assert.isTrue(events.some((e) => e.type === 'tool_end' && e.toolName === 'demo_echo'))
+    assert.isTrue(events.some((e) => e.type === 'tool_execution_end' && e.toolName === 'demo_echo'))
     assert.lengthOf(server.getBodies(), 2)
     assert.include(server.getBodies()[1]!, 'echo:hello-pi')
   })

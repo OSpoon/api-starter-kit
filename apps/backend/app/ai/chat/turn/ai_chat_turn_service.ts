@@ -349,6 +349,7 @@ export async function runAiChatAssistantTurn(input: {
     let run: Awaited<ReturnType<typeof createAiAgentStream>>
     try {
       run = await createAiAgentStream({
+        contextSummary: conversation.contextSummary,
         conversationId: conversation.id,
         userId,
         auditContext: input.ctx,
@@ -447,7 +448,7 @@ export async function runAiChatAssistantTurn(input: {
     }
     aiFailureStage = 'message_stream'
     for await (const event of streamAiAgentTurnEvents(
-      run,
+      run.session,
       input.signal,
       input.enabledToolNames?.length === 0
         ? { streamText: true, turn: runtimeTurn }
@@ -704,6 +705,7 @@ export async function runAiChatAssistantTurn(input: {
     if (toolActivity && !pendingConfirmation && !queuedUserMessage && !assistantContent.trim()) {
       aiFailureStage = 'final_response_agent'
       const finalizer = await createAiAgentStream({
+        contextSummary: conversation.contextSummary,
         conversationId: conversation.id,
         userId,
         auditContext: input.ctx,
@@ -720,7 +722,7 @@ export async function runAiChatAssistantTurn(input: {
       })
       sessionRun = finalizer
       aiFailureStage = 'final_response_stream'
-      for await (const event of streamAiAgentTurnEvents(finalizer, input.signal, {
+      for await (const event of streamAiAgentTurnEvents(finalizer.session, input.signal, {
         streamText: true,
       })) {
         if (input.signal.aborted) {

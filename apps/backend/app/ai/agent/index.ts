@@ -16,10 +16,6 @@ export type {
   AgentToolCallPart,
   AgentToolParameters,
   AgentToolResult,
-  AgentTrace,
-  AgentTraceAttributeValue,
-  AgentTraceSpan,
-  AgentUsage,
 } from './agent.js'
 export {
   createFinalResponseState,

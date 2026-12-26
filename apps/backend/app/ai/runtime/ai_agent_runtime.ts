@@ -7,7 +7,6 @@ import { createAiPrivacySession } from '#ai/agent/pi/privacy_boundary'
 import { createPiModels } from '#ai/agent/pi/provider'
 import { getAiAgentSummarizationOptions } from '#ai/core/ai_agent_config'
 import type { AiAgentToolRequestContext } from '#ai/core/ai_agent_tool_context'
-import { isAiAgentTerminalToolResult } from '#ai/core/ai_agent_tool_errors'
 import type { AiAgentMessage } from '#ai/core/ai_agent_types'
 import type { AiAgentPageContext } from '#ai/policy/ai_agent_prompt_policy'
 import type { AiAgentAvailableSkill } from '#ai/policy/ai_agent_prompt_policy'
@@ -23,21 +22,6 @@ import { listEnabledAiAgentSkills } from '#services/ai_agent_skill_service'
 import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
 import { resolveModelsDevPricing } from '#services/models_dev_pricing_service'
 import { isSuperAdminUserId } from '#services/super_admin_access'
-
-export function shouldStopAgentAfterTurn(input: {
-  stopReason: string
-  toolResults: Array<{ toolName: string; details?: unknown }>
-  hasQueuedMessages: boolean
-}) {
-  if (input.stopReason === 'error' || input.stopReason === 'aborted') return true
-  if (input.hasQueuedMessages) return false
-  return (
-    input.toolResults.length > 0 &&
-    input.toolResults.every((result) =>
-      isAiAgentTerminalToolResult(result.toolName, result.details)
-    )
-  )
-}
 
 export function getAiAgentMentionedSkills(
   content: string,
@@ -250,13 +234,6 @@ export async function createAiAgentRuntime(
       ...summaryOptions,
       onUsage: input.onCompactionUsage,
     },
-    telemetry: { enabled: isAiTelemetryEnabled() },
-    shouldStopAfterTurn: ({ stopReason, toolResults, hasQueuedMessages }) =>
-      shouldStopAgentAfterTurn({ stopReason, toolResults, hasQueuedMessages }),
-    afterToolCall: ({ toolName, result }) => {
-      return {
-        terminate: isAiAgentTerminalToolResult(toolName, result.details),
-      }
-    },
+    telemetry: { enabled: isAiTelemetryEnabled(), agentRunId: input.agentRunId },
   })
 }

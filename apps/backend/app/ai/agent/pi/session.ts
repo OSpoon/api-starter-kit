@@ -1,7 +1,7 @@
 import { mkdir, realpath } from 'node:fs/promises'
 import { relative, sep } from 'node:path'
 
-import type { Agent, AgentMessage, AgentTool } from '@earendil-works/pi-agent-core'
+import type { Agent, AgentMessage } from '@earendil-works/pi-agent-core'
 import type { Message } from '@earendil-works/pi-ai'
 import {
   AgentSession as PiSdkAgentSession,
@@ -32,6 +32,7 @@ export async function createPiSdkSession(input: {
   cwd: string
   systemPrompt: string
   agent: Agent
+  tools: ToolDefinition[]
   modelRuntime: ModelRuntime
   messages: AgentMessage[]
 }) {
@@ -50,9 +51,7 @@ export async function createPiSdkSession(input: {
   const managedSkillsDir = getPiAgentPath('skills', '.agents', 'skills')
   const allowedSkills = input.enabledSkillNames ? new Set(input.enabledSkillNames) : undefined
   const deferred = new Set(
-    input.agent.state.tools
-      .filter((tool) => 'exposure' in tool && tool.exposure === 'deferred')
-      .map((tool) => tool.name)
+    input.tools.filter((tool) => tool.exposure === 'deferred').map((tool) => tool.name)
   )
   const resourceLoader = new DefaultResourceLoader({
     cwd: input.cwd,
@@ -84,28 +83,15 @@ export async function createPiSdkSession(input: {
     }
   }
   input.agent.state.messages = sessionManager.buildSessionContext().messages
-  const toolNames = input.agent.state.tools.map((tool) => tool.name)
+  const toolNames = input.tools.map((tool) => tool.name)
   const sandboxWorkspace = input.sandboxWorkspace
-  const appToolDefinitions: ToolDefinition[] = input.agent.state.tools.map(
-    (tool) =>
-      ({
-        name: tool.name,
-        label: tool.label ?? tool.name,
-        description: tool.description,
-        parameters: tool.parameters,
-        executionMode: tool.executionMode,
-        exposure: deferred.has(tool.name) ? 'deferred' : 'direct',
-        execute: (toolCallId, params, signal, onUpdate) =>
-          (tool as AgentTool).execute(toolCallId, params, signal, onUpdate),
-      }) as ToolDefinition
-  )
   const readSkill = async (path: string) => {
     const [code, ...segments] = relative(managedSkillsDir, path).split(sep)
     if (!code || !allowedSkills?.has(code) || !segments.length) throw new Error('技能资源无效')
     return Buffer.from(await loadAiAgentSkill(code, segments.join('/')))
   }
   const customTools: ToolDefinition[] = [
-    ...appToolDefinitions,
+    ...input.tools,
     ...(sandboxWorkspace
       ? [
           createReadToolDefinition(sandboxWorkspace.cwd, {

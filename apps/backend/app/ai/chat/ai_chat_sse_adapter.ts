@@ -1,7 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { AiChatPlanStep, AiChatStreamEventMap } from '@api-starter-kit/ai-chat-contract'
 
-import type { createAiAgentStream } from '#ai/chat/ai_agent_service'
+import type { AgentSession } from '#ai/agent'
 import type { AiAgentConfirmationSummary } from '#ai/core/ai_agent_confirmation'
 import {
   redactAiAgentSensitiveText,
@@ -320,8 +320,13 @@ function getAssistantTextDeltas(finalText: string, streamedText: string, deltas:
   return suffix ? [...deltas, suffix] : deltas
 }
 
+type StreamSession = {
+  events: AgentSession['events']
+  model: Pick<AgentSession['model'], 'baseUrl'>
+}
+
 export async function* streamAiAgentTurnEvents(
-  run: Awaited<ReturnType<typeof createAiAgentStream>>,
+  session: StreamSession,
   signal: AbortSignal,
   options: {
     streamText?: boolean
@@ -341,7 +346,7 @@ export async function* streamAiAgentTurnEvents(
   let toolCallStarted = false
   let emittedModelTextDeltas = 0
   let userMessagesSeen = 0
-  for await (const event of run.session.events) {
+  for await (const event of session.events) {
     if (signal.aborted) throw new DOMException('AI request was cancelled', 'AbortError')
     if (event.type === 'retry') {
       yield {
@@ -390,7 +395,7 @@ export async function* streamAiAgentTurnEvents(
       yield { source: 'message_start' }
       continue
     }
-    if (event.type === 'tool_call_start' && options.captureModelText && !toolCallStarted) {
+    if (event.type === 'toolcall_start' && options.captureModelText && !toolCallStarted) {
       toolCallStarted = true
       while (emittedModelTextDeltas < assistantTextDeltas.length) {
         const delta = assistantTextDeltas[emittedModelTextDeltas++]
@@ -452,7 +457,7 @@ export async function* streamAiAgentTurnEvents(
           ...(event.retrying ? { retrying: true } : {}),
           providerId: event.message.providerId,
           modelId: event.message.modelId,
-          baseUrl: run.model.baseUrl,
+          baseUrl: session.model.baseUrl,
           hasToolCall,
           text: rawText,
           inputTokens: event.message.usage.input,
@@ -471,7 +476,7 @@ export async function* streamAiAgentTurnEvents(
       }
       continue
     }
-    if (event.type === 'tool_start') {
+    if (event.type === 'tool_execution_start') {
       if (event.toolName === 'update_task_plan') continue
       const startedAt = Date.now()
       toolStartedAt.set(event.toolCallId, startedAt)
@@ -499,7 +504,7 @@ export async function* streamAiAgentTurnEvents(
       }
       continue
     }
-    if (event.type === 'tool_update') {
+    if (event.type === 'tool_execution_update') {
       if (event.toolName === 'update_task_plan') continue
       const progressDetail = getToolProgressDetail(event.partialResult)
       const runningDetail = getAgentStatusDetail(event.toolName, event.args)
@@ -523,7 +528,7 @@ export async function* streamAiAgentTurnEvents(
       }
       continue
     }
-    if (event.type === 'tool_end') {
+    if (event.type === 'tool_execution_end') {
       if (event.toolName === 'update_task_plan') continue
       const output = event.result?.details ?? event.result
       const confirmation = pendingConfirmations.get(event.toolCallId)
@@ -594,24 +599,4 @@ export async function* streamAiAgentTurnEvents(
       pendingConfirmations.delete(event.toolCallId)
     }
   }
-}
-
-export async function streamAiAgentToolStatuses(
-  run: Awaited<ReturnType<typeof createAiAgentStream>>,
-  response: HttpContext['response'],
-  signal: AbortSignal,
-  onToolCompleted?: (name: string, output: unknown) => void | Promise<void>
-) {
-  const completedToolNames = new Set<string>()
-  for await (const event of streamAiAgentTurnEvents(run, signal)) {
-    if (event.source !== 'frame') continue
-    const frame = event.value
-    if (frame.event === 'tool_completed') {
-      completedToolNames.add(frame.data.name)
-      await onToolCompleted?.(frame.data.name, frame.data.output)
-      continue
-    }
-    writeAiChatSse(response, frame.event, frame.data)
-  }
-  return completedToolNames
 }
