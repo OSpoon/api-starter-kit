@@ -8,7 +8,7 @@ import {
   type ProviderStreams,
 } from '@earendil-works/pi-ai'
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy'
-import { ModelRuntime } from '@earendil-works/pi-coding-agent'
+import { estimateTokens, ModelRuntime } from '@earendil-works/pi-coding-agent'
 
 import { isRecord } from '#support/is_record'
 
@@ -28,9 +28,12 @@ function withSmallWindowBudget(
         if (isRecord(payload)) {
           const field = 'max_tokens' in payload ? 'max_tokens' : 'max_completion_tokens'
           if (payload[field] === 1) {
-            // Count UTF-8 bytes conservatively and leave room for framing.
-            const room =
-              requestModel.contextWindow - Buffer.byteLength(JSON.stringify(payload)) - 256
+            // Estimate prompt tokens with Pi's estimator instead of raw UTF-8 bytes.
+            const estimatedPromptTokens = context.messages.reduce(
+              (sum, message) => sum + estimateTokens(message),
+              0
+            )
+            const room = requestModel.contextWindow - estimatedPromptTokens - 256
             if (room > 1) payload[field] = Math.min(requested, room)
           }
         }

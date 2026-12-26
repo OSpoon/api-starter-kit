@@ -61,4 +61,48 @@ test.group('Pi OpenAI provider', () => {
       assert.equal(response.content.find((part) => part.type === 'text')?.text, 'OK')
     })
   }
+
+  test('estimates small-window headroom in tokens rather than UTF-8 bytes for CJK prompts', async ({
+    assert,
+  }) => {
+    const providerId = 'test-openai'
+    const modelId = 'test-model'
+    let requestBody: Record<string, unknown> = {}
+    const models = await createPiModels(
+      {
+        providerId,
+        api: 'openai-completions',
+        modelId,
+        baseUrl: 'https://llm.example/v1',
+        contextWindow: 4096,
+        maxTokens: 1024,
+        reasoning: false,
+        reasoningLevel: 'off',
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      },
+      createAiPrivacySession(`provider-cjk-test:${crypto.randomUUID()}`)
+    )
+    const model = models.getModel(providerId, modelId)
+    assert.isDefined(model)
+
+    const cjkPrompt = '中文测试内容'.repeat(250) // ~4500 UTF-8 bytes, well under 4096 tokens
+    await models.completeSimple(
+      model!,
+      { messages: [{ role: 'user', content: cjkPrompt, timestamp: Date.now() }] },
+      {
+        maxTokens: 256,
+        fetch: async (_input, init) => {
+          requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>
+          return new Response(
+            'data: {"choices":[{"delta":{"content":"OK"},"finish_reason":null}]}\n\n' +
+              'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n' +
+              'data: [DONE]\n\n',
+            { status: 200, headers: { 'content-type': 'text/event-stream' } }
+          )
+        },
+      }
+    )
+
+    assert.equal(requestBody.max_tokens ?? requestBody.max_completion_tokens, 256)
+  })
 })
