@@ -20,7 +20,7 @@ NL2SQL 扩展能力允许管理员在管理台维护外部只读数据库（Post
 - **连通性测试**：支持一键探测连接状态与可查询表数量，并持久化最近测试时间与错误信息。
 - **表结构与字段说明（导出 / 导入）**：
   - **导出**（`GET /api/v1/system/nl2sql/data-sources/:id/metadata/export`）：导出当前已配置的多 Sheet `.xlsx` 文件（`表` 汇总页 + 每张表独立字段明细页），包含已保存的中文显示名、表/字段说明与库内原注释。
-  - **导入**（`POST /api/v1/system/nl2sql/data-sources/:id/metadata/import`）：修改后上传 `.xlsx` 或 `.csv` 文件即可合并写入 `data_sources.schema_metadata_json` 并自动刷新 Schema 缓存，后续问数立即生效。
+  - **导入**（`POST /api/v1/system/nl2sql/data-sources/:id/metadata/import`）：上传修改后的 `.xlsx` 或 `.csv` 文件，合并更新字段说明并刷新 Schema 缓存。
 
 ## AI 助手自动选库与问数
 
@@ -30,7 +30,7 @@ NL2SQL 扩展能力允许管理员在管理台维护外部只读数据库（Post
 
 画布通过通用工具节点调用 `list_nl2sql_datasources`、`search_nl2sql_schema` 和 `execute_nl2sql_query`。这三个工具只加入工作流工具目录，助手继续使用统一的问数入口。模型的 JSON 输出由可配置的 JSON Schema 校验；工具节点选择 `details` 时向下游传递结构化结果。
 
-循环次数在画布的「有界循环」节点配置（1–10 次），不再读取 `NL2SQL_MAX_RETRY`。每次执行查询前重新检查当前用户权限和数据源启用状态。
+循环次数在画布的「有界循环」节点配置（1–10 次）。每次执行查询前重新检查当前用户权限和数据源启用状态。
 
 ## 安全与审计边界
 

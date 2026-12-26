@@ -21,6 +21,6 @@ The packaged app supports email/password and 2FA. GitHub OAuth is hidden until a
 
 The login screen can remember one account per installation when selected. Credentials are stored in the operating system's secure credential store and are only filled for the configured server origin. Unchecking the option and completing a login removes saved credentials for that server. Linux requires an available Secret Service provider.
 
-The usage summary's receipt action opens a transparent, always-on-top receipt window. macOS raises it above the menu bar and shows it across Spaces; Windows and Linux place the simulated notch at the top center of the primary display's work area. The floating toolbar reuses the Web receipt's theme, replay, copy, download, and close actions.
+The usage summary can open a transparent, always-on-top receipt window. It reuses the Web receipt's display and export actions, with platform-specific window placement.
 
 On macOS, the app declares the microphone usage description for voice recording. Keep Tauri permissions and the Content Security Policy limited to the integrations the app uses. Desktop constraints are in [`AGENTS.md`](AGENTS.md); shared UI and AI behavior are documented in the [assistant-web README](../assistant-web/README.md).
