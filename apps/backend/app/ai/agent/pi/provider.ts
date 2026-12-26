@@ -5,12 +5,40 @@ import {
   InMemoryCredentialStore,
   lazyApi,
   type Model,
+  type ProviderStreams,
 } from '@earendil-works/pi-ai'
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy'
 import { ModelRuntime } from '@earendil-works/pi-coding-agent'
 
+import { isRecord } from '#support/is_record'
+
 import type { AgentModelConfig } from '../agent.js'
 import { type AiPrivacySession, withAiPrivacyBoundary } from './privacy_boundary.js'
+
+// Pi 1.11 reserves 4096 tokens even for a 4K model. Recheck only collapsed limits.
+function withSmallWindowBudget(
+  stream: ProviderStreams['streamSimple']
+): ProviderStreams['streamSimple'] {
+  return (model, context, options) => {
+    const requested = Math.min(model.maxTokens, options?.maxTokens ?? model.maxTokens)
+    if (requested <= 1) return stream(model, context, options)
+    return stream(model, context, {
+      ...options,
+      onPayload(payload, requestModel) {
+        if (isRecord(payload)) {
+          const field = 'max_tokens' in payload ? 'max_tokens' : 'max_completion_tokens'
+          if (payload[field] === 1) {
+            // Count UTF-8 bytes conservatively and leave room for framing.
+            const room =
+              requestModel.contextWindow - Buffer.byteLength(JSON.stringify(payload)) - 256
+            if (room > 1) payload[field] = Math.min(requested, room)
+          }
+        }
+        return options?.onPayload?.(payload, requestModel)
+      },
+    })
+  }
+}
 
 export async function createPiModels(config: AgentModelConfig, privacy: AiPrivacySession) {
   const model: Model<'openai-completions'> = {
@@ -43,7 +71,15 @@ export async function createPiModels(config: AgentModelConfig, privacy: AiPrivac
     modelsPath: null,
     refreshOnCreate: false,
   })
-  const api = lazyApi(async () => withAiPrivacyBoundary(openAICompletionsApi(), privacy))
+  const api = lazyApi(async () => {
+    const streams = openAICompletionsApi()
+    return withAiPrivacyBoundary(
+      config.contextWindow <= 8192
+        ? { ...streams, streamSimple: withSmallWindowBudget(streams.streamSimple) }
+        : streams,
+      privacy
+    )
+  })
   runtime.registerNativeProvider(
     createProvider({
       id: config.providerId,

@@ -1,12 +1,13 @@
 import { BaseCommand } from '@adonisjs/core/ace'
+import router from '@adonisjs/core/services/router'
 
 import { createPiAgentSession } from '#ai/agent/pi'
-import { createAiAgentSystemPrompt } from '#ai/chat/ai_agent_service'
+import { createAiAgentSystemPrompt, getAiRequestTimeout } from '#ai/chat/ai_agent_service'
 import {
   aiAssistantEvaluationCases,
   createAiEvaluationTools,
   evaluateAiAssistantTurn,
-  getLatestEvaluationAssistantText,
+  getEvaluationToolDefinitions,
 } from '#ai/evaluation/ai_evaluation'
 import { getAiAgentModelConfig } from '#ai/runtime/ai_agent_runtime'
 
@@ -18,34 +19,48 @@ export default class AiEvaluate extends BaseCommand {
 
   async run() {
     const failures: string[] = []
+    router.commit()
+    const definitions = await getEvaluationToolDefinitions()
+    const model = await getAiAgentModelConfig()
     for (const evaluation of aiAssistantEvaluationCases) {
-      const calledTools: string[] = []
       let toolOutputs: Record<string, unknown> = {}
       const session = await createPiAgentSession({
-        model: await getAiAgentModelConfig(),
+        model,
         systemPrompt: createAiAgentSystemPrompt(
           undefined,
           ' <live-session-state>{"pendingConfirmations":[]}</live-session-state>'
         ),
-        tools: createAiEvaluationTools(() => toolOutputs, calledTools),
+        tools: createAiEvaluationTools(definitions, () => toolOutputs),
         messages: [],
         sessionId: `ai-evaluate:${evaluation.name}`,
         telemetry: { enabled: false },
+        signal: AbortSignal.timeout(getAiRequestTimeout()),
       })
 
       try {
         for (const [turnIndex, turn] of evaluation.turns.entries()) {
           const label = `${evaluation.name} / turn ${turnIndex + 1}`
           this.logger.info(`RUN ${label}`)
-          const calledBeforeTurn = calledTools.length
+          const turnTools: string[] = []
           toolOutputs = turn.toolOutputs ?? {}
           try {
             await session.prompt(turn.question)
-            const turnTools = calledTools.slice(calledBeforeTurn)
+            let assistantText = ''
+            let invalidTool: string | undefined
+            for await (const event of session.events) {
+              if (event.type === 'agent_settled') break
+              if (event.type === 'tool_execution_start') turnTools.push(event.toolName)
+              if (event.type === 'tool_execution_end' && event.isError) invalidTool = event.toolName
+              if (event.type === 'message_end' && !event.retrying) {
+                assistantText = event.message.stopReason === 'stop' ? event.message.text.trim() : ''
+              }
+            }
+            if (invalidTool) throw new Error('Invalid tool call: ' + invalidTool)
+            if (!assistantText) throw new Error('No complete assistant answer')
             const result = evaluateAiAssistantTurn({
               evaluation: turn,
               calledTools: turnTools,
-              assistantText: getLatestEvaluationAssistantText(session.getSessionState().messages),
+              assistantText,
             })
             const expectedCalls =
               turn.expectedToolSequence?.join(' -> ') ||
@@ -66,6 +81,8 @@ export default class AiEvaluate extends BaseCommand {
         session.dispose()
       }
     }
+    const total = aiAssistantEvaluationCases.reduce((sum, item) => sum + item.turns.length, 0)
+    this.logger.info(`Passed ${total - failures.length}/${total} evaluation turns`)
     if (failures.length) {
       failures.forEach((failure) => this.logger.error(`FAIL ${failure}`))
       this.exitCode = 1

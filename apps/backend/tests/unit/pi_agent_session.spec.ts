@@ -22,7 +22,7 @@ type MockReply =
   | { kind: 'failure' }
   | { kind: 'batch'; calls: ToolCall[] }
   | { kind: 'busy' }
-  | { kind: 'text'; text: string }
+  | { kind: 'text'; text: string; truncated?: boolean }
   | ({ kind: 'tool_call' } & ToolCall)
 
 function writeSseReply(res: import('node:http').ServerResponse, reply: MockReply) {
@@ -42,7 +42,7 @@ function writeSseReply(res: import('node:http').ServerResponse, reply: MockReply
       `data: ${JSON.stringify({ choices: [{ index: 0, delta: { role: 'assistant', content: reply.text }, finish_reason: null }] })}\n\n`
     )
     res.write(
-      `data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\n`
+      `data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: reply.truncated ? 'length' : 'stop' }] })}\n\n`
     )
   } else {
     res.write(
@@ -194,6 +194,69 @@ test.group('Pi agent session lifecycle', (group) => {
     assert.notInclude(request, 'old-detail')
     assert.lengthOf(request.match(/durable-goal/g) ?? [], 1)
     assert.include(request, 'continuation')
+  })
+
+  test('falls back to recent turns without persisting an incomplete summary or dropping history', async ({
+    assert,
+  }) => {
+    const server = await startMockOpenAiServer([
+      { kind: 'text', text: 'partial checkpoint', truncated: true },
+      { kind: 'text', text: 'answered' },
+      { kind: 'text', text: 'partial checkpoint', truncated: true },
+    ])
+    servers.push(server)
+    const session = await createPiAgentSession({
+      model: { ...modelConfig(server.baseUrl), contextWindow: 4096, maxTokens: 1024 },
+      tools: [],
+      systemPrompt: 'retain-policy',
+      sessionId: crypto.randomUUID(),
+      messages: [
+        { role: 'user', id: 1, content: 'old-detail '.repeat(1500) },
+        { role: 'assistant', id: 2, content: 'ok' },
+        { role: 'user', id: 7, content: 'middle '.repeat(200) },
+        { role: 'assistant', id: 8, content: 'ack' },
+        { role: 'user', id: 3, content: 'recent detail' },
+        { role: 'assistant', id: 4, content: 'ack' },
+      ],
+      initialPrompt: 'current request',
+      initialPromptMessageId: 5,
+      summary: { enabled: true, keepRecentTokens: 256 },
+    })
+    await session.completion
+    const request = server.requests[1]!
+    assert.include(request, 'retain-policy')
+    assert.include(request, 'current request')
+    assert.include(request, 'recent detail')
+    assert.notInclude(request, 'old-detail')
+    assert.notInclude(request, 'partial checkpoint')
+    const state = session.getSessionState()
+    assert.isUndefined(state.summary)
+    assert.include(JSON.stringify(state.messages), 'old-detail')
+    assert.include(JSON.stringify(state.messages), 'answered')
+  })
+
+  test('reserves Pi output headroom when there is no viable compaction boundary', async ({
+    assert,
+  }) => {
+    const server = await startMockOpenAiServer([{ kind: 'text', text: 'answered' }])
+    servers.push(server)
+    const session = await createPiAgentSession({
+      model: { ...modelConfig(server.baseUrl), contextWindow: 8192, maxTokens: 2048 },
+      tools: [],
+      systemPrompt: 'policy',
+      sessionId: crypto.randomUUID(),
+      messages: [
+        { role: 'user', id: 1, content: 'old-detail '.repeat(2100) },
+        { role: 'assistant', id: 2, content: 'ok' },
+      ],
+      initialPrompt: 'current request',
+      initialPromptMessageId: 3,
+      summary: { enabled: true, keepRecentTokens: 256 },
+    })
+    await session.completion
+    assert.include(server.requests[0]!, 'current request')
+    assert.notInclude(server.requests[0]!, 'old-detail')
+    assert.include(JSON.stringify(session.getSessionState().messages), 'old-detail')
   })
 
   test('restores a native summary and only the retained messages', async ({ assert }) => {

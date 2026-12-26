@@ -24,7 +24,8 @@ flowchart TB
 - HTTP controller 处理会话归属、输入校验、消息持久化和 SSE 生命周期。渠道 adapter 将平台消息转换为共享 Agent 输入，不另建 AI runtime。
 - `ai_agent_runtime` 组合模型配置与 backend 工具，并通过 Pi 原生 `customTools` 与 `allowedToolNames` 控制可见范围。工作流 LLM 节点与知识元数据提取也通过 `completeConfiguredAiChat` 复用 Pi provider 与请求脱敏边界。
 - Pi AgentSession 负责自动压缩、上下文溢出恢复和瞬时错误重试。传入 `initialPrompt` 的单次运行在 `agent_settled` 后结束事件流。手动调用 `prompt()` 的多轮会话通过 Pi `EventStream` 持续接收事件，每轮发出 `agent_settled`，调用方须在 `finally` 中调用 `dispose()` 关闭事件流并释放会话。
-- AI_AGENT_CONTEXT_SUMMARY_ENABLED 默认开启，AI_AGENT_CONTEXT_KEEP_RECENT_TOKENS 默认保留最近 6000 个 token，最多占可用输入窗口的一半。后端保留完整历史，压缩摘要仅持久化在会话的 `contextSummary`（与边界 `contextSummaryMessageId` 同事务更新），不重复写入 `assistantMessage.agentContext`；按 Pi 保留的消息恢复会话，数据库消息边界仅用于历史查询。
+- 对于不超过 8192 个 token 的 OpenAI 兼容模型窗口，若 Pi 将输出上限压至 1，服务端按请求的 UTF-8 字节数估计剩余空间并预留 256 个 token。仅在空间足够时恢复部分或全部输出额度，且不超过请求与模型各自的上限。
+- AI_AGENT_CONTEXT_SUMMARY_ENABLED 默认开启，AI_AGENT_CONTEXT_KEEP_RECENT_TOKENS 默认保留最近 6000 个 token，最多占可用输入窗口的一半。压缩失败或 Pi 找不到可用切分位置且输入仍超出预算时，仅在本次模型请求中保留系统指令、当前轮及预算内的最近完整轮次。当前轮及关联的工具调用会完整保留，单轮内容过大时仍可能超出窗口。截断的摘要不会写入会话。后端保留完整历史，压缩摘要仅持久化在会话的 `contextSummary`（与边界 `contextSummaryMessageId` 同事务更新），不重复写入 `assistantMessage.agentContext`；按 Pi 保留的消息恢复会话，数据库消息边界仅用于历史查询。
 - 第三方 Pi 扩展包管理与扩展加载已禁用（`noExtensions: true`）；原生技能与 MCP 仅向超级管理员（`super-admin`，经 `isSuperAdminUserId` / `isSuperAdmin` 校验）开放。原生技能通过 `DefaultResourceLoader`（`skillsOverride` 与数据库启停状态同步）加载，并在 `full` 模式下将 `read` 与受 OS sandbox 隔离的 `bash`（`BashOperations`）作用域限定到托管技能目录。技能 bash 与显式技能脚本共用 `wrapSkillBash` 与 `runSandboxedChildProcess` 管理沙箱与子进程生命周期；技能 bash 在独立的空临时目录（`sandboxCwd`）中执行，使 `process.cwd()` 可用且不泄露仓库源码或未启用技能。技能内容是非可信输入，不能定义权限或替代工具契约。
 - MCP 支持管理员配置的 stdio 子进程和 Streamable HTTP，运行时按 `serverId` 与配置指纹复用长连接，监听 `notifications/tools/list_changed` 自动失效工具缓存，并在配置变更、停用或进程退出时关闭连接。stdio 进程以 backend 用户身份运行且不经过技能 sandbox；HTTP 请求由 backend 发起。只配置可信程序和服务地址。Pi 的 `tool_search` 按需加载已注册的 MCP 服务端工具；完整模式且当前用户为超级管理员时，系统提示词仅注入已启用 MCP 服务的 `name` 与 `description`（`<available-mcp-servers>`），不含敏感配置。工具装配、`call_mcp_tool` 确认执行、`callConfiguredAiAgentMcpTool` 以及全部 MCP/技能管理与探测 HTTP 路由（`middleware.superAdmin()`）均强制校验 `super-admin` 身份；仅声明 `readOnlyHint: true` 的工具直接执行，其余 MCP 工具调用必须走持久化确认流，不提供逐工具执行方式覆盖。
 
@@ -102,7 +103,7 @@ Pi 遥测默认在开发和生产环境启用，在测试环境关闭，可通�
 
 ## 验证
 
-修改 Agent、查询或确认流程时，可运行 backend 全量测试和模型行为评估：
+模型行为评估使用已配置的真实模型，会产生模型调用费用。评估从知识库工具和 OpenAPI 只读操作读取描述和参数，以模拟数据执行，按轮检查完整回答、工具调用次数、顺序及指定的回答内容。评估覆盖空结果、权限 ID 解析、查询失败后的回退和多轮切换。运行后端测试和模型评估可使用以下命令。
 
 ```bash
 pnpm test:agent-workflows

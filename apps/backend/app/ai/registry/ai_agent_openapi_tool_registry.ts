@@ -863,6 +863,43 @@ export async function executeOpenApiAgentOperation(input: {
   }
 }
 
+const readGuidance: Record<string, string> = {
+  '/api/v1/account/profile':
+    'Only describes the signed-in user. It cannot establish another user’s identity or a named role’s grants.',
+  '/api/v1/system/users':
+    'Use for managed users. Match the requested ID in returned items. An empty final page ends the search. Do not substitute the current profile or documentation.',
+  '/api/v1/system/roles':
+    'Use for grants of a named role. Match the role code or name, then resolve its permissionIds through the permission catalog if names are needed. If no role matches or the request fails, report that the grants are unverified.',
+  '/api/v1/system/permissions':
+    'Lists permission definitions. Only infer a role assignment from an explicit role match or permission IDs returned for that role.',
+}
+
+export function describeOpenApiTool(
+  operation: OpenApiOperation,
+  mode: 'direct' | 'confirm'
+): Pick<AgentTool, 'name' | 'description' | 'parameters' | 'executionMode'> {
+  return {
+    name: operation.name,
+    description: [
+      operation.summary,
+      operation.description,
+      operation.method === 'GET' && readGuidance[operation.path],
+      operation.method === 'GET' &&
+        readGuidance[operation.path] &&
+        operation.path !== '/api/v1/account/profile' &&
+        '若 items 为空且没有下一页，直接报告未找到匹配记录。不要换条件重复查询或用其他来源推断。',
+      `HTTP ${operation.method} ${operation.path}.`,
+      mode === 'confirm'
+        ? 'Requires user confirmation before execution.'
+        : 'Executes directly after the backend API checks the current user permissions.',
+    ]
+      .filter(Boolean)
+      .join(' '),
+    parameters: operationSchema(operation),
+    executionMode: operation.method === 'GET' ? 'parallel' : 'sequential',
+  }
+}
+
 export async function createOpenApiAgentTools(input: AiAgentToolContext): Promise<AgentTool[]> {
   if (
     !input.auditContext ||
@@ -919,20 +956,8 @@ export async function createOpenApiAgentTools(input: AiAgentToolContext): Promis
         })
       },
       {
-        name: operation.name,
-        description: [
-          operation.summary,
-          operation.description,
-          `HTTP ${operation.method} ${operation.path}.`,
-          mode === 'confirm'
-            ? 'Requires user confirmation before execution.'
-            : 'Executes directly after the backend API checks the current user permissions.',
-        ]
-          .filter(Boolean)
-          .join(' '),
-        parameters: operationSchema(operation),
+        ...describeOpenApiTool(operation, mode),
         schema,
-        executionMode: operation.method === 'GET' ? 'parallel' : 'sequential',
         ...(prepareConfirmation ? { prepareConfirmation } : {}),
       }
     )

@@ -5,6 +5,7 @@ import db from '@adonisjs/lucid/services/db'
 import openapi from '@foadonis/openapi/services/main'
 import { test } from '@japa/runner'
 
+import { createAiEvaluationTools, getEvaluationToolDefinitions } from '#ai/evaluation/ai_evaluation'
 import {
   createOpenApiAgentTools,
   executeOpenApiAgentOperation,
@@ -311,6 +312,25 @@ test.group('Agent configuration', (group) => {
     assert.include(request, 'methodModes')
     assert.include(request, 'PATCH')
     assert.include(request, 'disabled')
+  })
+
+  test('uses production read schemas with isolated evaluation executors', async ({ assert }) => {
+    const definitions = await getEvaluationToolDefinitions()
+    const tools = createAiEvaluationTools(definitions, () => ({
+      search_knowledge: { sources: [] },
+    }))
+    const search = tools.find((tool) => tool.name === 'search_knowledge')!
+    assert.includeMembers([...(search.parameters.required ?? [])], ['query', 'documentIds'])
+    const users = tools.find((tool) => tool.name === 'openapi_get_get_api_v1_system_users')!
+    assert.property(users.parameters.properties!, 'limit')
+    assert.isTrue(tools.every((tool) => !tool.prepareConfirmation))
+    assert.isTrue(
+      tools.every(
+        (tool) => !tool.name.startsWith('openapi_') || tool.name.startsWith('openapi_get_')
+      )
+    )
+    const result = await search.execute('mock', { query: 'demo', documentIds: [1] })
+    assert.deepEqual(result.details, { sources: [] })
   })
 
   test('exposes API Key operations through the generated OpenAPI registry', async ({ assert }) => {

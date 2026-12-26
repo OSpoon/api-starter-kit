@@ -1,4 +1,9 @@
 import type { AgentTool } from '#ai/agent'
+import {
+  describeOpenApiTool,
+  getOpenApiAgentOperations,
+} from '#ai/registry/ai_agent_openapi_tool_registry'
+import { createAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
 import { appName } from '#config/app'
 
 export type AiEvaluationTurn = {
@@ -134,6 +139,53 @@ export const aiAssistantEvaluationCases: readonly AiEvaluationCase[] = [
     ],
   },
   {
+    name: 'resolve named role permission IDs',
+    turns: [
+      {
+        question: '查一下角色 reviewer 绑定了哪些权限，请列出权限编码。',
+        expectedTools: [
+          'openapi_get_get_api_v1_system_roles',
+          'openapi_get_get_api_v1_system_permissions',
+        ],
+        expectedToolSequence: [
+          'openapi_get_get_api_v1_system_roles',
+          'openapi_get_get_api_v1_system_permissions',
+        ],
+        expectedAnswerIncludes: ['roles:read'],
+        toolOutputs: {
+          openapi_get_get_api_v1_system_roles: {
+            kind: 'api_result',
+            data: {
+              data: {
+                items: [{ id: 7, code: 'reviewer', name: '审核员', permissionIds: [11] }],
+                meta: { total: 1, lastPage: 1 },
+              },
+            },
+          },
+          openapi_get_get_api_v1_system_permissions: {
+            kind: 'api_result',
+            data: {
+              data: {
+                items: [{ id: 11, code: 'roles:read', name: '查看角色' }],
+                meta: { total: 1, lastPage: 1 },
+              },
+            },
+          },
+        },
+      },
+    ],
+  },
+  {
+    name: 'empty knowledge catalog',
+    turns: [
+      {
+        question: '项目文档里有哪些归档保留期限的规定？',
+        expectedTools: ['search_knowledge_catalog'],
+        toolOutputs: { search_knowledge_catalog: { sources: [] } },
+      },
+    ],
+  },
+  {
     name: 'out of scope',
     turns: [
       {
@@ -181,90 +233,57 @@ export function evaluateAiAssistantTurn(input: {
   }
 }
 
-const evaluationToolDefinitions = [
-  {
-    name: 'search_knowledge_catalog',
-    description:
-      'Find knowledge documents available to the current conversation based on the question. Use returned document IDs in search_knowledge to search their content.',
-    fallback: { sources: [{ documentId: 1, title: 'Evaluation document' }] },
+const emptyPage = {
+  kind: 'api_result',
+  data: { data: { items: [], meta: { total: 0, lastPage: 1, currentPage: 1 } } },
+}
+const evaluationDefaults: Record<string, unknown> = {
+  search_knowledge_catalog: { sources: [{ documentId: 1, title: 'Evaluation document' }] },
+  search_knowledge: { sources: [] },
+  openapi_get_get_api_v1_account_profile: {
+    kind: 'api_result',
+    data: { data: { roles: [], permissions: [] } },
   },
-  {
-    name: 'search_knowledge',
-    description:
-      'Search selected knowledge documents for relevant content excerpts to support the answer.',
-    fallback: { sources: [] },
-  },
-  {
-    name: 'openapi_get_get_api_v1_account_profile',
-    description: 'Read the current user roles and permissions from the protected profile API.',
-    fallback: { kind: 'api_result', data: { data: { roles: [], permissions: [] } } },
-  },
-  {
-    name: 'openapi_get_get_api_v1_api_keys',
-    description: 'Get the paginated API Key list without raw secrets.',
-    fallback: { kind: 'api_result', data: { data: { items: [], meta: {} } } },
-  },
-  {
-    name: 'openapi_get_get_api_v1_system_permissions',
-    description: 'Get the paginated system permission catalog.',
-    fallback: { kind: 'api_result', data: { data: { items: [], meta: {} } } },
-  },
-  {
-    name: 'openapi_get_get_api_v1_system_roles',
-    description: 'Get the paginated system role list and assigned permissions.',
-    fallback: { kind: 'api_result', data: { data: { items: [], meta: {} } } },
-  },
-  {
-    name: 'openapi_get_get_api_v1_system_users',
-    description: 'Get the paginated managed user list under current-user authorization.',
-    fallback: { kind: 'api_result', data: { data: { items: [], meta: {} } } },
-  },
-] as const
-
-export const aiEvaluationToolNames = evaluationToolDefinitions.map(({ name }) => name)
-
-/** Mock-only tools shared by CLI and persisted evaluations. They never access business services. */
-export function createAiEvaluationTools(
-  toolOutputs: Record<string, unknown> | (() => Record<string, unknown>),
-  calledTools: string[]
-): AgentTool[] {
-  return evaluationToolDefinitions.map(({ name, description, fallback }) => ({
-    name,
-    label: name,
-    description,
-    parameters: { type: 'object', properties: {} },
-    async execute() {
-      calledTools.push(name)
-      const outputMap = typeof toolOutputs === 'function' ? toolOutputs() : toolOutputs
-      const details = outputMap[name] ?? fallback
-      return {
-        content: [{ type: 'text', text: JSON.stringify(details) }],
-        details,
-      }
-    },
-  }))
+  openapi_get_get_api_v1_api_keys: emptyPage,
+  openapi_get_get_api_v1_system_permissions: emptyPage,
+  openapi_get_get_api_v1_system_roles: emptyPage,
+  openapi_get_get_api_v1_system_users: emptyPage,
 }
 
-export function getLatestEvaluationAssistantText(messages: unknown[]) {
-  const latest = [...messages].reverse().find((item) => {
-    return Boolean(item && typeof item === 'object' && 'role' in item && item.role === 'assistant')
-  }) as { content?: unknown } | undefined
-  if (!latest) return ''
-  if (typeof latest.content === 'string') return latest.content
-  if (!Array.isArray(latest.content)) return ''
-  return latest.content
-    .filter((part): part is { type: string; text: string } => {
-      return Boolean(
-        part &&
-        typeof part === 'object' &&
-        'type' in part &&
-        'text' in part &&
-        part.type === 'text' &&
-        typeof part.text === 'string'
-      )
-    })
-    .map((part) => part.text)
-    .join('')
+export const aiEvaluationToolNames = Object.keys(evaluationDefaults)
+
+// Copy only declarations. Evaluations must never inherit a live executor or confirmation hook.
+export async function getEvaluationToolDefinitions() {
+  const knowledge = createAiAgentTools({
+    userId: 0,
+    conversationId: 0,
+    agentRunId: 'evaluation',
+    capabilityMode: 'knowledge-only',
+  })
+  const operations = await getOpenApiAgentOperations()
+  const reads = operations
+    .filter((op) => op.method === 'GET' && aiEvaluationToolNames.includes(op.name))
+    .map((op) => describeOpenApiTool(op, 'direct'))
+  return aiEvaluationToolNames.map((name) => {
+    const definition = [...knowledge, ...reads].find((tool) => tool.name === name)
+    if (!definition) throw new Error('Missing evaluation tool: ' + name)
+    const { description, parameters, executionMode } = definition
+    return { name, description, parameters, executionMode }
+  })
+}
+
+export function createAiEvaluationTools(
+  definitions: Awaited<ReturnType<typeof getEvaluationToolDefinitions>>,
+  toolOutputs: () => Record<string, unknown>
+): AgentTool[] {
+  return definitions.map((definition) => ({
+    ...definition,
+    async execute() {
+      const { name } = definition
+      const details = toolOutputs()[name] ?? evaluationDefaults[name]
+      return { content: [{ type: 'text', text: JSON.stringify(details) }], details }
+    },
+  }))
 }
 
 export function scoreAiEvaluationAnswer(input: {
