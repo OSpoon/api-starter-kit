@@ -883,6 +883,8 @@
       "label": "Controlled operation approval mode",
       "ask_each_time": "Request approval",
       "session_auto": "Auto-approve",
+      "awaiting": "Approve one routine request to auto-approve queries, additions and edits in this chat. Deletions and sensitive actions still require approval.",
+      "granted": "Routine queries, additions and edits are auto-approved in this chat. Deletions and sensitive actions still require approval.",
       "approve": "Approve",
       "cancel": "Cancel",
       "target": "Affected item: {target}",

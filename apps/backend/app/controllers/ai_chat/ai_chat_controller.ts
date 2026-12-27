@@ -170,7 +170,7 @@ export default class AiChatController {
   @ApiOperation({
     summary: '更新 AI 会话批准模式',
     description:
-      '设置当前会话的批准模式。选择自动批准后，首次操作仍需确认；首次成功确认后仅在当前会话内自动批准后续受控操作。',
+      '设置当前会话的批准模式。选择自动批准后，首次手动批准普通操作成功后，本会话自动批准普通查询、新增和编辑。删除及敏感操作仍需人工批准。运行中可撤销。',
   })
   @ApiParam({ name: 'id', description: 'AI 会话 ID', schema: { type: 'integer', minimum: 1 } })
   @ApiBody({ type: () => aiChatApprovalModeValidator, required: true })
@@ -182,7 +182,7 @@ export default class AiChatController {
   @ApiResponse({ status: 404, description: '会话不存在', schema: errorResponseSchema })
   @ApiResponse({
     status: 409,
-    description: '会话正在运行，暂时无法更改批准模式',
+    description: '会话正在运行，暂时无法开启自动批准',
     schema: errorResponseSchema,
   })
   @ApiResponse({ status: 422, description: '批准模式无效', schema: errorResponseSchema })
@@ -197,8 +197,9 @@ export default class AiChatController {
       .whereNull('embed_session_id')
       .where('id', route.id)
       .firstOrFail()
-    if (!claimAiAgentConversation(conversation.id, user.id)) {
-      return response.conflict({ message: '会话正在运行，暂时无法更改批准模式' })
+    const claimed = claimAiAgentConversation(conversation.id, user.id)
+    if (!claimed && payload.approvalMode !== 'manual') {
+      return response.conflict({ message: '会话正在运行，暂时无法开启自动批准' })
     }
     try {
       const previousApprovalMode = conversation.approvalMode ?? 'manual'
@@ -213,7 +214,15 @@ export default class AiChatController {
         previousAutoApprovalGranted !== sessionAutoApprovalGranted
       if (!changed) return serialize(serializeAiChatConversation(conversation))
 
-      await conversation.save()
+      // A running confirmation can grant approval after the conversation was read.
+      if (payload.approvalMode === 'manual') {
+        await AiChatConversation.query()
+          .where('id', conversation.id)
+          .where('user_id', user.id)
+          .update({ approvalMode: 'manual', sessionAutoApprovalGrantedAt: null })
+      } else {
+        await conversation.save()
+      }
       await recordAuditEvent(ctx, {
         actorUserId: user.id,
         action: 'agent.chat_approval_mode_updated',
@@ -227,7 +236,7 @@ export default class AiChatController {
       })
       return serialize(serializeAiChatConversation(conversation))
     } finally {
-      releaseAiAgentConversation(conversation.id, user.id)
+      if (claimed) releaseAiAgentConversation(conversation.id, user.id)
     }
   }
 

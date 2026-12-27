@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 
 import testUtils from '@adonisjs/core/services/test_utils'
+import { canAutoApprove } from '@api-starter-kit/ai-chat-contract/approval'
 import openapi from '@foadonis/openapi/services/main'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
@@ -22,6 +23,10 @@ import {
 } from '#ai/core/ai_agent_confirmation'
 import { getOpenApiAgentOperations } from '#ai/registry/ai_agent_openapi_tool_registry'
 import { createAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
+import {
+  claimAiAgentConversation,
+  releaseAiAgentConversation,
+} from '#ai/runtime/ai_agent_run_registry'
 import AiAgentConfirmation from '#models/ai_agent_confirmation'
 import AiChatConversation from '#models/ai_chat_conversation'
 import AiChatMessage from '#models/ai_chat_message'
@@ -35,6 +40,7 @@ import {
   updateAiAgentToolSettings,
 } from '#services/ai_agent_configuration_service'
 import { getChannelGuestUser } from '#services/channel_guest_principal'
+import { getKnowledgeProvider, resetKnowledgeProviderForTests } from '#services/knowledge_provider'
 
 async function createConfirmation(user: User, existingConversation?: AiChatConversation) {
   const conversation =
@@ -800,7 +806,44 @@ test.group('AI agent confirmations', (group) => {
     )
   })
 
+  test('session approval follows generated operation risk and defaults to manual writes', async ({
+    assert,
+  }) => {
+    const document = await openapi.buildDocument()
+    const operations = await getOpenApiAgentOperations()
+    const workflows = '/api/v1/system/ai-workflows'
+    for (const [path, risk] of [
+      [workflows + '/{id}/run', 'standard'],
+      [workflows + '/runs/{runId}/resume', 'sensitive'],
+    ] as const) {
+      assert.propertyVal(document.paths[path]!.post!, 'x-ai-risk', risk)
+      const operation = operations.find((item) => item.method === 'POST' && item.path === path)
+      assert.equal(operation?.aiRisk, risk)
+    }
+    assert.equal(
+      operations.find((item) => item.method === 'POST' && item.path === '/api/v1/system/users')
+        ?.aiRisk,
+      'sensitive'
+    )
+    const allows = (method: string, aiRisk?: string) =>
+      canAutoApprove({
+        action: 'call_builtin_tool',
+        targetType: 'openapi_operation',
+        targetSummary: { method, aiRisk },
+      })
+    assert.isTrue(allows('GET'))
+    assert.isFalse(allows('GET', 'sensitive'))
+    for (const method of ['POST', 'PUT', 'PATCH']) {
+      assert.isTrue(allows(method, 'standard'))
+      assert.isFalse(allows(method))
+      assert.isFalse(allows(method, 'unknown'))
+      assert.isFalse(allows(method, 'sensitive'))
+    }
+    assert.isFalse(allows('DELETE', 'standard'))
+  })
+
   test('session auto approval starts only after the first manual confirmation', async ({
+    cleanup,
     client,
     assert,
   }) => {
@@ -859,15 +902,41 @@ test.group('AI agent confirmations', (group) => {
       .json({ approvalMode: 'manual' })
     deniedModeResponse.assertStatus(404)
 
-    const first = await createConfirmation(user, conversation)
-    const firstPath = `/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${first.confirmation.id}/confirm`
+    cleanup(resetKnowledgeProviderForTests)
+    getKnowledgeProvider().searchCatalog = async () => []
+    const settings = await getAiAgentToolSettings()
+    await updateAiAgentToolSettings(
+      settings.map((item) =>
+        item.code === 'search_knowledge_catalog'
+          ? { ...item, enabled: true, mode: 'confirm' }
+          : item
+      )
+    )
+    async function queryPath() {
+      const agentRunId = crypto.randomUUID()
+      // Keep a sibling pending so the confirmation does not start a model turn.
+      const { confirmation: sibling } = await createConfirmation(user, conversation)
+      const proposal = await proposeAiAgentAction({
+        action: 'call_builtin_tool',
+        actionInput: { toolName: 'search_knowledge_catalog', arguments: { query: 'test' } },
+        conversationId: conversation.id,
+        userId: user.id,
+        agentRunId,
+      })
+      await attachAgentRunConfirmations({
+        conversationId: conversation.id,
+        userId: user.id,
+        agentRunId,
+        assistantMessageId: sibling.assistantMessageId!,
+      })
+      return `/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${proposal.id}/confirm`
+    }
+    const firstPath = await queryPath()
     const prematureAutoApproval = await client
       .post(firstPath)
       .bearerToken(accessToken)
       .json({ autoApprove: true })
     prematureAutoApproval.assertStatus(403)
-    const unconfirmedFirst = await AiAgentConfirmation.findOrFail(first.confirmation.id)
-    assert.isNull(unconfirmedFirst.confirmedAt)
 
     const firstManualApproval = await client.post(firstPath).bearerToken(accessToken)
     firstManualApproval.assertStatus(200)
@@ -880,30 +949,37 @@ test.group('AI agent confirmations', (group) => {
       .post(secondPath)
       .bearerToken(accessToken)
       .json({ autoApprove: true })
-    subsequentAutoApproval.assertStatus(200)
-    const secondUser = await User.findOrFail(second.target.id)
-    assert.isNotNull(secondUser.disabledAt)
-
-    const manualModeResponse = await client
-      .patch(conversationPath)
-      .bearerToken(accessToken)
-      .json({ approvalMode: 'manual' })
-    manualModeResponse.assertStatus(200)
-    const manualModeData = (
-      manualModeResponse.body() as {
-        data: { sessionAutoApprovalGranted: boolean }
-      }
-    ).data
-    assert.isFalse(manualModeData.sessionAutoApprovalGranted)
-    const third = await createConfirmation(user, conversation)
-    const thirdPath = `/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${third.confirmation.id}/confirm`
-    const revokedSessionAutoApproval = await client
-      .post(thirdPath)
+    subsequentAutoApproval.assertStatus(403)
+    const approvedQuery = await client
+      .post(await queryPath())
       .bearerToken(accessToken)
       .json({ autoApprove: true })
-    revokedSessionAutoApproval.assertStatus(403)
-    const thirdUser = await User.findOrFail(third.target.id)
-    assert.isNull(thirdUser.disabledAt)
+    approvedQuery.assertStatus(200)
+    const secondUser = await User.findOrFail(second.target.id)
+    assert.isNull(secondUser.disabledAt)
+
+    assert.isTrue(claimAiAgentConversation(conversation.id, user.id))
+    try {
+      const manualModeResponse = await client
+        .patch(conversationPath)
+        .bearerToken(accessToken)
+        .json({ approvalMode: 'manual' })
+      manualModeResponse.assertStatus(200)
+      const manualModeData = (
+        manualModeResponse.body() as {
+          data: { sessionAutoApprovalGranted: boolean }
+        }
+      ).data
+      assert.isFalse(manualModeData.sessionAutoApprovalGranted)
+      assert.isFalse(claimAiAgentConversation(conversation.id, user.id))
+    } finally {
+      releaseAiAgentConversation(conversation.id, user.id)
+    }
+    const revoked = await client
+      .post(await queryPath())
+      .bearerToken(accessToken)
+      .json({ autoApprove: true })
+    revoked.assertStatus(403)
   })
 
   test('streams action progress and appends the result to the original assistant message', async ({

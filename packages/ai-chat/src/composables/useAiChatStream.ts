@@ -1,3 +1,4 @@
+import { canAutoApprove } from '@api-starter-kit/ai-chat-contract/approval'
 import type { ComputedRef } from 'vue'
 import { toast } from 'vue-sonner'
 
@@ -119,7 +120,8 @@ export function useAiChatStream(
     if (
       conversation?.approvalMode === 'session_auto' &&
       conversation.sessionAutoApprovalGranted &&
-      confirmation
+      confirmation &&
+      canAutoApprove(confirmation)
     ) {
       void resolveConfirmationAction(conversation.id, confirmation.id, 'confirm', true)
     }

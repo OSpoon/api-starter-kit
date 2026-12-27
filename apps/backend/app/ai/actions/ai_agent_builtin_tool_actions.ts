@@ -66,7 +66,9 @@ const callBuiltInToolAction: AiAgentActionImplementation = {
       targetId: `${toolName}:${crypto.randomUUID()}`,
       targetSummary: {
         name: operation?.summary ?? toolName,
-        ...(operation ? { method: operation.method, path: operation.path } : {}),
+        ...(operation
+          ? { method: operation.method, path: operation.path, aiRisk: operation.aiRisk }
+          : {}),
       },
       payload: {
         toolName,
@@ -111,6 +113,12 @@ const callBuiltInToolAction: AiAgentActionImplementation = {
     if (isOpenApiAgentToolName(toolName)) {
       const operation = await getOpenApiAgentOperation(toolName)
       if (!operation) throw new Error('OpenAPI 操作不存在或已不可用')
+      if (
+        confirmation.payload.apiOperation !== `${operation.method} ${operation.path}` ||
+        (confirmation.targetSummary?.aiRisk !== 'sensitive' && operation.aiRisk === 'sensitive')
+      ) {
+        throw new Error('接口已变更，请重新发起操作')
+      }
       const result = await executeOpenApiAgentOperation({
         operation,
         args,

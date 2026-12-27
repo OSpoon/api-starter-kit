@@ -65,6 +65,7 @@ const assistantState = computed(() => ({
   approval: {
     confirmation: aiApprovalDismissed.value ? null : pendingAiConfirmation.value,
     mode: aiApprovalMode.value,
+    granted: aiConversation.value?.sessionAutoApprovalGranted ?? false,
     modeUpdating: aiApprovalModeUpdating.value,
     showModeSelector: true,
     confirming: aiConfirming.value,

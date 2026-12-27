@@ -39,7 +39,7 @@ export default class AiChatConfirmationController {
   @ApiOperation({
     summary: '确认 AI 代理受控操作',
     description:
-      '执行当前用户在 AI 对话中创建且尚未过期的受控操作确认。会话自动批准仅在首次手动确认后生效。',
+      '执行当前用户在 AI 对话中创建且尚未过期的受控操作确认。首次手动批准普通操作成功后，会话可自动批准普通查询、新增和编辑。删除及敏感操作需人工批准。',
   })
   @ApiBody({ type: () => aiChatConfirmationRequestValidator, required: false })
   @ApiResponse({
@@ -168,7 +168,8 @@ export default class AiChatConfirmationController {
 
   @ApiOperation({
     summary: '流式确认 AI 代理受控操作',
-    description: '执行当前用户创建且尚未过期的受控操作。会话自动批准仅在首次手动确认后生效。',
+    description:
+      '执行当前用户创建且尚未过期的受控操作。首次手动批准普通操作成功后，会话可自动批准普通查询、新增和编辑。删除及敏感操作需人工批准。',
   })
   @ApiBody({ type: () => aiChatConfirmationRequestValidator, required: false })
   @ApiResponse({
