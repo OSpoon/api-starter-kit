@@ -26,6 +26,7 @@ import {
   mapWorkflowNodesToFlow,
   refreshUpstreamVariables,
   serializeFlowObjectForSave,
+  workflowCardWidth,
 } from './workflowGraphUtils'
 
 type GraphSnapshot = {
@@ -133,15 +134,6 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
   }
 
   function loadGraphFromWorkflow(wf: AiWorkflowItem, activeRunningNodeId?: string | null) {
-    const hasOverlap = wf.graph.nodes.some((a, i) =>
-      wf.graph.nodes.some(
-        (b, j) =>
-          i < j &&
-          Math.abs((a.position?.x ?? 0) - (b.position?.x ?? 0)) < 320 &&
-          Math.abs((a.position?.y ?? 0) - (b.position?.y ?? 0)) < 180
-      )
-    )
-
     const loadedEdges = mapWorkflowEdgesToFlow(wf.graph.edges, {
       branchTrueLabel: t('ai_workflows.canvas.branch_true'),
       branchFalseLabel: t('ai_workflows.canvas.branch_false'),
@@ -149,7 +141,7 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
     })
 
     const loadedNodes = mapWorkflowNodesToFlow(wf.graph.nodes, {
-      hasOverlap,
+      edges: loadedEdges,
       availableTools: options.availableTools.value,
       getRunStatus: options.getNodeRunStatus,
       callbacks,
@@ -223,7 +215,7 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
         curr.position.x > best.position.x ? curr : best
       )
       nextPosition = findNonOverlappingPosition(nodes.value, {
-        x: rightmost.position.x + 420,
+        x: rightmost.position.x + workflowCardWidth(rightmost.data?.nodeType) + 120,
         y: rightmost.position.y,
       })
     } else {
@@ -507,6 +499,7 @@ export function useWorkflowCanvasGraph(options: UseWorkflowCanvasGraphOptions) {
         branchFalseLabel: t('ai_workflows.canvas.branch_false'),
       })
       const nextNodes = mapWorkflowNodesToFlow(importedNodes, {
+        edges: nextEdges,
         availableTools: options.availableTools.value,
         getRunStatus: () => null,
         callbacks,

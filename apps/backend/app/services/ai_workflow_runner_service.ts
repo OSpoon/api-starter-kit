@@ -378,11 +378,13 @@ function buildCompiledGraph(
 
   for (const node of graph.nodes) {
     const outgoing = outgoingBySource.get(node.id) ?? []
+    const sqlQuery = node.type === 'tool' && node.data?.toolName === 'execute_nl2sql_query'
     const hasErrorBranch = outgoing.some((e) => e.sourceHandle === 'error')
 
     builder.addNode(node.id, async (state: WorkflowState): Promise<Partial<WorkflowState>> => {
       throwIfAborted(signal)
 
+      let followErrorBranch = hasErrorBranch && !sqlQuery
       const startMs = Date.now()
       const startedAt = DateTime.now().toISO() ?? new Date().toISOString()
       const label = node.label || node.type
@@ -588,6 +590,13 @@ function buildCompiledGraph(
             { retryCount, signal }
           )
           retriesUsed = retries
+          if (sqlQuery && hasErrorBranch) {
+            const hint = (textAndDetails as { repairHint?: unknown } | null)?.repairHint
+            if (typeof hint === 'string' && hint) {
+              followErrorBranch = true
+              throw new Error(hint)
+            }
+          }
           nodeOutput = textAndDetails
           nextVars[node.id] = nodeOutput
           nextVars.lastOutput = nodeOutput
@@ -666,7 +675,7 @@ function buildCompiledGraph(
         if (error instanceof WorkflowCancelledError || signal?.aborted) {
           throw new WorkflowCancelledError()
         }
-        if (hasErrorBranch) {
+        if (followErrorBranch) {
           const errorMessage = error instanceof Error ? error.message : String(error)
           const durationMs = Date.now() - startMs
           onEvent?.({ type: 'node_done', nodeId: node.id, label, status: 'failed', durationMs })

@@ -4,62 +4,61 @@ import { computed } from 'vue'
 
 const props = defineProps<EdgeProps>()
 const { getNodes, getEdges } = useVueFlow()
-const isReturn = computed(() => props.targetX <= props.sourceX)
-const routeLane = computed(() =>
-  Math.max(
-    0,
-    getEdges.value
-      .filter((edge) =>
-        isReturn.value
-          ? edge.sourceNode.computedPosition.x >= edge.targetNode.computedPosition.x
-          : edge.targetNode.computedPosition.x -
-              edge.sourceNode.computedPosition.x -
-              edge.sourceNode.dimensions.width >
-            240
-      )
-      .findIndex((edge) => edge.id === props.id)
-  )
-)
-const routeY = computed(() =>
-  isReturn.value
-    ? Math.max(
-        props.sourceY,
-        props.targetY,
-        ...getNodes.value.map((node) => node.computedPosition.y + node.dimensions.height)
-      ) +
-      60 +
-      routeLane.value * 28
-    : Math.min(
-        props.sourceY,
-        props.targetY,
-        ...getNodes.value.map((node) => node.computedPosition.y)
-      ) -
-      60 -
-      routeLane.value * 28
-)
-const path = computed(() => {
-  const right = props.sourceX + 32 + routeLane.value * 12
-  const left = props.targetX - 32 - routeLane.value * 12
-  return `M ${props.sourceX} ${props.sourceY} H ${right} V ${routeY.value} H ${left} V ${props.targetY} H ${props.targetX}`
+function direct(from: number, to: number) {
+  return to > from && to - from <= 240
+}
+
+function below(handle: string | null | undefined, backwards: boolean) {
+  return handle === 'false' || handle === 'error' || backwards
+}
+
+const route = computed(() => {
+  const { sourceX: sx, sourceY: sy, targetX: tx, targetY: ty } = props
+  const lower = below(props.sourceHandleId, tx <= sx)
+  // Disjoint spans can share a lane on the same side of the canvas.
+  let lane = 0
+  for (const edge of getEdges.value) {
+    if (edge.id === props.id) break
+    const from = edge.sourceNode.computedPosition.x + edge.sourceNode.dimensions.width
+    const to = edge.targetNode.computedPosition.x
+    if (direct(from, to) || below(edge.sourceHandle, to <= from) !== lower) continue
+    if (Math.max(from, to) < Math.min(sx, tx) || Math.min(from, to) > Math.max(sx, tx)) continue
+    lane++
+  }
+  const clearance = 100 + lane * 72
+  const y = lower
+    ? Math.max(sy, ty, ...getNodes.value.map((n) => n.computedPosition.y + n.dimensions.height)) +
+      clearance
+    : Math.min(sy, ty, ...getNodes.value.map((n) => n.computedPosition.y)) - clearance
+  const mid = (sx + tx) / 2
+  const bend = Math.min(80, 52 + lane * 12)
+  const right = sx + bend
+  const left = tx - bend
+  const shoulder = y + (lower ? -64 : 64)
+  // Use vertical tangents beside cards and a horizontal tangent under the label.
+  const path = [
+    `M ${sx} ${sy}`,
+    `C ${right} ${sy} ${right} ${(sy + shoulder) / 2} ${right} ${shoulder}`,
+    `C ${right} ${y} ${(right + mid) / 2} ${y} ${mid} ${y}`,
+    `C ${(left + mid) / 2} ${y} ${left} ${y} ${left} ${shoulder}`,
+    `C ${left} ${(ty + shoulder) / 2} ${left} ${ty} ${tx} ${ty}`,
+  ].join(' ')
+  return { path, y }
 })
 </script>
 
 <template>
-  <BezierEdge
-    v-if="targetX > sourceX && targetX - sourceX <= 240"
-    v-bind="props"
-    :interaction-width="interactionWidth ?? 20"
-  />
+  <BezierEdge v-if="targetX > sourceX" v-bind="props" :interaction-width="interactionWidth ?? 20" />
   <BaseEdge
     v-else
     :id="id"
-    :path="path"
+    :path="route.path"
     :style="style"
     :marker-start="markerStart"
     :marker-end="markerEnd"
     :label="label"
     :label-x="(sourceX + targetX) / 2"
-    :label-y="routeY"
+    :label-y="route.y"
     :interaction-width="interactionWidth ?? 20"
   />
 </template>

@@ -22,10 +22,10 @@ export default class extends BaseSchema {
           is_builtin: true,
           user_id: null,
           status: 'enabled',
-          version: 1,
+          version: 4,
           graph,
           published_graph: graph,
-          published_version: 1,
+          published_version: 4,
           published_at: now,
           created_at: now,
           updated_at: now,
@@ -33,9 +33,9 @@ export default class extends BaseSchema {
         .returning('id')
       await db.table('ai_workflow_versions').insert({
         workflow_id: workflow.id,
-        version: 1,
+        version: 4,
         graph,
-        note: '内置问数流程',
+        note: '内置问数流程 v4',
         created_by: null,
         created_at: now,
       })

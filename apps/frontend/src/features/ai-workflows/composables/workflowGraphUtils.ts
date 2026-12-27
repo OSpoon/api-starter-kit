@@ -113,6 +113,11 @@ export function refreshUpstreamVariables(
   }))
 }
 
+// Match WorkflowNodeCard widths before Vue Flow has measured the cards.
+export function workflowCardWidth(type?: WorkflowNode['type']) {
+  return type === 'start' || type === 'condition' ? 520 : 308
+}
+
 export function findNonOverlappingPosition(
   nodeList: Node<WorkflowNodeCardData>[],
   preferred: { x: number; y: number }
@@ -216,7 +221,7 @@ export function computeAutoLayoutPositions(
     for (const node of nodes) {
       positions.set(node.id, { x, y })
       y += (node.dimensions?.height || 600) + 120
-      width = Math.max(width, node.dimensions?.width || 320)
+      width = Math.max(width, node.dimensions?.width || workflowCardWidth(node.data?.nodeType))
     }
     x += width + 120
   }
@@ -268,17 +273,17 @@ export function mapWorkflowEdgesToFlow(
 export function mapWorkflowNodesToFlow(
   workflowNodes: WorkflowNode[],
   options: {
-    hasOverlap?: boolean
+    edges?: Edge[]
     availableTools: WorkflowToolOption[]
     getRunStatus: (nodeId: string) => WorkflowNodeCardData['runStatus']
     callbacks: NodeCardCallbacks
   }
 ): Node<WorkflowNodeCardData>[] {
-  return workflowNodes.map((n, index) => ({
+  const nodes: Node<WorkflowNodeCardData>[] = workflowNodes.map((n) => ({
     id: n.id,
     type: 'workflowCard',
     label: n.label || n.type,
-    position: options.hasOverlap || !n.position ? { x: 80 + index * 420, y: 220 } : n.position,
+    position: n.position ?? { x: 80, y: 220 },
     data: {
       nodeType: n.type,
       label: n.label || n.type,
@@ -324,6 +329,28 @@ export function mapWorkflowNodesToFlow(
       onExpandField: options.callbacks.onExpandField,
     },
   }))
+
+  // Widen overlapping columns without flattening branches or modifying saved coordinates.
+  const ordered = [...nodes].sort((a, b) => a.position.x - b.position.x)
+  let shift = 0
+  for (const [index, node] of ordered.entries()) {
+    const { x, y } = node.position
+    for (let i = 0; i < index; i++) {
+      const previous = ordered[i]!
+      // The original 420px grid also needs room for handles on offset branches.
+      const gap = x + shift - previous.position.x
+      if (gap !== 420 && Math.abs(previous.position.y - y) >= 180) continue
+      const right = previous.position.x + workflowCardWidth(previous.data?.nodeType)
+      if (right <= x + shift) continue
+      if (gap === 0) {
+        const positions = computeAutoLayoutPositions(nodes, options.edges ?? [])
+        return nodes.map((item) => ({ ...item, position: positions.get(item.id) ?? item.position }))
+      }
+      shift = right + 120 - x
+    }
+    node.position = { x: x + shift, y }
+  }
+  return nodes
 }
 
 function serializeNodeCardData(
