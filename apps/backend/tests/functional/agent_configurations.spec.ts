@@ -24,7 +24,10 @@ import {
   replaceAiAgentMcpConfiguration,
 } from '#services/ai_agent_mcp_configuration_service'
 import { loadAiAgentSkill, removeAiAgentSkill } from '#services/ai_agent_skill_service'
-import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
+import {
+  readRuntimeLlmConfiguration,
+  readTtsConfiguration,
+} from '#services/llm_configuration_service'
 import { getMineruToken, updateMineruToken } from '#services/mineru_configuration_service'
 
 async function createActor(permissionCodes: string[]) {
@@ -597,6 +600,8 @@ test.group('Agent configuration', (group) => {
     assert.notInclude(request, 'referenceAudio')
     assert.isDefined(ttsOperation)
     assert.include(JSON.stringify(ttsOperation?.requestBody), 'multipart/form-data')
+    assert.include(JSON.stringify(ttsOperation?.requestBody), 'ttsCloning')
+    assert.include(JSON.stringify(ttsOperation?.requestBody), 'ttsVoice')
     assert.include(JSON.stringify(ttsOperation?.requestBody), 'referenceAudio')
     assert.include(JSON.stringify(ttsOperation?.requestBody), 'binary')
     assert.include(JSON.stringify(ttsOperation?.requestBody), '10 MB')
@@ -1149,8 +1154,12 @@ test.group('Agent configuration', (group) => {
     assert.notEqual(stored.chatApiKey, secret)
     assert.isString(stored.ttsApiKey)
     assert.notEqual(stored.ttsApiKey, 'synthetic-tts-secret')
-    assert.isString(stored.ttsReferenceAudio)
-    assert.notEqual(stored.ttsReferenceAudio, referenceAudio.toString('base64'))
+    const savedAudio = await db
+      .from('tts_reference_audio')
+      .where('configuration_id', 1)
+      .firstOrFail()
+    assert.isString(savedAudio.ciphertext)
+    assert.notEqual(savedAudio.ciphertext, referenceAudio.toString('base64'))
     assert.equal(stored.ttsReferenceAudioExtension, 'wav')
     assert.isString(stored.ttsReferenceText)
     assert.notEqual(stored.ttsReferenceText, referenceText)
@@ -1164,8 +1173,11 @@ test.group('Agent configuration', (group) => {
         contentType: 'audio/wav',
       })
     tooLarge.assertStatus(422)
-    const afterOversizedUpload = await LlmConfiguration.findOrFail(1)
-    assert.equal(afterOversizedUpload.ttsReferenceAudio, stored.ttsReferenceAudio)
+    const afterOversizedUpload = await db
+      .from('tts_reference_audio')
+      .where('configuration_id', 1)
+      .firstOrFail()
+    assert.equal(afterOversizedUpload.ciphertext, savedAudio.ciphertext)
 
     const runtime = await readRuntimeLlmConfiguration()
     assert.equal(runtime.chat.providerId, 'api-starter-openai')
@@ -1174,12 +1186,52 @@ test.group('Agent configuration', (group) => {
     assert.equal(runtime.chat.contextWindow, 3_000_000)
     assert.equal(runtime.chat.maxTokens, 1_100_000)
     assert.equal(runtime.chat.reasoningLevel, 'medium')
-    assert.equal(runtime.tts.apiKey, 'synthetic-tts-secret')
-    assert.equal(runtime.tts.baseURL, 'http://127.0.0.1:8001/v1')
-    assert.equal(runtime.tts.model, 'Breeze-TTS-2-mlx-4bit-test')
-    assert.equal(runtime.tts.referenceAudio, referenceAudio.toString('base64'))
-    assert.equal(runtime.tts.referenceAudioExtension, 'wav')
-    assert.equal(runtime.tts.referenceText, referenceText)
+    assert.notProperty(runtime, 'tts')
+    const tts = await readTtsConfiguration()
+    assert.equal(tts.apiKey, 'synthetic-tts-secret')
+    assert.equal(tts.baseURL, 'http://127.0.0.1:8001/v1')
+    assert.equal(tts.model, 'Breeze-TTS-2-mlx-4bit-test')
+    assert.equal(tts.referenceAudio, referenceAudio.toString('base64'))
+    assert.equal(tts.referenceAudioExtension, 'wav')
+    assert.equal(tts.referenceText, referenceText)
+    const preset = await client
+      .put(endpoint + '/tts')
+      .bearerToken(token)
+      .field('ttsBaseUrl', 'http://localhost:8001/v1')
+      .field('ttsModel', 'preset')
+      .field('ttsVoice', 'alloy')
+    preset.assertStatus(200)
+    const presetConfig = await readTtsConfiguration()
+    assert.isNull(presetConfig.referenceAudio)
+    assert.isNull(presetConfig.referenceText)
+    assert.isNull(presetConfig.apiKey)
+    preset.assertBodyContains({ data: { tts: { voice: 'alloy', referenceAudioConfigured: true } } })
+    const defaults = await client
+      .put(endpoint + '/tts')
+      .bearerToken(token)
+      .field('ttsModel', 'default')
+      .field('ttsCloning', 'false')
+    defaults.assertStatus(200)
+    defaults.assertBodyContains({
+      data: { tts: { voice: null, cloning: false, referenceAudioConfigured: true } },
+    })
+    const defaultConfig = await readTtsConfiguration()
+    assert.isNull(defaultConfig.referenceAudio)
+    const reuse = await client
+      .put(endpoint + '/tts')
+      .bearerToken(token)
+      .field('ttsModel', 'clone')
+      .field('ttsCloning', 'true')
+    reuse.assertStatus(200)
+    const reused = await readTtsConfiguration()
+    assert.equal(reused.referenceAudio, referenceAudio.toString('base64'))
+    const mixed = await client
+      .put(endpoint + '/tts')
+      .bearerToken(token)
+      .field('ttsModel', 'preset')
+      .field('ttsVoice', 'alloy')
+      .field('referenceText', 'invalid')
+    mixed.assertStatus(422)
   })
 
   test('rejects invalid OpenAI chat model limits', async ({ client }) => {

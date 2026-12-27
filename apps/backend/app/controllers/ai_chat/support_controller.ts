@@ -1,6 +1,6 @@
 import { Bouncer } from '@adonisjs/bouncer'
 import type { HttpContext } from '@adonisjs/core/http'
-import logger from '@adonisjs/core/services/logger'
+import { getAiChatSpeechText } from '@api-starter-kit/ai-chat-contract/speech-text'
 import {
   ApiBody,
   ApiOperation,
@@ -10,7 +10,7 @@ import {
 } from '@foadonis/openapi/decorators'
 
 import { access } from '#abilities/main'
-import { currentUser } from '#controllers/ai_chat/helpers'
+import { conversationsFor, currentUser } from '#controllers/ai_chat/helpers'
 import {
   aiChatAudioTranscriptionSchema,
   aiChatAudioUploadSchema,
@@ -18,6 +18,7 @@ import {
   aiChatUsageSchema,
   supportSchemas,
 } from '#controllers/ai_chat/schemas'
+import AiChatMessage from '#models/ai_chat_message'
 import AiWorkflow from '#models/ai_workflow'
 import { listEnabledAiAgentSkills } from '#services/ai_agent_skill_service'
 import {
@@ -28,7 +29,7 @@ import {
 } from '#services/ai_speech_service'
 import { getAiUsageSummary } from '#services/ai_usage_service'
 import { clampLimit, paginateItems } from '#support/pagination'
-import { aiChatSpeechValidator } from '#validators/ai_chat_speech'
+import { aiChatSpeechValidator, transcriptionValidator } from '#validators/ai_chat_speech'
 import { paginationSearchQueryValidator } from '#validators/pagination'
 
 import {
@@ -36,6 +37,13 @@ import {
   errorResponseSchema,
   paginatedDataEnvelope,
 } from '../../openapi/response_schemas.js'
+
+function disconnectSignal(ctx: HttpContext) {
+  const controller = new AbortController()
+  ctx.response.response.once('close', () => controller.abort())
+  if (ctx.response.response.destroyed) controller.abort()
+  return controller.signal
+}
 
 @ApiSecurity('bearerAuth')
 @ApiSecurity('integrationApiKey')
@@ -122,35 +130,33 @@ export default class AiChatSupportController {
     description: '语音转写文本',
     schema: dataEnvelope(aiChatAudioTranscriptionSchema),
   })
-  @ApiResponse({ status: 422, description: '音频无效或转写失败', schema: errorResponseSchema })
+  @ApiResponse({ status: 422, description: '音频无效', schema: errorResponseSchema })
+  @ApiResponse({ status: 429, description: '请求过于频繁', schema: errorResponseSchema })
+  @ApiResponse({ status: 502, description: '转写服务失败', schema: errorResponseSchema })
+  @ApiResponse({ status: 503, description: '转写服务未配置', schema: errorResponseSchema })
   async transcribe(ctx: HttpContext) {
     const { request, response, serialize } = ctx
-    const file = request.file('audio', {
-      extnames: ['webm', 'ogg', 'wav', 'mp3', 'm4a', 'mp4', 'mpeg', 'mpga'],
-    })
-    if (!file || !file.isValid || !file.tmpPath) {
-      return response.unprocessableEntity({
-        message: file?.errors?.[0]?.message ?? '请上传有效音频文件。单次请求受 20 MB 请求体限制。',
-      })
-    }
+    const { audio } = await request.validateUsing(transcriptionValidator)
+    if (!audio.tmpPath) return response.unprocessableEntity({ message: '请上传有效音频文件。' })
     try {
-      return serialize({
-        text: await transcribeAudio(
-          file.tmpPath,
-          file.clientName,
-          getAudioMimeType(file.clientName)
-        ),
-      })
+      const text = await transcribeAudio(
+        audio.tmpPath,
+        audio.clientName,
+        getAudioMimeType(audio.clientName),
+        disconnectSignal(ctx)
+      )
+      return serialize({ text })
     } catch (error) {
-      return response.unprocessableEntity({
-        message: error instanceof Error ? error.message : '语音转写失败，请稍后重试',
-      })
+      if (error instanceof AiSpeechConfigurationError)
+        return response.serviceUnavailable({ message: '语音转写服务尚未配置。' })
+      return response.badGateway({ message: '语音转写失败，请稍后重试。' })
     }
   }
 
   @ApiOperation({
     summary: '为 AI 助手回复生成语音',
-    description: '用户点击朗读后调用已配置的 TTS 模型；音频仅在响应中返回，不保存或缓存。',
+    description:
+      '仅朗读当前身份及会话范围内的助手回复，提取纯文本后限 1–4096 字符。返回不超过 20 MiB 的 MP3，不缓存。',
   })
   @ApiBody({ required: true, schema: aiChatSpeechRequestSchema })
   @ApiResponse({
@@ -159,22 +165,33 @@ export default class AiChatSupportController {
     mediaType: 'audio/mpeg',
     schema: { type: 'string', format: 'binary' },
   })
+  @ApiResponse({ status: 404, description: '未找到可朗读的助手消息', schema: errorResponseSchema })
   @ApiResponse({ status: 422, description: '文本无效', schema: errorResponseSchema })
   @ApiResponse({ status: 429, description: '语音生成请求过于频繁', schema: errorResponseSchema })
   @ApiResponse({ status: 502, description: 'TTS 服务生成失败', schema: errorResponseSchema })
   @ApiResponse({ status: 503, description: 'TTS 服务未配置', schema: errorResponseSchema })
   async speech(ctx: HttpContext) {
     const { request, response } = ctx
-    const { text } = await request.validateUsing(aiChatSpeechValidator)
+    const { messageId } = await request.validateUsing(aiChatSpeechValidator)
+    const signal = disconnectSignal(ctx)
+    const message = await AiChatMessage.query()
+      .select('content')
+      .where('id', messageId)
+      .where('role', 'assistant')
+      .whereIn('conversation_id', conversationsFor(ctx, currentUser(ctx).id).select('id'))
+      .first()
+    if (!message) return response.notFound({ message: '未找到可朗读的助手消息。' })
+    const text = await getAiChatSpeechText(message.content)
+    if (!text || text.length > 4096)
+      return response.unprocessableEntity({ message: '可朗读文本须为 1 至 4096 个字符。' })
     try {
-      const audio = await synthesizeAiChatSpeech(text)
+      const audio = await synthesizeAiChatSpeech(text, signal)
       response.header('Cache-Control', 'no-store')
       return response.type('audio/mpeg').send(audio)
     } catch (error) {
       if (error instanceof AiSpeechConfigurationError) {
         return response.serviceUnavailable({ message: '语音服务尚未配置，请联系管理员。' })
       }
-      logger.error({ err: error }, 'AI chat speech generation failed')
       return response.badGateway({ message: '语音生成失败，请稍后重试。' })
     }
   }

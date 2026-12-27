@@ -56,12 +56,54 @@ export async function getLlmConfiguration() {
   })
 }
 
-export async function getTtsReferenceAudio() {
+export async function readAsrConfiguration() {
   const config = await getLlmConfiguration()
-  const audioBase64 = decryptSecret(config.ttsReferenceAudio)
-  const extension = config.ttsReferenceAudioExtension
-  if (!audioBase64 || !extension) return null
-  return { audio: Buffer.from(audioBase64, 'base64'), extension }
+  return {
+    apiKey: decryptSecret(config.asrApiKey),
+    baseURL: config.asrBaseUrl,
+    model: config.asrModel,
+  }
+}
+
+export async function readTtsConfiguration() {
+  // Read the voice, transcript and matching recording in one snapshot.
+  const config = await LlmConfiguration.query()
+    .leftJoin(
+      'tts_reference_audio as recording',
+      'recording.configuration_id',
+      'llm_configurations.id'
+    )
+    .select(
+      'llm_configurations.*',
+      db.raw('CASE WHEN tts_cloning THEN recording.ciphertext END AS audio')
+    )
+    .where('llm_configurations.id', 1)
+    .firstOrFail()
+  return {
+    apiKey: decryptSecret(config.ttsApiKey),
+    baseURL: config.ttsBaseUrl,
+    model: config.ttsModel,
+    voice: config.ttsVoice,
+    cloning: config.ttsCloning,
+    referenceAudio: decryptSecret(config.$extras.audio),
+    referenceAudioExtension: config.ttsReferenceAudioExtension,
+    referenceText: config.ttsCloning ? decryptSecret(config.ttsReferenceText) : null,
+  }
+}
+
+export async function getTtsReferenceAudio() {
+  const row = await db
+    .from('tts_reference_audio')
+    .join('llm_configurations', 'llm_configurations.id', 'tts_reference_audio.configuration_id')
+    .where('configuration_id', 1)
+    .select('ciphertext', 'tts_reference_audio_extension')
+    .first()
+  const audio = decryptSecret(row?.ciphertext)
+  if (!audio || !row?.tts_reference_audio_extension) return null
+  return {
+    audio: Buffer.from(audio, 'base64'),
+    extension: String(row.tts_reference_audio_extension),
+  }
 }
 
 export async function readRuntimeLlmConfiguration() {
@@ -76,19 +118,6 @@ export async function readRuntimeLlmConfiguration() {
       contextWindow: Number(config.chatContextWindow),
       maxTokens: Number(config.chatMaxTokens),
       reasoningLevel: config.chatReasoningLevel,
-    },
-    asr: {
-      apiKey: decryptSecret(config.asrApiKey),
-      baseURL: config.asrBaseUrl,
-      model: config.asrModel,
-    },
-    tts: {
-      apiKey: decryptSecret(config.ttsApiKey),
-      baseURL: config.ttsBaseUrl,
-      model: config.ttsModel,
-      referenceAudio: decryptSecret(config.ttsReferenceAudio),
-      referenceAudioExtension: config.ttsReferenceAudioExtension,
-      referenceText: decryptSecret(config.ttsReferenceText),
     },
     embedding: {
       apiKey: decryptSecret(config.embeddingApiKey) ?? decryptSecret(config.chatApiKey) ?? 'no-key',
@@ -109,7 +138,11 @@ export async function updateLlmConfiguration(input: LlmConfigInput) {
     if (input.chatReasoningLevel !== undefined) config.chatReasoningLevel = input.chatReasoningLevel
     if (input.chatApiKey?.trim()) config.chatApiKey = encryptSecret(input.chatApiKey)
   } else if (input.service === 'asr') {
-    if (input.asrBaseUrl !== undefined) config.asrBaseUrl = input.asrBaseUrl?.trim() || null
+    if (input.asrBaseUrl !== undefined) {
+      const next = input.asrBaseUrl?.trim() || null
+      if (next !== config.asrBaseUrl) config.asrApiKey = null
+      config.asrBaseUrl = next
+    }
     config.asrModel = input.asrModel.trim()
     if (input.asrApiKey?.trim()) config.asrApiKey = encryptSecret(input.asrApiKey)
   } else {
@@ -142,19 +175,35 @@ export async function updateTtsConfiguration(input: {
   apiKey?: string | null
   baseUrl?: string | null
   model: string
+  cloning?: boolean
+  voice?: string | null
   referenceAudio?: { data: Buffer; extension: string }
   referenceText?: string | null
 }) {
   const config = await getLlmConfiguration()
-  config.ttsBaseUrl = input.baseUrl?.trim() || null
+  const next = input.baseUrl === undefined ? config.ttsBaseUrl : input.baseUrl?.trim() || null
+  if (next !== config.ttsBaseUrl) config.ttsApiKey = null
+  config.ttsBaseUrl = next
   config.ttsModel = input.model.trim()
+  config.ttsCloning = input.cloning ?? Boolean(input.referenceAudio || input.referenceText)
+  config.ttsVoice = config.ttsCloning ? null : input.voice?.trim() || null
   if (input.apiKey?.trim()) config.ttsApiKey = encryptSecret(input.apiKey)
   if (input.referenceAudio) {
-    config.ttsReferenceAudio = encryption.encrypt(input.referenceAudio.data.toString('base64'))
     config.ttsReferenceAudioExtension = input.referenceAudio.extension
   }
   if (input.referenceText?.trim()) config.ttsReferenceText = encryptSecret(input.referenceText)
-  await config.save()
+  await db.transaction(async (trx) => {
+    config.useTransaction(trx)
+    await config.save()
+    if (input.referenceAudio) {
+      const ciphertext = encryption.encrypt(input.referenceAudio.data.toString('base64'))
+      await trx
+        .table('tts_reference_audio')
+        .insert({ configuration_id: config.id, ciphertext })
+        .onConflict('configuration_id')
+        .merge()
+    }
+  })
   return config
 }
 
@@ -176,7 +225,9 @@ export function serializeLlmConfiguration(config: LlmConfiguration) {
     tts: {
       baseUrl: config.ttsBaseUrl,
       model: config.ttsModel,
-      referenceAudioConfigured: Boolean(config.ttsReferenceAudio),
+      voice: config.ttsVoice ?? null,
+      cloning: config.ttsCloning,
+      referenceAudioConfigured: Boolean(config.ttsReferenceAudioExtension),
       referenceTextConfigured: Boolean(config.ttsReferenceText),
       referenceText: decryptSecret(config.ttsReferenceText),
       apiKeyConfigured: Boolean(config.ttsApiKey),

@@ -1059,7 +1059,11 @@ importers:
         specifier: ^3.3.5
         version: 3.3.5(typescript@6.0.3)
 
-  packages/ai-chat-contract: {}
+  packages/ai-chat-contract:
+    dependencies:
+      comark:
+        specifier: 0.9.1
+        version: 0.9.1
 
   packages/api-client:
     dependencies:

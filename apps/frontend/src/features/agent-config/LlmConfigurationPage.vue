@@ -2,14 +2,9 @@
 import { usePermission } from '@api-starter-kit/api-client/permission'
 import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { Button } from '@api-starter-kit/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@api-starter-kit/ui/card'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
+import FormDialogContent from '@api-starter-kit/ui/common/FormDialogContent.vue'
+import FormDialogFooter from '@api-starter-kit/ui/common/FormDialogFooter.vue'
 import {
   Dialog,
   DialogContent,
@@ -27,13 +22,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@api-starter-kit/ui/select'
+import { Switch } from '@api-starter-kit/ui/switch'
 import { Textarea } from '@api-starter-kit/ui/textarea'
 import {
+  AudioLines,
   BrainCircuit,
   Calculator,
+  ChevronDown,
   LoaderCircle,
+  Mic,
+  Network,
   PlugZap,
   Save,
+  Settings2,
   Sparkles,
   TestTube,
   Wrench,
@@ -87,11 +88,54 @@ const sections = computed(() => [
 ])
 const loading = ref(true)
 const saving = ref(false)
-const savingService = ref<LlmServiceName | null>(null)
+const editing = ref(false)
+const advanced = ref(false)
+const services = ['chat', 'embedding', 'asr', 'tts'] as const
+const icons = { chat: BrainCircuit, asr: Mic, tts: AudioLines, embedding: Network }
+const failed = ref<Partial<Record<LlmServiceName, boolean>>>({})
+const savedConfiguration = ref<LlmConfiguration | null>(null)
+const cards = computed(() => {
+  const config = savedConfiguration.value
+  if (!config) return []
+  const detail = {
+    chat: t('llm_config.token_summary', {
+      context: config.chat.contextWindow.toLocaleString(locale.value),
+      output: config.chat.maxTokens.toLocaleString(locale.value),
+    }),
+    asr: t('llm_config.asr_summary'),
+    tts: !config.tts.model
+      ? t('llm_config.tts_summary')
+      : config.tts.voice
+        ? t('llm_config.preset_summary', { voice: config.tts.voice })
+        : config.tts.cloning
+          ? t('llm_config.clone')
+          : t('llm_config.default_voice'),
+    embedding: t('llm_config.dimension_summary', { count: config.embedding.dimensions }),
+  }
+  return services.map((service) => {
+    const item = config[service]
+    const configured = Boolean(
+      item.model.trim() &&
+      (service === 'chat' || service === 'embedding' || item.baseUrl) &&
+      (service !== 'tts' ||
+        !config.tts.cloning ||
+        (config.tts.referenceAudioConfigured && config.tts.referenceTextConfigured))
+    )
+    const url = item.baseUrl || (service === 'embedding' ? config.chat.baseUrl : null)
+    const host = url && URL.canParse(url) ? new URL(url).host : ''
+    return {
+      service,
+      configured,
+      host,
+      model: item.model,
+      detail: detail[service],
+      title: t('llm_config.' + service + '_title'),
+    }
+  })
+})
 const testingService = ref<LlmServiceName | null>(null)
 const testing = computed(() => testingService.value !== null)
 const validationService = ref<LlmServiceName>('chat')
-const savedConfiguration = ref<LlmConfiguration | null>(null)
 const unitConverterOpen = ref(false)
 const unitConverterAmount = ref(1)
 const unitConverterUnit = ref<'k' | 'm' | 'b' | 't'>('k')
@@ -112,6 +156,8 @@ const initialValues = {
   ttsApiKey: '',
   ttsBaseUrl: '',
   ttsModel: '',
+  ttsCloning: false,
+  ttsVoice: '',
   ttsReferenceText: '',
   embeddingApiKey: '',
   embeddingBaseUrl: '',
@@ -161,6 +207,8 @@ const asrSchema = z.object({
   asrModel: requiredModel(),
 })
 const ttsSchema = z.object({
+  ttsCloning: z.boolean(),
+  ttsVoice: z.string().trim().max(128),
   ttsApiKey: z.string(),
   ttsBaseUrl: optionalUrl(),
   ttsModel: requiredModel(),
@@ -190,7 +238,9 @@ const formSchema = computed(() =>
 const form = useForm({
   validationSchema: formSchema,
   initialValues,
+  keepValuesOnUnmount: true,
 })
+const cloning = computed(() => 'ttsCloning' in form.values && form.values.ttsCloning)
 const ttsReferenceAudioFile = ref<File | null>(null)
 const ttsReferenceAudioDirty = ref(false)
 const savedTtsReferenceText = ref('')
@@ -250,50 +300,77 @@ async function previewTtsReferenceAudio() {
 onBeforeUnmount(clearTtsReferenceAudioPreview)
 
 watch(activeModule, (module) => {
-  if (module !== 'models') form.resetForm({ values: form.values })
+  if (module !== 'models') closeEditor()
 })
 
-function applySavedConfiguration(
-  config: LlmConfiguration,
-  service?: LlmServiceName,
-  ttsReferenceText = config.tts.referenceText ?? ''
-) {
-  const values = { ...(service ? form.values : initialValues) } as LlmConfigurationDraft
-  if (!service || service === 'chat') {
-    values.chatApiKey = ''
-    values.chatBaseUrl = config.chat.baseUrl ?? ''
-    values.chatModel = config.chat.model
-    values.chatContextWindow = config.chat.contextWindow
-    values.chatMaxTokens = config.chat.maxTokens
-    values.chatReasoningLevel = config.chat.reasoningLevel
+function openEditor(service: LlmServiceName) {
+  const config = savedConfiguration.value
+  if (!config) return
+  validationService.value = service
+  applySavedConfiguration(config)
+
+  if (
+    service === 'embedding' &&
+    detectedEmbedding.value &&
+    !supportedEmbeddingDimensions.value.includes(config.embedding.dimensions)
+  ) {
+    form.setFieldValue('embeddingDimensions', detectedEmbedding.value.nativeDimensions)
   }
-  if (!service || service === 'asr') {
-    values.asrApiKey = ''
-    values.asrBaseUrl = config.asr.baseUrl ?? ''
-    values.asrModel = config.asr.model
+  editing.value = true
+}
+watch(
+  () => [editing.value, cloning.value],
+  () => {
+    if (
+      editing.value &&
+      validationService.value === 'tts' &&
+      cloning.value &&
+      savedConfiguration.value?.tts.referenceAudioConfigured
+    )
+      void previewTtsReferenceAudio()
   }
-  if (!service || service === 'tts') {
-    values.ttsApiKey = ''
-    values.ttsBaseUrl = config.tts.baseUrl ?? ''
-    values.ttsModel = config.tts.model
-    values.ttsReferenceText = ttsReferenceText
-  }
-  if (!service || service === 'embedding') {
-    values.embeddingApiKey = ''
-    values.embeddingBaseUrl = config.embedding.baseUrl ?? ''
-    values.embeddingModel = config.embedding.model
-    values.embeddingDimensions = config.embedding.dimensions
-  }
+)
+function closeEditor() {
+  editing.value = false
+  advanced.value = false
+  unitConverterOpen.value = false
+  clearTtsReferenceAudioPreview()
+  ttsReferenceAudioFile.value = null
+  ttsReferenceAudioDirty.value = false
+  if (savedConfiguration.value) applySavedConfiguration(savedConfiguration.value)
+}
+
+function applySavedConfiguration(config: LlmConfiguration) {
+  const ttsReferenceText = config.tts.referenceText ?? ''
+  const values = { ...initialValues } as LlmConfigurationDraft
+  values.chatApiKey = ''
+  values.chatBaseUrl = config.chat.baseUrl ?? ''
+  values.chatModel = config.chat.model
+  values.chatContextWindow = config.chat.contextWindow
+  values.chatMaxTokens = config.chat.maxTokens
+  values.chatReasoningLevel = config.chat.reasoningLevel
+  values.asrApiKey = ''
+  values.asrBaseUrl = config.asr.baseUrl ?? ''
+  values.asrModel = config.asr.model
+  values.ttsApiKey = ''
+  values.ttsBaseUrl = config.tts.baseUrl ?? ''
+  values.ttsModel = config.tts.model
+  values.ttsVoice = config.tts.voice ?? ''
+  values.ttsCloning = config.tts.cloning ?? false
+  values.ttsReferenceText = ttsReferenceText
+  values.embeddingApiKey = ''
+  values.embeddingBaseUrl = config.embedding.baseUrl ?? ''
+  values.embeddingModel = config.embedding.model
+  values.embeddingDimensions = config.embedding.dimensions
   form.resetForm({ values })
   savedConfiguration.value = config
-  if (!service || service === 'tts') savedTtsReferenceText.value = ttsReferenceText
+  savedTtsReferenceText.value = ttsReferenceText
 }
 
 async function load() {
   try {
     const config = await getLlmConfiguration(auth.token)
     applySavedConfiguration(config)
-    if (config.tts.referenceAudioConfigured) void previewTtsReferenceAudio()
   } catch (error) {
     toast.error(error instanceof Error ? error.message : t('llm_config.load_failed'))
   } finally {
@@ -310,7 +387,7 @@ async function submit() {
   const service = validationService.value
   const draft = form.values as LlmConfigurationDraft
   saving.value = true
-  savingService.value = service
+
   try {
     const ttsReferenceText = draft.ttsReferenceText.trim()
     const config =
@@ -319,10 +396,13 @@ async function submit() {
             apiKey: draft.ttsApiKey || undefined,
             baseUrl: draft.ttsBaseUrl.trim(),
             model: draft.ttsModel.trim(),
-            referenceText: ttsReferenceText || undefined,
-            referenceAudio: ttsReferenceAudioDirty.value
-              ? (ttsReferenceAudioFile.value ?? undefined)
-              : undefined,
+            cloning: draft.ttsCloning,
+            voice: draft.ttsCloning ? undefined : draft.ttsVoice.trim() || undefined,
+            referenceText: draft.ttsCloning ? ttsReferenceText || undefined : undefined,
+            referenceAudio:
+              draft.ttsCloning && ttsReferenceAudioDirty.value
+                ? (ttsReferenceAudioFile.value ?? undefined)
+                : undefined,
           })
         : await updateLlmConfiguration(
             auth.token,
@@ -330,11 +410,11 @@ async function submit() {
           )
     const previousEmbeddingModel = savedConfiguration.value.embedding.model
     const previousEmbeddingDimensions = savedConfiguration.value.embedding.dimensions
-    applySavedConfiguration(config, service, ttsReferenceText)
-    if (service === 'tts') {
-      savedTtsReferenceText.value = ttsReferenceText
-      ttsReferenceAudioDirty.value = false
-    }
+    savedConfiguration.value = config
+    delete failed.value[service]
+    if (service === 'embedding' || service === 'chat') detectedEmbedding.value = null
+    if (service === 'chat') delete failed.value.embedding
+    closeEditor()
     toast.success(t('llm_config.service_saved', { service: t(`llm_config.${service}_title`) }))
     if (
       service === 'embedding' &&
@@ -350,16 +430,17 @@ async function submit() {
     toast.error(error instanceof Error ? error.message : t('llm_config.save_failed'))
   } finally {
     saving.value = false
-    savingService.value = null
   }
 }
 
-const submitForm = form.handleSubmit(submit, ({ errors }) =>
+const submitForm = form.handleSubmit(submit, ({ errors }) => {
+  if ('chatContextWindow' in errors || 'chatMaxTokens' in errors || 'chatReasoningLevel' in errors)
+    advanced.value = true
   toast.error(firstFormError(errors, t('common.form_check_errors')))
-)
+})
 
 async function saveService(service: LlmServiceName) {
-  if (saving.value || testing.value) return
+  if (saving.value || testing.value || !can('agent-config:update')) return
   validationService.value = service
   await nextTick()
   await submitForm()
@@ -386,6 +467,7 @@ async function testConnection(service: LlmServiceName) {
   testingService.value = service
   try {
     const result = await testLlmConfiguration(auth.token, service)
+    failed.value[service] = !result.ok
     if (!result.ok) {
       const labels = result.failedServices
         .map((service) => t(`llm_config.${service}_title`))
@@ -394,18 +476,13 @@ async function testConnection(service: LlmServiceName) {
     } else {
       if (service === 'embedding' && result.embedding) {
         detectedEmbedding.value = result.embedding
-        const currentDimensions = Number(
-          (form.values as { embeddingDimensions?: unknown }).embeddingDimensions
-        )
-        if (!result.embedding.supportedDimensions.includes(currentDimensions)) {
-          form.setFieldValue('embeddingDimensions', result.embedding.nativeDimensions)
-        }
       }
       toast.success(
         t('llm_config.service_test_success', { service: t(`llm_config.${service}_title`) })
       )
     }
   } catch (error) {
+    failed.value[service] = true
     toast.error(error instanceof Error ? error.message : t('llm_config.test_failed'))
   } finally {
     testingService.value = null
@@ -430,573 +507,640 @@ onMounted(load)
       />
     </template>
     <div v-if="loading" class="text-sm text-muted-foreground">{{ t('common.loading') }}</div>
-    <div v-else v-show="activeModule === 'models'" class="space-y-4">
-      <div class="space-y-4">
-        <form class="space-y-4" @submit.prevent="saveService('chat')">
-          <Card>
-            <CardHeader class="flex flex-row items-start justify-between gap-4">
-              <div class="space-y-1.5">
-                <CardTitle>{{ t('llm_config.chat_title') }}</CardTitle>
-                <CardDescription>{{ t('llm_config.chat_description') }}</CardDescription>
-              </div>
-              <Dialog v-model:open="unitConverterOpen">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  :aria-label="t('llm_config.unit_converter')"
-                  @click="unitConverterOpen = true"
-                >
-                  <Calculator class="size-4" />
-                  {{ t('llm_config.unit_converter') }}
-                </Button>
-                <DialogContent class="overflow-visible sm:max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>{{ t('llm_config.unit_converter') }}</DialogTitle>
-                    <DialogDescription>
-                      {{ t('llm_config.unit_converter_hint') }}
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div class="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_9rem]">
-                    <div class="min-w-0 space-y-2">
-                      <label for="unit-converter-amount" class="text-sm font-medium">
-                        {{ t('llm_config.unit_converter_amount') }}
-                      </label>
-                      <Input
-                        id="unit-converter-amount"
-                        type="number"
-                        :model-value="unitConverterAmount"
-                        min="0"
-                        step="0.1"
-                        @update:model-value="(value) => (unitConverterAmount = Number(value))"
-                      />
-                    </div>
-                    <div class="min-w-0 space-y-2">
-                      <label for="unit-converter-unit" class="text-sm font-medium">
-                        {{ t('llm_config.unit_converter_unit') }}
-                      </label>
-                      <Select v-model="unitConverterUnit">
-                        <SelectTrigger id="unit-converter-unit" class="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="k">K</SelectItem>
-                          <SelectItem value="m">M</SelectItem>
-                          <SelectItem value="b">{{ t('llm_config.unit_billion') }}</SelectItem>
-                          <SelectItem value="t">{{ t('llm_config.unit_trillion') }}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  <div
-                    class="max-w-full min-w-0 overflow-hidden rounded-md bg-muted px-4 py-3"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <div class="text-sm text-muted-foreground">
-                      {{ t('llm_config.unit_converter_result') }}
-                    </div>
-                    <div class="mt-1 min-w-0 text-lg font-semibold break-all">
-                      <template v-if="unitConverterTokens !== null">
-                        {{ unitConverterTokens }} tokens
-                      </template>
-                      <span v-else class="text-sm font-normal text-destructive">
-                        {{ t('llm_config.unit_converter_too_large') }}
-                      </span>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            </CardHeader>
-            <CardContent class="grid items-start gap-4 md:grid-cols-2">
-              <FormField v-slot="{ componentField }" name="chatBaseUrl" :validate-on-blur="false">
-                <FormItem>
-                  <FormLabel>{{ t('llm_config.chat_base_url_label') }}</FormLabel>
-                  <FormControl
-                    ><Input
-                      v-bind="componentField"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                      :placeholder="t('llm_config.chat_base_url_placeholder')"
-                  /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-              <FormField v-slot="{ componentField }" name="chatModel" :validate-on-blur="false">
-                <FormItem>
-                  <FormLabel>{{ t('llm_config.model') }}</FormLabel>
-                  <FormControl
-                    ><Input
-                      v-bind="componentField"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                      :placeholder="t('llm_config.chat_model_placeholder')"
-                  /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-              <FormField v-slot="{ componentField }" name="chatApiKey" :validate-on-blur="false">
-                <FormItem>
-                  <FormLabel>{{ t('llm_config.api_key') }}</FormLabel>
-                  <FormControl
-                    ><Input
-                      v-bind="componentField"
-                      type="password"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                      :placeholder="t('llm_config.keep_existing')"
-                  /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-
-              <FormField
-                v-slot="{ componentField }"
-                name="chatContextWindow"
-                :validate-on-blur="false"
+    <div v-else v-show="activeModule === 'models'" class="@container">
+      <div v-if="!savedConfiguration" class="flex items-center gap-3 text-sm text-muted-foreground">
+        {{ t('llm_config.load_failed')
+        }}<Button variant="outline" @click="load">{{ t('common.refresh') }}</Button>
+      </div>
+      <div class="grid auto-rows-fr gap-4 @2xl:grid-cols-2">
+        <Card v-for="card in cards" :key="card.service" class="min-w-0 gap-5 py-5 shadow-none">
+          <CardHeader class="flex flex-wrap items-center justify-between gap-2 px-5">
+            <div class="flex items-center gap-3">
+              <span class="grid size-9 place-items-center rounded-lg bg-muted"
+                ><component :is="icons[card.service]" class="size-5" aria-hidden="true"
+              /></span>
+              <CardTitle class="font-sans text-base font-semibold">{{ card.title }}</CardTitle>
+            </div>
+            <span
+              role="status"
+              class="inline-flex items-center gap-1.5 text-xs"
+              :class="
+                failed[card.service]
+                  ? 'text-destructive'
+                  : card.configured
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-muted-foreground'
+              "
+            >
+              <span class="size-1.5 rounded-full bg-current" />{{
+                t(
+                  failed[card.service]
+                    ? 'llm_config.connection_error'
+                    : card.configured
+                      ? 'llm_config.configured'
+                      : 'llm_config.unconfigured'
+                )
+              }}</span
+            >
+          </CardHeader>
+          <CardContent class="flex-1 space-y-1 px-5">
+            <p class="truncate text-base font-medium" :title="card.model">
+              {{ card.model || t('llm_config.no_model') }}
+            </p>
+            <p class="truncate text-sm text-muted-foreground">
+              {{ card.host || t('llm_config.default_endpoint') }}
+            </p>
+            <p class="pt-2 text-xs text-muted-foreground tabular-nums">{{ card.detail }}</p>
+          </CardContent>
+          <CardFooter class="flex-wrap justify-end gap-2 border-t px-5 pt-4">
+            <Button
+              v-if="can('agent-config:update')"
+              type="button"
+              size="sm"
+              variant="ghost"
+              :disabled="testing || saving || !card.configured"
+              :aria-label="card.title + ' ' + t('llm_config.test')"
+              @click="testConnection(card.service)"
+            >
+              <LoaderCircle v-if="testingService === card.service" class="animate-spin" /><TestTube
+                v-else
+              />{{ t('llm_config.test') }}</Button
+            >
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              :disabled="testing || saving"
+              :aria-label="
+                card.title +
+                ' ' +
+                t(can('agent-config:update') ? 'llm_config.configure' : 'llm_config.details')
+              "
+              @click="openEditor(card.service)"
+            >
+              <Settings2 />{{
+                t(can('agent-config:update') ? 'llm_config.configure' : 'llm_config.details')
+              }}</Button
+            >
+          </CardFooter>
+        </Card>
+      </div>
+      <Dialog
+        :open="editing"
+        @update:open="
+          (open) => {
+            if (!open && !saving) closeEditor()
+          }
+        "
+      >
+        <FormDialogContent
+          :title="t('llm_config.' + validationService + '_title')"
+          :description="t('llm_config.' + validationService + '_description')"
+        >
+          <form
+            class="flex min-h-0 flex-1 flex-col overflow-hidden"
+            @submit.prevent="saveService(validationService)"
+          >
+            <div class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6 py-4">
+              <div
+                v-if="validationService === 'chat'"
+                class="grid items-start gap-4 md:grid-cols-2"
               >
-                <FormItem>
-                  <FormLabel for="chat-context-window">
-                    {{ t('llm_config.context_window') }}
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      id="chat-context-window"
-                      v-bind="componentField"
-                      type="number"
-                      min="1"
-                      step="1"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                    />
-                  </FormControl>
-                  <p class="text-xs text-muted-foreground">
-                    {{ t('llm_config.context_window_hint') }}
-                  </p>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-              <FormField v-slot="{ componentField }" name="chatMaxTokens" :validate-on-blur="false">
-                <FormItem>
-                  <FormLabel for="chat-max-output-tokens">
-                    {{ t('llm_config.max_output_tokens') }}
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      id="chat-max-output-tokens"
-                      v-bind="componentField"
-                      type="number"
-                      min="1"
-                      step="1"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                    />
-                  </FormControl>
-                  <p class="text-xs text-muted-foreground">
-                    {{ t('llm_config.max_output_tokens_hint') }}
-                  </p>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-              <FormField
-                v-slot="{ value, handleChange }"
-                name="chatReasoningLevel"
-                :validate-on-blur="false"
-              >
-                <FormItem>
-                  <FormLabel for="chat-reasoning-level">
-                    {{ t('llm_config.reasoning_level') }}
-                  </FormLabel>
-                  <Select :model-value="value ?? 'medium'" @update:model-value="handleChange">
-                    <FormControl>
-                      <SelectTrigger
-                        id="chat-reasoning-level"
-                        class="w-full"
-                        :disabled="saving || testing || !can('agent-config:update')"
-                      >
-                        <SelectValue :placeholder="t('llm_config.reasoning_level')" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="off">{{ t('llm_config.reasoning_off') }}</SelectItem>
-                      <SelectItem value="minimal">
-                        {{ t('llm_config.reasoning_minimal') }}
-                      </SelectItem>
-                      <SelectItem value="low">{{ t('llm_config.reasoning_low') }}</SelectItem>
-                      <SelectItem value="medium">
-                        {{ t('llm_config.reasoning_medium') }}
-                      </SelectItem>
-                      <SelectItem value="high">
-                        {{ t('llm_config.reasoning_high') }}
-                      </SelectItem>
-                      <SelectItem value="xhigh">
-                        {{ t('llm_config.reasoning_xhigh') }}
-                      </SelectItem>
-                      <SelectItem value="max">{{ t('llm_config.reasoning_max') }}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-            </CardContent>
-            <CardFooter class="justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                :disabled="saving || testing || !can('agent-config:update') || !savedConfiguration"
-                @click="testConnection('chat')"
-              >
-                <LoaderCircle v-if="testingService === 'chat'" class="size-4 animate-spin" />
-                <TestTube v-else class="size-4" />{{ t('llm_config.test') }}
-              </Button>
-              <Button
-                type="submit"
-                :disabled="saving || testing || !can('agent-config:update') || !savedConfiguration"
-              >
-                <LoaderCircle v-if="savingService === 'chat'" class="size-4 animate-spin" />
-                <Save v-else class="size-4" />{{ t('common.save') }}
-              </Button>
-            </CardFooter>
-          </Card>
-        </form>
-
-        <form class="space-y-4" @submit.prevent="saveService('asr')">
-          <Card>
-            <CardHeader>
-              <CardTitle>{{ t('llm_config.asr_title') }}</CardTitle>
-              <CardDescription>{{ t('llm_config.asr_description') }}</CardDescription>
-            </CardHeader>
-            <CardContent class="grid items-start gap-4 md:grid-cols-2">
-              <FormField
-                v-slot="{ componentField }"
-                name="asrBaseUrl"
-                :validate-on-blur="false"
-                class="md:col-span-2"
-              >
-                <FormItem>
-                  <FormLabel>{{ t('llm_config.base_url') }}</FormLabel>
-                  <FormControl
-                    ><Input
-                      v-bind="componentField"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                      :placeholder="t('llm_config.asr_base_url_placeholder')"
-                  /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-              <FormField v-slot="{ componentField }" name="asrModel" :validate-on-blur="false">
-                <FormItem>
-                  <FormLabel>{{ t('llm_config.model') }}</FormLabel>
-                  <FormControl
-                    ><Input
-                      v-bind="componentField"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                      :placeholder="t('llm_config.asr_model_placeholder')"
-                  /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-              <FormField v-slot="{ componentField }" name="asrApiKey" :validate-on-blur="false">
-                <FormItem>
-                  <FormLabel>{{ t('llm_config.api_key') }}</FormLabel>
-                  <FormControl
-                    ><Input
-                      v-bind="componentField"
-                      type="password"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                      :placeholder="t('llm_config.keep_existing')"
-                  /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-            </CardContent>
-            <CardFooter class="justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                :disabled="saving || testing || !can('agent-config:update') || !savedConfiguration"
-                @click="testConnection('asr')"
-              >
-                <LoaderCircle v-if="testingService === 'asr'" class="size-4 animate-spin" />
-                <TestTube v-else class="size-4" />{{ t('llm_config.test') }}
-              </Button>
-              <Button
-                type="submit"
-                :disabled="saving || testing || !can('agent-config:update') || !savedConfiguration"
-              >
-                <LoaderCircle v-if="savingService === 'asr'" class="size-4 animate-spin" />
-                <Save v-else class="size-4" />{{ t('common.save') }}
-              </Button>
-            </CardFooter>
-          </Card>
-        </form>
-
-        <form class="space-y-4" @submit.prevent="saveService('tts')">
-          <Card>
-            <CardHeader>
-              <CardTitle>{{ t('llm_config.tts_title') }}</CardTitle>
-              <CardDescription>{{ t('llm_config.tts_description') }}</CardDescription>
-            </CardHeader>
-            <CardContent class="grid items-start gap-4 md:grid-cols-2">
-              <FormField
-                v-slot="{ componentField }"
-                name="ttsBaseUrl"
-                :validate-on-blur="false"
-                class="md:col-span-2"
-              >
-                <FormItem>
-                  <FormLabel>{{ t('llm_config.base_url') }}</FormLabel>
-                  <FormControl
-                    ><Input
-                      v-bind="componentField"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                      :placeholder="t('llm_config.tts_base_url_placeholder')"
-                  /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-              <FormField v-slot="{ componentField }" name="ttsModel" :validate-on-blur="false">
-                <FormItem>
-                  <FormLabel>{{ t('llm_config.model') }}</FormLabel>
-                  <FormControl
-                    ><Input
-                      v-bind="componentField"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                      :placeholder="t('llm_config.tts_model_placeholder')"
-                  /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-              <FormField v-slot="{ componentField }" name="ttsApiKey" :validate-on-blur="false">
-                <FormItem>
-                  <FormLabel>{{ t('llm_config.api_key') }}</FormLabel>
-                  <FormControl
-                    ><Input
-                      v-bind="componentField"
-                      type="password"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                      :placeholder="t('llm_config.keep_existing')"
-                  /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-              <div class="space-y-2 md:col-span-2">
-                <div class="flex flex-wrap items-center gap-2">
-                  <label for="tts-reference-audio" class="text-sm font-medium">
-                    {{ t('llm_config.tts_reference_audio') }}
-                  </label>
-                  <LoaderCircle
-                    v-if="ttsReferenceAudioPreviewLoading"
-                    class="size-4 shrink-0 animate-spin text-muted-foreground"
-                    role="status"
-                    :aria-label="t('llm_config.tts_reference_audio_loading')"
-                  />
-                  <audio
-                    v-else-if="ttsReferenceAudioPreviewUrl"
-                    :src="ttsReferenceAudioPreviewUrl"
-                    controls
-                    preload="metadata"
-                    class="h-8 w-64 max-w-full"
-                    :aria-label="t('llm_config.tts_reference_audio_player')"
-                  />
-                </div>
-                <input
-                  id="tts-reference-audio"
-                  type="file"
-                  class="h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
-                  accept=".wav,.mp3,.m4a,.ogg,.flac,audio/wav,audio/mpeg,audio/mp4,audio/ogg,audio/flac"
-                  :disabled="saving || testing || !can('agent-config:update')"
-                  @change="onTtsReferenceAudioChange"
-                />
-                <p class="text-xs text-muted-foreground">
-                  {{ t('llm_config.tts_reference_audio_help') }}
-                </p>
-                <p
-                  v-if="ttsReferenceAudioPreviewFailed"
-                  class="text-xs text-destructive"
-                  role="status"
-                >
-                  {{ t('llm_config.tts_reference_audio_preview_failed') }}
-                </p>
-              </div>
-              <div class="w-full min-w-0 md:col-span-2">
-                <FormField
-                  v-slot="{ componentField }"
-                  name="ttsReferenceText"
-                  :validate-on-blur="false"
-                >
-                  <FormItem class="w-full min-w-0">
-                    <FormLabel>{{ t('llm_config.tts_reference_text') }}</FormLabel>
+                <FormField v-slot="{ componentField }" name="chatBaseUrl" :validate-on-blur="false">
+                  <FormItem>
+                    <FormLabel>{{ t('llm_config.chat_base_url_label') }}</FormLabel>
                     <FormControl
-                      ><Textarea
+                      ><Input
                         v-bind="componentField"
-                        class="w-full min-w-0"
-                        rows="4"
                         :disabled="saving || testing || !can('agent-config:update')"
-                        :placeholder="t('llm_config.tts_reference_text_placeholder')"
+                        :placeholder="t('llm_config.chat_base_url_placeholder')"
                     /></FormControl>
                     <FormMessage />
                   </FormItem>
                 </FormField>
-              </div>
-            </CardContent>
-            <CardFooter class="justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                :disabled="saving || testing || !can('agent-config:update') || !savedConfiguration"
-                @click="testConnection('tts')"
-              >
-                <LoaderCircle v-if="testingService === 'tts'" class="size-4 animate-spin" />
-                <TestTube v-else class="size-4" />{{ t('llm_config.test') }}
-              </Button>
-              <Button
-                type="submit"
-                :disabled="saving || testing || !can('agent-config:update') || !savedConfiguration"
-              >
-                <LoaderCircle v-if="savingService === 'tts'" class="size-4 animate-spin" />
-                <Save v-else class="size-4" />{{ t('common.save') }}
-              </Button>
-            </CardFooter>
-          </Card>
-        </form>
+                <FormField v-slot="{ componentField }" name="chatModel" :validate-on-blur="false">
+                  <FormItem>
+                    <FormLabel>{{ t('llm_config.model') }}</FormLabel>
+                    <FormControl
+                      ><Input
+                        v-bind="componentField"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        :placeholder="t('llm_config.chat_model_placeholder')"
+                    /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+                <FormField v-slot="{ componentField }" name="chatApiKey" :validate-on-blur="false">
+                  <FormItem class="md:col-span-2">
+                    <FormLabel>{{ t('llm_config.api_key') }}</FormLabel>
+                    <FormControl
+                      ><Input
+                        v-bind="componentField"
+                        type="password"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        :placeholder="t('llm_config.keep_existing')"
+                    /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
 
-        <form class="space-y-4" @submit.prevent="saveService('embedding')">
-          <Card>
-            <CardHeader>
-              <CardTitle>{{ t('llm_config.embedding_title') }}</CardTitle>
-              <CardDescription>{{ t('llm_config.embedding_description') }}</CardDescription>
-            </CardHeader>
-            <CardContent class="grid items-start gap-4 md:grid-cols-2">
-              <FormField
-                v-slot="{ componentField }"
-                name="embeddingBaseUrl"
-                :validate-on-blur="false"
-                class="md:col-span-2"
-              >
-                <FormItem>
-                  <FormLabel>{{ t('llm_config.base_url') }}</FormLabel>
-                  <FormControl
-                    ><Input
-                      v-bind="componentField"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                      :placeholder="t('llm_config.embedding_base_url_placeholder')"
-                  /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-              <FormField
-                v-slot="{ componentField }"
-                name="embeddingModel"
-                :validate-on-blur="false"
-              >
-                <FormItem>
-                  <FormLabel>{{ t('llm_config.model') }}</FormLabel>
-                  <FormControl
-                    ><Input
-                      v-bind="componentField"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                      :placeholder="t('llm_config.embedding_model_placeholder')"
-                  /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-              <FormField
-                v-slot="{ componentField }"
-                name="embeddingApiKey"
-                :validate-on-blur="false"
-              >
-                <FormItem>
-                  <FormLabel>{{ t('llm_config.api_key') }}</FormLabel>
-                  <FormControl
-                    ><Input
-                      v-bind="componentField"
-                      type="password"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                      :placeholder="t('llm_config.keep_existing')"
-                  /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-              <FormField
-                v-slot="{ componentField, value, handleChange }"
-                name="embeddingDimensions"
-                :validate-on-blur="false"
-                class="md:col-span-2"
-              >
-                <FormItem>
-                  <FormLabel>{{ t('llm_config.dimensions') }}</FormLabel>
-                  <FormControl>
-                    <Select
-                      v-if="supportedEmbeddingDimensions.length > 1"
-                      :model-value="String(value ?? '')"
-                      :disabled="saving || testing || !can('agent-config:update')"
-                      @update:model-value="(next) => handleChange(Number(next))"
+                <div class="border-t pt-3 md:col-span-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      :aria-expanded="advanced"
+                      aria-controls="model-advanced"
+                      @click="advanced = !advanced"
                     >
-                      <SelectTrigger class="w-full min-w-0">
-                        <SelectValue :placeholder="t('llm_config.dimensions_placeholder')" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem
-                          v-for="dim in supportedEmbeddingDimensions"
-                          :key="dim"
-                          :value="String(dim)"
+                      <ChevronDown class="size-4" :class="{ 'rotate-180': advanced }" />{{
+                        t('llm_config.advanced')
+                      }}</Button
+                    ><Dialog v-model:open="unitConverterOpen">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        :aria-label="t('llm_config.unit_converter')"
+                        @click="unitConverterOpen = true"
+                      >
+                        <Calculator class="size-4" />
+                        {{ t('llm_config.unit_converter') }}
+                      </Button>
+                      <DialogContent class="overflow-visible sm:max-w-md">
+                        <DialogHeader>
+                          <DialogTitle>{{ t('llm_config.unit_converter') }}</DialogTitle>
+                          <DialogDescription>
+                            {{ t('llm_config.unit_converter_hint') }}
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div class="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_9rem]">
+                          <div class="min-w-0 space-y-2">
+                            <label for="unit-converter-amount" class="text-sm font-medium">
+                              {{ t('llm_config.unit_converter_amount') }}
+                            </label>
+                            <Input
+                              id="unit-converter-amount"
+                              type="number"
+                              :model-value="unitConverterAmount"
+                              min="0"
+                              step="0.1"
+                              @update:model-value="(value) => (unitConverterAmount = Number(value))"
+                            />
+                          </div>
+                          <div class="min-w-0 space-y-2">
+                            <label for="unit-converter-unit" class="text-sm font-medium">
+                              {{ t('llm_config.unit_converter_unit') }}
+                            </label>
+                            <Select v-model="unitConverterUnit">
+                              <SelectTrigger id="unit-converter-unit" class="w-full">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="k">K</SelectItem>
+                                <SelectItem value="m">M</SelectItem>
+                                <SelectItem value="b">{{
+                                  t('llm_config.unit_billion')
+                                }}</SelectItem>
+                                <SelectItem value="t">{{
+                                  t('llm_config.unit_trillion')
+                                }}</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                        <div
+                          class="max-w-full min-w-0 overflow-hidden rounded-md bg-muted px-4 py-3"
+                          role="status"
+                          aria-live="polite"
                         >
-                          {{ dim }}
-                          <span
-                            v-if="detectedEmbedding?.nativeDimensions === dim"
-                            class="ml-1 text-xs text-muted-foreground"
-                          >
-                            ({{ t('llm_config.dimensions_native') }})
-                          </span>
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Input
-                      v-else
-                      v-bind="componentField"
-                      type="number"
-                      min="64"
-                      max="4000"
-                      step="1"
-                      class="w-full min-w-0"
+                          <div class="text-sm text-muted-foreground">
+                            {{ t('llm_config.unit_converter_result') }}
+                          </div>
+                          <div class="mt-1 min-w-0 text-lg font-semibold break-all">
+                            <template v-if="unitConverterTokens !== null">
+                              {{ unitConverterTokens }} tokens
+                            </template>
+                            <span v-else class="text-sm font-normal text-destructive">
+                              {{ t('llm_config.unit_converter_too_large') }}
+                            </span>
+                          </div>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                  <div
+                    v-show="advanced"
+                    id="model-advanced"
+                    class="mt-4 grid items-start gap-4 md:grid-cols-2"
+                  >
+                    <FormField
+                      v-slot="{ componentField }"
+                      name="chatContextWindow"
+                      :validate-on-blur="false"
+                    >
+                      <FormItem>
+                        <FormLabel for="chat-context-window">
+                          {{ t('llm_config.context_window') }}
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            id="chat-context-window"
+                            v-bind="componentField"
+                            type="number"
+                            min="1"
+                            step="1"
+                            :disabled="saving || testing || !can('agent-config:update')"
+                          />
+                        </FormControl>
+                        <p class="text-xs text-muted-foreground">
+                          {{ t('llm_config.context_window_hint') }}
+                        </p>
+                        <FormMessage />
+                      </FormItem>
+                    </FormField>
+                    <FormField
+                      v-slot="{ componentField }"
+                      name="chatMaxTokens"
+                      :validate-on-blur="false"
+                    >
+                      <FormItem>
+                        <FormLabel for="chat-max-output-tokens">
+                          {{ t('llm_config.max_output_tokens') }}
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            id="chat-max-output-tokens"
+                            v-bind="componentField"
+                            type="number"
+                            min="1"
+                            step="1"
+                            :disabled="saving || testing || !can('agent-config:update')"
+                          />
+                        </FormControl>
+                        <p class="text-xs text-muted-foreground">
+                          {{ t('llm_config.max_output_tokens_hint') }}
+                        </p>
+                        <FormMessage />
+                      </FormItem>
+                    </FormField>
+                    <FormField
+                      v-slot="{ value, handleChange }"
+                      name="chatReasoningLevel"
+                      :validate-on-blur="false"
+                    >
+                      <FormItem>
+                        <FormLabel for="chat-reasoning-level">
+                          {{ t('llm_config.reasoning_level') }}
+                        </FormLabel>
+                        <Select :model-value="value ?? 'medium'" @update:model-value="handleChange">
+                          <FormControl>
+                            <SelectTrigger
+                              id="chat-reasoning-level"
+                              class="w-full"
+                              :disabled="saving || testing || !can('agent-config:update')"
+                            >
+                              <SelectValue :placeholder="t('llm_config.reasoning_level')" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="off">{{ t('llm_config.reasoning_off') }}</SelectItem>
+                            <SelectItem value="minimal">
+                              {{ t('llm_config.reasoning_minimal') }}
+                            </SelectItem>
+                            <SelectItem value="low">{{ t('llm_config.reasoning_low') }}</SelectItem>
+                            <SelectItem value="medium">
+                              {{ t('llm_config.reasoning_medium') }}
+                            </SelectItem>
+                            <SelectItem value="high">
+                              {{ t('llm_config.reasoning_high') }}
+                            </SelectItem>
+                            <SelectItem value="xhigh">
+                              {{ t('llm_config.reasoning_xhigh') }}
+                            </SelectItem>
+                            <SelectItem value="max">{{ t('llm_config.reasoning_max') }}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    </FormField>
+                  </div>
+                </div>
+              </div>
+              <div v-if="validationService === 'asr'" class="grid items-start gap-4 md:grid-cols-2">
+                <FormField
+                  v-slot="{ componentField }"
+                  name="asrBaseUrl"
+                  :validate-on-blur="false"
+                  class="md:col-span-2"
+                >
+                  <FormItem>
+                    <FormLabel>{{ t('llm_config.base_url') }}</FormLabel>
+                    <FormControl
+                      ><Input
+                        v-bind="componentField"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        :placeholder="t('llm_config.asr_base_url_placeholder')"
+                    /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+                <FormField v-slot="{ componentField }" name="asrModel" :validate-on-blur="false">
+                  <FormItem>
+                    <FormLabel>{{ t('llm_config.model') }}</FormLabel>
+                    <FormControl
+                      ><Input
+                        v-bind="componentField"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        :placeholder="t('llm_config.asr_model_placeholder')"
+                    /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+                <FormField v-slot="{ componentField }" name="asrApiKey" :validate-on-blur="false">
+                  <FormItem class="md:col-span-2">
+                    <FormLabel>{{ t('llm_config.api_key') }}</FormLabel>
+                    <FormControl
+                      ><Input
+                        v-bind="componentField"
+                        type="password"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        :placeholder="t('llm_config.keep_existing')"
+                    /></FormControl>
+                    <p class="text-xs text-muted-foreground">
+                      {{ t('llm_config.speech_key_hint') }}
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+              </div>
+              <div v-if="validationService === 'tts'" class="grid items-start gap-4 md:grid-cols-2">
+                <FormField
+                  v-slot="{ componentField }"
+                  name="ttsBaseUrl"
+                  :validate-on-blur="false"
+                  class="md:col-span-2"
+                >
+                  <FormItem>
+                    <FormLabel>{{ t('llm_config.base_url') }}</FormLabel>
+                    <FormControl
+                      ><Input
+                        v-bind="componentField"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        :placeholder="t('llm_config.tts_base_url_placeholder')"
+                    /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+                <FormField v-slot="{ componentField }" name="ttsModel" :validate-on-blur="false">
+                  <FormItem>
+                    <FormLabel>{{ t('llm_config.model') }}</FormLabel>
+                    <FormControl
+                      ><Input
+                        v-bind="componentField"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        :placeholder="t('llm_config.tts_model_placeholder')"
+                    /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+                <FormField v-slot="{ componentField }" name="ttsApiKey" :validate-on-blur="false">
+                  <FormItem class="md:col-span-2">
+                    <FormLabel>{{ t('llm_config.api_key') }}</FormLabel>
+                    <FormControl
+                      ><Input
+                        v-bind="componentField"
+                        type="password"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        :placeholder="t('llm_config.keep_existing')"
+                    /></FormControl>
+                    <p class="text-xs text-muted-foreground">
+                      {{ t('llm_config.speech_key_hint') }}
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+                <FormField v-slot="{ componentField }" name="ttsVoice" :validate-on-blur="false">
+                  <FormItem class="md:col-span-2">
+                    <FormLabel>{{ t('llm_config.voice_id') }}</FormLabel>
+                    <FormControl
+                      ><Input
+                        v-bind="componentField"
+                        :disabled="cloning || saving || !can('agent-config:update')"
+                        :placeholder="t('llm_config.voice_hint')"
+                        maxlength="128"
+                    /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+                <FormField
+                  v-slot="{ value, handleChange }"
+                  name="ttsCloning"
+                  :validate-on-blur="false"
+                >
+                  <FormItem class="flex items-center justify-between border-t pt-4 md:col-span-2">
+                    <FormLabel>{{ t('llm_config.clone') }}</FormLabel>
+                    <FormControl
+                      ><Switch
+                        :model-value="Boolean(value)"
+                        :disabled="saving || !can('agent-config:update')"
+                        @update:model-value="handleChange"
+                    /></FormControl>
+                  </FormItem>
+                </FormField>
+                <template v-if="cloning">
+                  <div class="space-y-2 md:col-span-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <label for="tts-reference-audio" class="text-sm font-medium">
+                        {{ t('llm_config.tts_reference_audio') }}
+                      </label>
+                      <LoaderCircle
+                        v-if="ttsReferenceAudioPreviewLoading"
+                        class="size-4 shrink-0 animate-spin text-muted-foreground"
+                        role="status"
+                        :aria-label="t('llm_config.tts_reference_audio_loading')"
+                      />
+                      <audio
+                        v-else-if="ttsReferenceAudioPreviewUrl"
+                        :src="ttsReferenceAudioPreviewUrl"
+                        controls
+                        preload="metadata"
+                        class="h-8 w-64 max-w-full"
+                        :aria-label="t('llm_config.tts_reference_audio_player')"
+                      />
+                    </div>
+                    <input
+                      id="tts-reference-audio"
+                      type="file"
+                      class="h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+                      accept=".wav,.mp3,.m4a,.ogg,.flac,audio/wav,audio/mpeg,audio/mp4,audio/ogg,audio/flac"
                       :disabled="saving || testing || !can('agent-config:update')"
-                      :placeholder="t('llm_config.dimensions_placeholder')"
+                      @change="onTtsReferenceAudioChange"
                     />
-                  </FormControl>
-                  <p class="text-xs text-muted-foreground">
-                    <template v-if="detectedEmbedding">
-                      {{
-                        t('llm_config.dimensions_detected', {
-                          native: detectedEmbedding.nativeDimensions,
-                          supported: supportedEmbeddingDimensions.join(' / '),
-                        })
-                      }}
-                    </template>
-                    <template v-else>
-                      {{ t('llm_config.dimensions_hint') }}
-                    </template>
-                  </p>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-            </CardContent>
-            <CardFooter class="justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                :disabled="saving || testing || !can('agent-config:update') || !savedConfiguration"
-                @click="testConnection('embedding')"
+                    <p class="text-xs text-muted-foreground">
+                      {{ t('llm_config.tts_reference_audio_help') }}
+                    </p>
+                    <p
+                      v-if="ttsReferenceAudioPreviewFailed"
+                      class="text-xs text-destructive"
+                      role="status"
+                    >
+                      {{ t('llm_config.tts_reference_audio_preview_failed') }}
+                    </p>
+                  </div>
+                  <div class="w-full min-w-0 md:col-span-2">
+                    <FormField
+                      v-slot="{ componentField }"
+                      name="ttsReferenceText"
+                      :validate-on-blur="false"
+                    >
+                      <FormItem class="w-full min-w-0">
+                        <FormLabel>{{ t('llm_config.tts_reference_text') }}</FormLabel>
+                        <FormControl
+                          ><Textarea
+                            v-bind="componentField"
+                            class="w-full min-w-0"
+                            rows="4"
+                            :disabled="saving || testing || !can('agent-config:update')"
+                            :placeholder="t('llm_config.tts_reference_text_placeholder')"
+                        /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    </FormField></div
+                ></template>
+              </div>
+              <div
+                v-if="validationService === 'embedding'"
+                class="grid items-start gap-4 md:grid-cols-2"
               >
-                <LoaderCircle v-if="testingService === 'embedding'" class="size-4 animate-spin" />
-                <TestTube v-else class="size-4" />{{ t('llm_config.test') }}
-              </Button>
-              <Button
-                type="submit"
-                :disabled="saving || testing || !can('agent-config:update') || !savedConfiguration"
+                <FormField
+                  v-slot="{ componentField }"
+                  name="embeddingBaseUrl"
+                  :validate-on-blur="false"
+                  class="md:col-span-2"
+                >
+                  <FormItem>
+                    <FormLabel>{{ t('llm_config.base_url') }}</FormLabel>
+                    <FormControl
+                      ><Input
+                        v-bind="componentField"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        :placeholder="t('llm_config.embedding_base_url_placeholder')"
+                    /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+                <FormField
+                  v-slot="{ componentField }"
+                  name="embeddingModel"
+                  :validate-on-blur="false"
+                >
+                  <FormItem>
+                    <FormLabel>{{ t('llm_config.model') }}</FormLabel>
+                    <FormControl
+                      ><Input
+                        v-bind="componentField"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        :placeholder="t('llm_config.embedding_model_placeholder')"
+                    /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+                <FormField
+                  v-slot="{ componentField }"
+                  name="embeddingApiKey"
+                  :validate-on-blur="false"
+                >
+                  <FormItem class="md:col-span-2">
+                    <FormLabel>{{ t('llm_config.api_key') }}</FormLabel>
+                    <FormControl
+                      ><Input
+                        v-bind="componentField"
+                        type="password"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        :placeholder="t('llm_config.keep_existing')"
+                    /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+                <FormField
+                  v-slot="{ componentField, value, handleChange }"
+                  name="embeddingDimensions"
+                  :validate-on-blur="false"
+                  class="md:col-span-2"
+                >
+                  <FormItem>
+                    <FormLabel>{{ t('llm_config.dimensions') }}</FormLabel>
+                    <FormControl>
+                      <Select
+                        v-if="supportedEmbeddingDimensions.length > 1"
+                        :model-value="String(value ?? '')"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        @update:model-value="(next) => handleChange(Number(next))"
+                      >
+                        <SelectTrigger class="w-full min-w-0">
+                          <SelectValue :placeholder="t('llm_config.dimensions_placeholder')" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem
+                            v-for="dim in supportedEmbeddingDimensions"
+                            :key="dim"
+                            :value="String(dim)"
+                          >
+                            {{ dim }}
+                            <span
+                              v-if="detectedEmbedding?.nativeDimensions === dim"
+                              class="ml-1 text-xs text-muted-foreground"
+                            >
+                              ({{ t('llm_config.dimensions_native') }})
+                            </span>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Input
+                        v-else
+                        v-bind="componentField"
+                        type="number"
+                        min="64"
+                        max="4000"
+                        step="1"
+                        class="w-full min-w-0"
+                        :disabled="saving || testing || !can('agent-config:update')"
+                        :placeholder="t('llm_config.dimensions_placeholder')"
+                      />
+                    </FormControl>
+                    <p class="text-xs text-muted-foreground">
+                      <template v-if="detectedEmbedding">
+                        {{
+                          t('llm_config.dimensions_detected', {
+                            native: detectedEmbedding.nativeDimensions,
+                            supported: supportedEmbeddingDimensions.join(' / '),
+                          })
+                        }}
+                      </template>
+                      <template v-else>
+                        {{ t('llm_config.dimensions_hint') }}
+                      </template>
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+              </div>
+            </div>
+            <FormDialogFooter>
+              <Button type="button" variant="ghost" :disabled="saving" @click="closeEditor">{{
+                t(can('agent-config:update') ? 'common.cancel' : 'common.close')
+              }}</Button>
+              <Button v-if="can('agent-config:update')" type="submit" :disabled="saving"
+                ><LoaderCircle v-if="saving" class="animate-spin" /><Save v-else />{{
+                  t('common.save')
+                }}</Button
               >
-                <LoaderCircle v-if="savingService === 'embedding'" class="size-4 animate-spin" />
-                <Save v-else class="size-4" />{{ t('common.save') }}
-              </Button>
-            </CardFooter>
-          </Card>
-        </form>
-      </div>
+            </FormDialogFooter>
+          </form>
+        </FormDialogContent>
+      </Dialog>
     </div>
     <div v-if="!loading" v-show="activeModule === 'tools'" class="flex min-h-0 flex-1 flex-col">
       <AgentToolsCard />

@@ -37,6 +37,8 @@ export const llmConfigurationResponseSchema: ApiSchema = dataEnvelope({
       required: [
         'baseUrl',
         'model',
+        'voice',
+        'cloning',
         'referenceAudioConfigured',
         'referenceTextConfigured',
         'referenceText',
@@ -45,6 +47,8 @@ export const llmConfigurationResponseSchema: ApiSchema = dataEnvelope({
       properties: {
         baseUrl: { type: 'string', nullable: true, format: 'uri' },
         model: { type: 'string' },
+        cloning: { type: 'boolean' },
+        voice: { type: 'string', nullable: true, maxLength: 128 },
         referenceAudioConfigured: { type: 'boolean' },
         referenceTextConfigured: { type: 'boolean' },
         referenceText: { type: 'string', nullable: true, maxLength: 1000 },
@@ -73,6 +77,16 @@ export const updateTtsConfigurationRequestSchema: ApiSchema = {
   properties: {
     ttsApiKey: { type: 'string', maxLength: 500 },
     ttsBaseUrl: { type: 'string', nullable: true, format: 'uri', maxLength: 500 },
+    ttsCloning: {
+      type: 'boolean',
+      description: '启用克隆并复用或替换参考音频。省略时仅在提交参考音频或逐字稿时启用。',
+    },
+    ttsVoice: {
+      type: 'string',
+      nullable: true,
+      maxLength: 128,
+      description: '音色 ID。留空且未启用克隆时由服务端决定音色。',
+    },
     ttsModel: { type: 'string', minLength: 1, maxLength: 160 },
     referenceAudio: {
       type: 'string',

@@ -3,7 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "dependencies": {
+    "comark": "0.9.1"
+  },
   "exports": {
+    "./speech-text": "./src/speech-text.js",
     "./approval": "./src/approval.js",
     ".": {
       "types": "./src/index.ts",

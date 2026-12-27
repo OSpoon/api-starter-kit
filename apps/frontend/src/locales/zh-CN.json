@@ -165,12 +165,24 @@
     "nl2sql_data_sources": "数据连接"
   },
   "llm_config": {
+    "configured": "已配置",
+    "unconfigured": "未配置",
+    "connection_error": "连接异常",
+    "configure": "配置",
+    "details": "查看详情",
+    "no_model": "尚未选择模型",
+    "default_endpoint": "默认服务地址",
+    "advanced": "高级参数",
+    "token_summary": "上下文 {context} · 最大输出 {output} tokens",
+    "asr_summary": "将语音输入转为文字",
+    "tts_summary": "朗读助手回复",
+    "dimension_summary": "向量维度 {count}",
     "chat_title": "对话模型",
     "chat_description": "固定使用 OpenAI Chat Completions 接口。填写模型名称和 API Key；使用兼容服务时填写 Base URL。高级参数通常保持默认；测试连接会产生 API 用量。",
     "asr_title": "语音转写（ASR）",
-    "asr_description": "用于 AI 助手语音输入的 OpenAI-compatible 音频转写服务。",
+    "asr_description": "将语音输入转成文字。免密服务可留空密钥。",
     "tts_title": "语音合成（TTS）",
-    "tts_description": "按需将阿哲的文字回复生成为语音。上传参考音频并填写准确逐字稿，全站固定使用这个克隆音色。",
+    "tts_description": "部分服务要求填写音色 ID。启用克隆后仅使用参考音频和逐字稿，关闭后仍保留已保存的音频。",
     "embedding_title": "Embedding 模型",
     "embedding_description": "用于知识库分块和语义检索。支持灵活配置向量维度（64–4000，超过 2000 自动使用 halfvec 索引）。切换模型或维度后需要重建知识库向量索引。",
     "dimensions_placeholder": "例如：1024",
@@ -260,7 +272,13 @@
     "dingtalk_card_template_id": "受控操作互动卡片模板 ID",
     "dingtalk_card_template_id_placeholder": "已发布的互动卡片模板 ID",
     "dingtalk_streaming_card_template_id": "流式回复互动卡片模板 ID",
-    "dingtalk_streaming_card_template_id_placeholder": "已发布的流式卡片模板 ID"
+    "dingtalk_streaming_card_template_id_placeholder": "已发布的流式卡片模板 ID",
+    "speech_key_hint": "免密服务可留空。更换服务地址时需重新填写密钥，留空将清除旧密钥。",
+    "clone": "声音克隆",
+    "voice_id": "音色 ID（可选）",
+    "preset_summary": "预设音色 · {voice}",
+    "voice_hint": "留空尝试使用服务端默认音色",
+    "default_voice": "服务端默认音色"
   },
   "agent_config": {
     "title": "助手配置",
@@ -595,7 +613,8 @@
       "unsupported": "当前浏览器不支持语音输入",
       "permission_denied": "无法访问麦克风，请检查浏览器权限",
       "too_large": "录音不能超过单次请求体上限 20 MB",
-      "transcribe_failed": "语音转写失败，请稍后重试"
+      "transcribe_failed": "语音转写失败，请稍后重试",
+      "time_limit": "录音已达 5 分钟上限，已取消。请分段录制。"
     },
     "pdf": {
       "attach": "添加图片或 PDF",
@@ -657,7 +676,8 @@
       "generating": "正在生成语音…",
       "failed": "语音生成失败。",
       "too_long": "回复超过 4096 个字符，暂不支持朗读。",
-      "player_label": "回复语音播放器"
+      "player_label": "回复语音播放器",
+      "cancel": "取消朗读"
     },
     "scroll_to_latest": "回到最新消息",
     "activities": {

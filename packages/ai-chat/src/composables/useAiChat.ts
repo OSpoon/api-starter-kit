@@ -1,6 +1,6 @@
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onScopeDispose, onMounted, ref, watch } from 'vue'
 import { hasRuntimeEmbedAuth } from '@api-starter-kit/api-client/api'
 import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { useSettingsStore } from '@api-starter-kit/api-client/stores/settings'
@@ -326,15 +326,30 @@ export function useAiChat() {
     )
   }
 
+  let transcription: AbortController | undefined
+  function cancelTranscription() {
+    transcription?.abort()
+    transcription = undefined
+    aiVoiceTranscribing.value = false
+  }
+  onScopeDispose(cancelTranscription)
+  watch(() => aiConversation.value?.id, cancelTranscription)
   async function handleAiVoiceSend(audio: Blob, fileName: string) {
+    cancelTranscription()
+    const controller = new AbortController()
+    transcription = controller
     aiVoiceTranscribing.value = true
     try {
-      const text = await transcribeAiChatAudio(auth.token, audio, fileName)
+      const text = await transcribeAiChatAudio(auth.token, audio, fileName, controller.signal)
+      if (controller.signal.aborted) return
+      transcription = undefined
       // Return to the normal composer as soon as ASR finishes. The LLM stream
       // has its own loading state and must not keep the transcription UI open.
       aiVoiceTranscribing.value = false
       await handleAiSend(text)
     } catch (error) {
+      if (controller.signal.aborted) return
+      transcription = undefined
       toast.error(error instanceof Error ? error.message : t('ai_chat.voice.transcribe_failed'))
       aiVoiceTranscribing.value = false
     }
@@ -448,5 +463,6 @@ export function useAiChat() {
     handleAiSend,
     handleAiSendAttachment,
     handleAiVoiceSend,
+    cancelTranscription,
   }
 }

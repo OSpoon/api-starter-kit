@@ -44,7 +44,10 @@ export default class LlmConfiguration extends BaseModel {
   declare ttsModel: string
 
   @column({ serializeAs: null })
-  declare ttsReferenceAudio: string | null
+  declare ttsVoice: string | null
+
+  @column()
+  declare ttsCloning: boolean
 
   @column({ serializeAs: null })
   declare ttsReferenceAudioExtension: string | null

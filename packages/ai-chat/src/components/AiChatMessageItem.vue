@@ -140,7 +140,8 @@ function getMessageContent(message: AiChatMessageItemData) {
 function getSpeechMarkdown(message: AiChatMessageItemData) {
   if (
     message.role !== 'assistant' ||
-    message.id === 'welcome' ||
+    !Number.isSafeInteger(Number(message.id)) ||
+    Number(message.id) <= 0 ||
     isMessageInProgress(message) ||
     hasAiChatAssistantFailure(message)
   ) {
@@ -196,7 +197,11 @@ async function requestSpeech() {
   speechLoading.value = true
   speechFailed.value = false
   try {
-    const audio = await generateAiChatSpeech(auth.token, speechContent.value, controller.signal)
+    const audio = await generateAiChatSpeech(
+      auth.token,
+      Number(props.message.id),
+      controller.signal
+    )
     if (!controller.signal.aborted) speechAudioUrl.value = URL.createObjectURL(audio)
   } catch {
     if (!controller.signal.aborted) speechFailed.value = true
@@ -381,10 +386,9 @@ function canRetryMessage(message: AiChatMessageItemData) {
             variant="ghost"
             size="icon-sm"
             class="text-muted-foreground"
-            :title="t('ai_chat.speech.read')"
-            :aria-label="t('ai_chat.speech.read')"
-            :disabled="speechLoading"
-            @click="requestSpeech"
+            :title="t(speechLoading ? 'ai_chat.speech.cancel' : 'ai_chat.speech.read')"
+            :aria-label="t(speechLoading ? 'ai_chat.speech.cancel' : 'ai_chat.speech.read')"
+            @click="speechLoading ? clearSpeech() : requestSpeech()"
           >
             <LoaderCircle v-if="speechLoading" class="size-3.5 animate-spin" />
             <Volume2 v-else class="size-3.5" />

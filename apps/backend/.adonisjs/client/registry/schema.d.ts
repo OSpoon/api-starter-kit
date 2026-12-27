@@ -731,12 +731,12 @@ export interface Registry {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/transcribe'
     types: {
-      body: {}
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat_speech').transcriptionValidator)>>
       paramsTuple: []
       params: {}
-      query: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat_speech').transcriptionValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'ai_chat_support.speech': {
@@ -935,12 +935,12 @@ export interface Registry {
     methods: ["POST"]
     pattern: '/api/v1/integrations/ai-chat/transcribe'
     types: {
-      body: {}
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat_speech').transcriptionValidator)>>
       paramsTuple: []
       params: {}
-      query: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat_speech').transcriptionValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'integrations.ai_chat.ai_chat_support.speech': {
@@ -1115,12 +1115,12 @@ export interface Registry {
     methods: ["POST"]
     pattern: '/api/v1/embed/ai-chat/transcribe'
     types: {
-      body: {}
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_chat_speech').transcriptionValidator)>>
       paramsTuple: []
       params: {}
-      query: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_chat_speech').transcriptionValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/support_controller').default['transcribe']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'embed.ai_chat.ai_chat_support.speech': {
