@@ -118,6 +118,8 @@ export class SQLValidationError extends Error {
   }
 }
 
+export class SQLSyntaxError extends SQLValidationError {}
+
 export type AnalyzeOptions = {
   dialect: Dialect
   businessSchema: string
@@ -148,7 +150,7 @@ export function analyzeReadOnlySql(sql: string, options: AnalyzeOptions): string
   try {
     ast = parser.astify(sql, { database }) as unknown as AstNode
   } catch {
-    throw new SQLValidationError('SQL 语法解析失败')
+    throw new SQLSyntaxError('SQL 语法解析失败')
   }
 
   const statements = Array.isArray(ast) ? ast : [ast]

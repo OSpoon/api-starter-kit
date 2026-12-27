@@ -65,6 +65,28 @@ describe('Workflow graph', () => {
     expect(saved.nodes[3]?.data).toEqual({ message: 'Failed: {{lastError}}' })
   })
 
+  it('spaces wide default cards without flattening branches or shifting a saved layout twice', () => {
+    const nodes: WorkflowNode[] = [
+      { id: 'start', type: 'start', position: { x: 0, y: 100 }, data: {} },
+      { id: 'source', type: 'condition', position: { x: 420, y: 100 }, data: {} },
+      { id: 'catalog', type: 'tool', position: { x: 840, y: 420 }, data: {} },
+      { id: 'repair', type: 'condition', position: { x: 1260, y: 100 }, data: {} },
+      { id: 'end', type: 'end', position: { x: 1680, y: 100 }, data: {} },
+    ]
+    const options = {
+      availableTools: [],
+      getRunStatus: () => null,
+      callbacks: { onChange: () => {}, onInspectTrace: () => {}, onExpandField: () => {} },
+    }
+    const positions = mapWorkflowNodesToFlow(nodes, options).map((n) => n.position)
+    expect(positions[1]).toEqual({ x: 640, y: 100 })
+    expect(positions[2]).toEqual({ x: 1280, y: 420 })
+    expect(positions[4]!.x - positions[3]!.x).toBe(640)
+    expect(nodes[1]?.position.x).toBe(420)
+    const saved = nodes.map((n, i) => ({ ...n, position: positions[i]! }))
+    expect(mapWorkflowNodesToFlow(saved, options).map((n) => n.position)).toEqual(positions)
+  })
+
   it('keeps a repair cycle within finite layout columns', () => {
     const nodes = [
       { id: 'start', position: { x: 0, y: 0 }, data: { nodeType: 'start' } },
@@ -77,7 +99,7 @@ describe('Workflow graph', () => {
       { id: 'c', source: 'query', target: 'retry' },
     ])
     expect(positions.size).toBe(3)
-    expect(Math.max(...[...positions.values()].map((position) => position.x))).toBeLessThan(1000)
+    expect(Math.max(...[...positions.values()].map((position) => position.x))).toBe(1160)
   })
   it('lays out merges after both branches and separates tall cards using measured dimensions', () => {
     const nodes = [

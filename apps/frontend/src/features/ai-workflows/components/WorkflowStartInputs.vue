@@ -88,7 +88,7 @@ function addField() {
         type="button"
         size="sm"
         variant="ghost"
-        class="h-7 px-1.5 text-xs"
+        class="h-9 px-1.5 text-xs"
         :disabled="locked"
         @click="addField"
       >
@@ -104,7 +104,7 @@ function addField() {
       class="space-y-2 rounded-md border bg-muted/20 p-2"
     >
       <div
-        class="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2"
+        class="grid min-w-0 grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2"
       >
         <FormField
           v-slot="{ componentField }"
@@ -116,7 +116,7 @@ function addField() {
             <FormControl
               ><Input
                 v-bind="componentField"
-                class="h-7 w-full min-w-0 font-mono text-xs"
+                class="h-9 w-full min-w-0 font-mono text-xs"
                 :disabled="locked"
             /></FormControl>
             <FormMessage class="text-[10px]" />
@@ -132,7 +132,7 @@ function addField() {
               t('ai_workflows.canvas.start_schema_label')
             }}</FormLabel>
             <FormControl
-              ><Input v-bind="componentField" class="h-7 w-full min-w-0 text-xs" :disabled="locked"
+              ><Input v-bind="componentField" class="h-9 w-full min-w-0 text-xs" :disabled="locked"
             /></FormControl>
             <FormMessage class="text-[10px]" />
           </FormItem>
@@ -146,7 +146,7 @@ function addField() {
             <FormLabel class="text-[11px]">{{ t('ai_workflows.canvas.input_type') }}</FormLabel>
             <Select v-bind="componentField" :disabled="locked">
               <FormControl
-                ><SelectTrigger class="h-7 w-full text-xs"><SelectValue /></SelectTrigger
+                ><SelectTrigger class="h-9 w-full min-w-0 text-xs"><SelectValue /></SelectTrigger
               ></FormControl>
               <SelectContent>
                 <SelectItem value="string">{{ t('ai_workflows.canvas.type_string') }}</SelectItem>
@@ -184,7 +184,7 @@ function addField() {
             <FormControl
               ><Input
                 v-bind="componentField"
-                class="h-7 w-full font-mono text-xs"
+                class="h-9 w-full font-mono text-xs"
                 :disabled="locked"
             /></FormControl>
             <FormMessage />

@@ -112,20 +112,20 @@ function removeRule(groupIndex: number, ruleIndex: number) {
               {{ t('ai_workflows.canvas.condition_and') }}
             </div>
             <div
-              class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2"
+              class="grid min-w-0 grid-cols-[minmax(0,1.35fr)_minmax(136px,0.9fr)_minmax(0,1fr)_auto] items-start gap-2"
             >
               <FormField
                 v-slot="{ componentField }"
                 :name="`groups[${groupIndex}][${ruleIndex}].variable`"
                 :validate-on-blur="false"
               >
-                <FormItem class="min-w-0 flex-1 gap-1">
+                <FormItem class="min-w-0 gap-1">
                   <FormLabel class="text-[11px]">{{
                     t('ai_workflows.canvas.condition_variable')
                   }}</FormLabel>
                   <Select v-bind="componentField" :disabled="locked">
                     <FormControl
-                      ><SelectTrigger class="h-8 w-full font-mono text-xs"
+                      ><SelectTrigger class="h-9 w-full min-w-0 font-mono text-xs"
                         ><SelectValue
                           :placeholder="
                             t('ai_workflows.canvas.condition_select_variable')
@@ -156,7 +156,8 @@ function removeRule(groupIndex: number, ruleIndex: number) {
                   }}</FormLabel>
                   <Select v-bind="componentField" :disabled="locked">
                     <FormControl
-                      ><SelectTrigger class="h-8 w-full text-xs"><SelectValue /></SelectTrigger
+                      ><SelectTrigger class="h-9 w-full min-w-0 text-xs"
+                        ><SelectValue /></SelectTrigger
                     ></FormControl>
                     <SelectContent
                       ><SelectItem
@@ -184,7 +185,7 @@ function removeRule(groupIndex: number, ruleIndex: number) {
                     ><Input
                       v-bind="componentField"
                       :disabled="locked"
-                      class="h-8 w-full font-mono text-xs"
+                      class="h-9 w-full font-mono text-xs"
                   /></FormControl>
                   <FormMessage class="text-[10px]" />
                 </FormItem>
@@ -207,7 +208,7 @@ function removeRule(groupIndex: number, ruleIndex: number) {
             type="button"
             size="sm"
             variant="ghost"
-            class="h-7 w-full text-xs"
+            class="h-9 w-full text-xs"
             :disabled="locked"
             @click="addRule(groupIndex)"
             ><Plus class="size-3" />{{ t('ai_workflows.canvas.condition_add_and') }}</Button
@@ -218,7 +219,7 @@ function removeRule(groupIndex: number, ruleIndex: number) {
         type="button"
         size="sm"
         variant="outline"
-        class="h-7 w-full text-xs"
+        class="h-9 w-full text-xs"
         :disabled="locked"
         @click="addGroup"
         ><Plus class="size-3" />{{ t('ai_workflows.canvas.condition_add_or') }}</Button
@@ -244,7 +245,7 @@ function removeRule(groupIndex: number, ruleIndex: number) {
       type="button"
       size="sm"
       variant="ghost"
-      class="h-7 w-full text-[11px] text-muted-foreground"
+      class="h-9 w-full text-[11px] text-muted-foreground"
       :disabled="locked || (advanced && !parsed)"
       @click="advanced = !advanced"
       >{{

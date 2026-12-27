@@ -331,7 +331,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
 
       <!-- LLM Node -->
       <template v-else-if="data.nodeType === 'llm'">
-        <div class="space-y-1">
+        <div class="min-w-0 space-y-1">
           <div class="flex items-center justify-between">
             <Label :for="`prompt-${id}`" class="text-xs text-muted-foreground">
               {{ t('ai_workflows.canvas.node_prompt') }}
@@ -378,7 +378,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
           <Input
             :id="`output-key-${id}`"
             :model-value="data.outputKey ?? ''"
-            class="h-8 font-mono text-xs"
+            class="h-9 font-mono text-xs"
             :placeholder="t('ai_workflows.canvas.node_output_key_placeholder')"
             @update:model-value="updateField('outputKey', String($event))"
           />
@@ -402,7 +402,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
             <Input
               :id="`model-${id}`"
               :model-value="data.model ?? ''"
-              class="h-7 font-mono text-xs"
+              class="h-9 font-mono text-xs"
               :placeholder="t('ai_workflows.canvas.llm_model_placeholder')"
               @update:model-value="updateField('model', String($event))"
             />
@@ -420,7 +420,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
               @update:model-value="updateField('systemPrompt', String($event))"
             />
           </div>
-          <div class="grid grid-cols-2 gap-1.5">
+          <div class="grid min-w-0 grid-cols-2 gap-2">
             <div class="space-y-1">
               <Label :for="`temp-${id}`" class="text-[11px] text-muted-foreground"
                 >Temperature</Label
@@ -432,7 +432,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
                 min="0"
                 max="2"
                 :model-value="data.temperature ?? ''"
-                class="h-7 font-mono text-xs"
+                class="h-9 font-mono text-xs"
                 placeholder="默认"
                 @update:model-value="updateField('temperature', String($event))"
               />
@@ -446,7 +446,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
                 :disabled="data.locked"
                 @update:model-value="updateField('responseFormat', $event as 'text' | 'json')"
               >
-                <SelectTrigger :id="`fmt-${id}`" class="h-7 w-full text-xs"
+                <SelectTrigger :id="`fmt-${id}`" class="h-9 w-full min-w-0 text-xs"
                   ><SelectValue
                 /></SelectTrigger>
                 <SelectContent>
@@ -473,7 +473,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
               @update:model-value="updateField('outputSchema', String($event))"
             />
           </div>
-          <div class="grid grid-cols-2 gap-1.5">
+          <div class="grid min-w-0 grid-cols-2 gap-2">
             <div class="space-y-1">
               <Label :for="`timeout-${id}`" class="text-[11px] text-muted-foreground">
                 {{ t('ai_workflows.canvas.timeout_ms') }}
@@ -482,7 +482,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
                 :id="`timeout-${id}`"
                 type="number"
                 :model-value="data.timeoutMs ?? ''"
-                class="h-7 font-mono text-xs"
+                class="h-9 font-mono text-xs"
                 placeholder="120000"
                 @update:model-value="updateField('timeoutMs', String($event))"
               />
@@ -497,7 +497,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
                 min="0"
                 max="3"
                 :model-value="data.retryCount ?? ''"
-                class="h-7 font-mono text-xs"
+                class="h-9 font-mono text-xs"
                 placeholder="0"
                 @update:model-value="updateField('retryCount', String($event))"
               />
@@ -517,7 +517,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
             :model-value="data.toolName ?? ''"
             @update:model-value="handleSelectTool(String($event))"
           >
-            <SelectTrigger :id="`tool-${id}`" class="h-8 w-full text-xs">
+            <SelectTrigger :id="`tool-${id}`" class="h-9 w-full min-w-0 text-xs">
               <span class="truncate">
                 {{
                   selectedToolMeta?.label || data.toolName || t('ai_workflows.canvas.select_tool')
@@ -544,7 +544,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
             v-else
             :id="`tool-${id}`"
             :model-value="data.toolName ?? ''"
-            class="h-8 font-mono text-xs"
+            class="h-9 font-mono text-xs"
             :placeholder="t('ai_workflows.canvas.node_tool_placeholder')"
             @update:model-value="updateField('toolName', String($event))"
           />
@@ -632,7 +632,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
                 :model-value="
                   parsedToolArgs[field.key] !== undefined ? String(parsedToolArgs[field.key]) : ''
                 "
-                class="h-7 font-mono text-xs"
+                class="h-9 font-mono text-xs"
                 :placeholder="field.description || '例如 5'"
                 @update:model-value="updateToolArg(field, String($event))"
               />
@@ -648,7 +648,10 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
                 "
                 @update:model-value="updateToolArg(field, String($event))"
               >
-                <SelectTrigger :id="`tool-arg-${id}-${field.key}`" class="h-7 text-xs">
+                <SelectTrigger
+                  :id="`tool-arg-${id}-${field.key}`"
+                  class="h-9 w-full min-w-0 text-xs"
+                >
                   <span>{{
                     parsedToolArgs[field.key] === true
                       ? 'true'
@@ -669,7 +672,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
                   :model-value="
                     parsedToolArgs[field.key] !== undefined ? String(parsedToolArgs[field.key]) : ''
                   "
-                  class="h-7 text-xs"
+                  class="h-9 text-xs"
                   :placeholder="field.description || '输入文本或点击下方变量'"
                   @update:model-value="updateToolArg(field, String($event))"
                 />
@@ -707,7 +710,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
             <Input
               :id="`tool-out-${id}`"
               :model-value="data.outputKey ?? ''"
-              class="h-7 font-mono text-xs"
+              class="h-9 font-mono text-xs"
               placeholder="可选"
               @update:model-value="updateField('outputKey', String($event))"
             />
@@ -722,7 +725,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
               min="1000"
               max="300000"
               :model-value="data.timeoutMs ?? ''"
-              class="h-7 font-mono text-xs"
+              class="h-9 font-mono text-xs"
               placeholder="60000"
               @update:model-value="updateField('timeoutMs', String($event))"
             />
@@ -737,7 +740,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
               min="0"
               max="3"
               :model-value="data.retryCount ?? ''"
-              class="h-7 font-mono text-xs"
+              class="h-9 font-mono text-xs"
               placeholder="0"
               @update:model-value="updateField('retryCount', String($event))"
             />
@@ -746,9 +749,9 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
       </template>
 
       <!-- Transform Node -->
-      <div v-else-if="data.nodeType === 'transform'" class="space-y-2">
-        <div class="grid grid-cols-2 gap-1.5">
-          <div class="space-y-1">
+      <div v-else-if="data.nodeType === 'transform'" class="min-w-0 space-y-2">
+        <div class="grid min-w-0 grid-cols-2 gap-2">
+          <div class="min-w-0 space-y-1">
             <Label :for="`transform-format-${id}`" class="text-[11px] text-muted-foreground">
               {{ t('ai_workflows.canvas.node_transform_format') }}
             </Label>
@@ -756,7 +759,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
               :model-value="data.outputFormat ?? 'text'"
               @update:model-value="updateField('outputFormat', $event === 'json' ? 'json' : 'text')"
             >
-              <SelectTrigger :id="`transform-format-${id}`" class="h-7 text-xs">
+              <SelectTrigger :id="`transform-format-${id}`" class="h-9 w-full min-w-0 text-xs">
                 <span>{{ (data.outputFormat ?? 'text') === 'json' ? 'JSON' : 'Text' }}</span>
               </SelectTrigger>
               <SelectContent>
@@ -765,21 +768,21 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
               </SelectContent>
             </Select>
           </div>
-          <div class="space-y-1">
+          <div class="min-w-0 space-y-1">
             <Label :for="`transform-out-${id}`" class="text-[11px] text-muted-foreground">
               {{ t('ai_workflows.canvas.node_output_key') }}
             </Label>
             <Input
               :id="`transform-out-${id}`"
               :model-value="data.outputKey ?? ''"
-              class="h-7 font-mono text-xs"
+              class="h-9 w-full min-w-0 font-mono text-xs"
               placeholder="mapped"
               @update:model-value="updateField('outputKey', String($event))"
             />
           </div>
         </div>
 
-        <div class="space-y-1">
+        <div class="min-w-0 space-y-1">
           <div class="flex items-center justify-between">
             <Label :for="`transform-tpl-${id}`" class="text-xs text-muted-foreground">
               {{ t('ai_workflows.canvas.node_transform_template') }}
@@ -805,7 +808,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
             "
             :wrap="data.outputFormat === 'json' ? 'off' : 'soft'"
             rows="3"
-            class="resize-none font-mono text-xs leading-relaxed"
+            class="w-full min-w-0 resize-none font-mono text-xs leading-relaxed"
             :placeholder="t('ai_workflows.canvas.node_transform_placeholder')"
             @update:model-value="updateField('template', String($event))"
           />
@@ -881,7 +884,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
           :id="`end-${id}`"
           :model-value="data.output ?? '{{lastOutput}}'"
           rows="2"
-          class="resize-none font-mono text-xs leading-relaxed"
+          class="w-full min-w-0 resize-none font-mono text-xs leading-relaxed"
           :placeholder="t('ai_workflows.canvas.node_output_placeholder')"
           @update:model-value="updateField('output', String($event))"
         />
@@ -907,7 +910,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
           :model-value="data.outputSource ?? 'text'"
           @update:model-value="updateField('outputSource', $event as 'text' | 'details')"
         >
-          <SelectTrigger :id="`${id}-output-source`" class="h-8 w-full text-xs">{{
+          <SelectTrigger :id="`${id}-output-source`" class="h-9 w-full min-w-0 text-xs">{{
             data.outputSource === 'details'
               ? t('ai_workflows.canvas.structured_result')
               : t('ai_workflows.canvas.text_result')
@@ -920,7 +923,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
           </SelectContent>
         </Select>
       </div>
-      <div v-if="data.nodeType === 'loop'" class="space-y-1.5">
+      <div v-if="data.nodeType === 'loop'" class="space-y-1.5 pr-12">
         <Label :for="`${id}-iterations`" class="text-xs">{{
           t('ai_workflows.canvas.max_iterations')
         }}</Label>
@@ -970,7 +973,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
     <!-- Condition Dual Handles (True / False) -->
     <template v-if="data.nodeType === 'condition' || data.nodeType === 'loop'">
       <span
-        class="pointer-events-none absolute top-[54%] right-3 -translate-y-1/2 text-[10px] font-medium text-emerald-600"
+        class="pointer-events-none absolute top-[54%] right-3 -translate-y-1/2 rounded bg-card px-0.5 text-[10px] font-medium text-emerald-600"
       >
         {{ t('ai_workflows.canvas.branch_true') }}
       </span>
@@ -983,7 +986,7 @@ function appendVariable(field: 'prompt' | 'output' | 'template', variable: strin
         class="!-right-1.5 !size-2.5 !border-2 !border-background !bg-emerald-600 transition-transform hover:!scale-125"
       />
       <span
-        class="pointer-events-none absolute top-[80%] right-3 -translate-y-1/2 text-[10px] font-medium text-rose-600"
+        class="pointer-events-none absolute top-[80%] right-3 -translate-y-1/2 rounded bg-card px-0.5 text-[10px] font-medium text-rose-600"
       >
         {{ t('ai_workflows.canvas.branch_false') }}
       </span>

@@ -8,7 +8,7 @@ import Permission from '#models/permission'
 import Role from '#models/role'
 import User from '#models/user'
 import { invalidateRuntime, resolveRuntime } from '#nl2sql/datasource/runtime'
-import { NL2SQL_WORKFLOW_CODE } from '#nl2sql/query/builtin_workflow'
+import { NL2SQL_WORKFLOW_CODE, nl2sqlWorkflowGraph } from '#nl2sql/query/builtin_workflow'
 import { executeNl2SqlQuery } from '#nl2sql/query/run_nl2sql_query'
 import { createNl2SqlWorkflowTools } from '#nl2sql/tools/workflow_tools'
 import { startWorkflowRun } from '#services/ai_workflow_runner_service'
@@ -64,6 +64,21 @@ test.group('Built-in NL2SQL workflow', (group) => {
     assert.isTrue(workflow.isBuiltin)
     assert.isNull(workflow.userId)
     assert.isNotNull(workflow.publishedGraph)
+    const nodeIds = new Set(nl2sqlWorkflowGraph.nodes.map((node) => node.id))
+    assert.isTrue(
+      nl2sqlWorkflowGraph.edges.every(
+        (edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target)
+      )
+    )
+    assert.deepEqual(
+      nl2sqlWorkflowGraph.edges
+        .filter((edge) => edge.source === 'execute')
+        .map((edge) => [edge.sourceHandle, edge.target]),
+      [
+        [undefined, 'end'],
+        ['error', 'attempt'],
+      ]
+    )
     const shown = await client.get(`/api/v1/system/ai-workflows/${workflow.id}`).loginAs(user)
     shown.assertStatus(200)
     assert.isTrue(shown.body().data.isBuiltin)
@@ -164,13 +179,15 @@ test.group('Built-in NL2SQL workflow', (group) => {
     const user = await actor(['nl2sql:query'])
     const ds = await source(user.id)
     const workflow = await AiWorkflow.findByOrFail('code', NL2SQL_WORKFLOW_CODE)
+    workflow.publishedGraph = nl2sqlWorkflowGraph
     const runtime = resolveRuntime(ds)
     runtime.schemaStore.search = async () => ['orders(id integer)']
     let queryCount = 0
     let alwaysFail = false
     runtime.executor.execute = async () => {
       queryCount++
-      if (queryCount === 1 || alwaysFail) throw new Error('row value secret must not leak')
+      if (queryCount === 1 || alwaysFail)
+        throw Object.assign(new Error('row value secret must not leak'), { code: '42703' })
       return {
         columns: ['id'],
         rows: [[1]],
@@ -234,15 +251,15 @@ test.group('Built-in NL2SQL workflow', (group) => {
       const run = await startWorkflowRun(
         workflow,
         user.id,
-        { question: '订单数量', dataSourceId: ds.id },
+        { question: '订单数量', dataSourceId: 0 },
         { usePublished: true }
       )
-      assert.equal(run.status, 'completed')
+      assert.equal(run.status, 'completed', run.error ?? '')
       const output = JSON.parse(run.output ?? '{}')
       assert.equal(output.dataSourceId, ds.id)
       assert.equal(output.attempts, 2)
       assert.equal(queryCount, 2)
-      assert.isTrue(prompts.some((prompt) => prompt.includes('只读查询执行失败')))
+      assert.isTrue(prompts.some((prompt) => prompt.includes('表或字段不存在')))
       assert.isFalse(prompts.some((prompt) => prompt.includes('row value secret')))
       alwaysFail = true
       queryCount = 0
@@ -265,6 +282,21 @@ test.group('Built-in NL2SQL workflow', (group) => {
       )
       assert.equal(cancelled.status, 'cancelled')
       assert.equal(queryCount, 3)
+
+      queryCount = 0
+      runtime.executor.execute = async () => {
+        queryCount++
+        throw Object.assign(new Error('connection secret'), { code: 'ECONNRESET' })
+      }
+      const disconnected = await startWorkflowRun(
+        workflow,
+        user.id,
+        { question: '订单数量', dataSourceId: ds.id },
+        { usePublished: true }
+      )
+      assert.equal(disconnected.status, 'failed')
+      assert.equal(queryCount, 1)
+      assert.notInclude(disconnected.error ?? '', 'connection secret')
     } finally {
       globalThis.fetch = originalFetch
       invalidateRuntime(ds.id)
