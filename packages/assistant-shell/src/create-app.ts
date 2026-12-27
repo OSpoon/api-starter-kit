@@ -1,3 +1,4 @@
+import { sendClientDiagnostic } from '@api-starter-kit/api-client/api'
 import { installUnauthorizedSessionHandler } from '@api-starter-kit/api-client/auth-session'
 import { installGlobalErrorMonitoring } from '@api-starter-kit/api-client/error-monitoring'
 import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
@@ -24,7 +25,9 @@ export interface CreateAssistantAppOptions {
 export async function createAssistantApp(options: CreateAssistantAppOptions) {
   const { rootComponent, i18n, loadLocaleMessages, accountViews } = options
   const app = createApp(rootComponent)
-  installGlobalErrorMonitoring(app)
+  installGlobalErrorMonitoring(app, (report) =>
+    sendClientDiagnostic(report, 'assistant', useAuthStore().token)
+  )
   const pinia = createPinia()
   const router = createAssistantRouter(accountViews)
 

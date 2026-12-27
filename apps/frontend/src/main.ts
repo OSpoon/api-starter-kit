@@ -1,5 +1,6 @@
 import './assets/main.css'
 
+import { sendClientDiagnostic } from '@api-starter-kit/api-client/api'
 import { installUnauthorizedSessionHandler } from '@api-starter-kit/api-client/auth-session'
 import { installGlobalErrorMonitoring } from '@api-starter-kit/api-client/error-monitoring'
 import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
@@ -12,7 +13,9 @@ import i18n, { loadLocaleMessages } from './i18n'
 import router from './router'
 
 const app = createApp(App)
-installGlobalErrorMonitoring(app)
+installGlobalErrorMonitoring(app, (report) =>
+  sendClientDiagnostic(report, 'management', useAuthStore().token)
+)
 
 // Create and explicitly activate Pinia before installing the router.
 // The router's beforeEach guard calls useAuthStore() during initial

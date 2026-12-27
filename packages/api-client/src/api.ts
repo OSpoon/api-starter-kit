@@ -1,3 +1,4 @@
+import type { ClientErrorReport } from './error-monitoring'
 const BUILD_API_BASE_URL = import.meta.env.VITE_API_URL ?? ''
 let runtimeApiBaseUrl: string | null = null
 let runtimeEmbedAuth: { apiKey: string; sessionId: string } | null = null
@@ -10,9 +11,14 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
-    public readonly code?: string
+    public readonly code?: string,
+    traceId?: string | null
   ) {
-    super(message)
+    super(
+      status >= 500 && traceId && /^[\w.:/-]{1,120}$/.test(traceId)
+        ? message + ' [traceId: ' + traceId + ']'
+        : message
+    )
     this.name = 'ApiError'
   }
 }
@@ -139,7 +145,8 @@ export async function apiFetchRaw(
     throw new ApiError(
       extractApiErrorMessage(payload, fallbackErrorMessage ?? 'Request failed'),
       response.status,
-      extractApiErrorCode(payload)
+      extractApiErrorCode(payload),
+      response.headers.get('x-trace-id')
     )
   }
 
@@ -150,4 +157,45 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}) 
   const response = await apiFetchRaw(path, { ...options, accept: 'application/json' })
   const payload = response.status === 204 ? null : await response.json().catch(() => null)
   return payload as T
+}
+
+export function sendClientDiagnostic(
+  report: ClientErrorReport,
+  client: 'management' | 'assistant',
+  token: string | null
+) {
+  if (!token || hasRuntimeEmbedAuth()) return
+  const name = report.source === 'resource' ? report.info : report.name
+  const kind =
+    name &&
+    [
+      'Error',
+      'TypeError',
+      'SyntaxError',
+      'ReferenceError',
+      'RangeError',
+      'ChunkLoadError',
+      'SCRIPT',
+      'LINK',
+      'IMG',
+    ].includes(name)
+      ? name
+      : 'Other'
+  const line = Number(
+    report.source === 'window.error' ? report.info : report.stack?.match(/:(\d+):\d+\)?$/m)?.[1]
+  )
+  // A telemetry failure must never trigger the session-expired handler.
+  void fetch(apiUrl('/api/v1/system/logs/client-errors'), {
+    method: 'POST',
+    credentials: 'omit',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({
+      source: report.source,
+      client,
+      kind,
+      line: Number.isInteger(line) && line > 0 && line <= 10000000 ? line : undefined,
+    }),
+  }).catch(() => undefined)
 }

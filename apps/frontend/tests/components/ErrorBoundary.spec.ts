@@ -1,8 +1,9 @@
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { sendClientDiagnostic } from '@api-starter-kit/api-client/api'
 import ErrorBoundary from '@/components/common/ErrorBoundary.vue'
 import {
   type ClientErrorReport,
@@ -35,7 +36,30 @@ const BrokenChild = defineComponent({
 
 describe('ErrorBoundary', () => {
   afterEach(() => {
+    vi.unstubAllGlobals()
     setClientErrorReporter(null)
+  })
+
+  it('only sends bounded diagnostic fields for authenticated clients', () => {
+    const request = vi.fn().mockResolvedValue({})
+    vi.stubGlobal('fetch', request)
+    const report: ClientErrorReport = {
+      source: 'vue',
+      name: 'TypeError',
+      message: 'private',
+      pathname: '/private',
+      stack: 'at private:42:12',
+      timestamp: 'today',
+    }
+    sendClientDiagnostic(report, 'management', null)
+    expect(request).not.toHaveBeenCalled()
+    sendClientDiagnostic(report, 'management', 'test')
+    expect(JSON.parse(request.mock.calls[0]![1].body)).toEqual({
+      source: 'vue',
+      kind: 'TypeError',
+      client: 'management',
+      line: 42,
+    })
   })
 
   it('renders slot content when no error occurs', () => {

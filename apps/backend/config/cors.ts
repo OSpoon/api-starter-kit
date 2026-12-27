@@ -42,7 +42,7 @@ const corsConfig = defineConfig({
   /**
    * Response headers exposed to the browser.
    */
-  exposeHeaders: [],
+  exposeHeaders: ['x-request-id', 'x-trace-id'],
 
   /**
    * Allow cookies/authorization headers on cross-origin requests.

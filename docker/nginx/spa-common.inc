@@ -1,3 +1,4 @@
+access_log /dev/stdout safe_access;
 root /usr/share/nginx/html;
 index index.html;
 client_max_body_size 10m;

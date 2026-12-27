@@ -83,7 +83,8 @@ export async function unwrapTuyau<T>(request: Promise<T>): Promise<T> {
       throw new ApiError(
         extractApiErrorMessage(payload, error.message || 'Request failed'),
         error.status ?? 500,
-        extractApiErrorCode(payload)
+        extractApiErrorCode(payload),
+        error.rawResponse?.headers.get('x-trace-id')
       )
     }
     throw error

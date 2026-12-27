@@ -998,9 +998,9 @@
     "load_error": "Server status is temporarily unavailable. Try again shortly."
   },
   "backend_logs": {
-    "title": "Live logs",
+    "title": "Backend logs",
     "terminal_source": "API container",
-    "description": "View logs from the API container in real time. Starts with the latest 200 lines and keeps up to 500 lines in the page.",
+    "description": "Stream API logs or search across files by service, keyword and level. Continue past empty pages.",
     "status_connecting": "Connecting",
     "status_connected": "Live",
     "status_disconnected": "Stopped",
@@ -1016,7 +1016,10 @@
     "log_output": "Backend log output",
     "empty": "Waiting for logs…",
     "no_matches": "No matching logs",
-    "stream_error": "The live log stream is unavailable."
+    "stream_error": "The live log stream is unavailable.",
+    "service": "History service",
+    "history": "History",
+    "older": "Older"
   },
   "api_keys": {
     "title": "API Access",

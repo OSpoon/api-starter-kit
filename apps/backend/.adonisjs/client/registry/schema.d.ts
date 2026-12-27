@@ -343,6 +343,30 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/system_status/system_status_controller').default['aiOverview']>>>
     }
   }
+  'backend_logs.client_error': {
+    methods: ["POST"]
+    pattern: '/api/v1/system/logs/client-errors'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/backend_logs').clientErrorBody)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/backend_logs').clientErrorBody)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/backend_logs/backend_logs_controller').default['clientError']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/backend_logs/backend_logs_controller').default['clientError']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'backend_logs.history': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/system/logs/history'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/backend_logs').historyQuery)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/backend_logs/backend_logs_controller').default['history']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/backend_logs/backend_logs_controller').default['history']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'backend_logs.live': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/system/logs/live'

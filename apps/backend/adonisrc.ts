@@ -111,6 +111,7 @@ export default defineConfig({
   |
   */
   metaFiles: [
+    { pattern: 'log-transport.mjs', reloadServer: false },
     {
       pattern: 'docker-entrypoint.js',
       reloadServer: false,

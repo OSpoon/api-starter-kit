@@ -44,6 +44,7 @@ const responseLimitBytes = 96 * 1024
 const maxReadBytes = 2 * 1024 * 1024
 const timeoutMs = 30_000
 const excludedPaths = [
+  '/api/v1/system/logs/',
   '/api/v1/auth/',
   '/api/v1/integrations/',
   '/api/v1/embed/',

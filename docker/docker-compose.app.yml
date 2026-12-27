@@ -27,6 +27,7 @@ services:
     volumes:
       - ${PI_AGENT_DIR:-./apps/backend/config/pi}:/data/pi:rw
       - assistant-skills:/data/pi/skills
+      - backend-logs:/app/log/backend
       - media-images:/app/storage/media
     ports:
       - '${DOCKER_BIND_ADDRESS:-127.0.0.1}:${BACKEND_PORT:-13333}:13333'
@@ -59,6 +60,7 @@ services:
     volumes:
       - ${PI_AGENT_DIR:-./apps/backend/config/pi}:/data/pi:rw
       - assistant-skills:/data/pi/skills
+      - backend-logs:/app/log/backend
     restart: unless-stopped
     logging: *default-logging
     deploy:
@@ -104,5 +106,6 @@ services:
         condition: service_healthy
 
 volumes:
+  backend-logs:
   assistant-skills:
   media-images:

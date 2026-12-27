@@ -63,6 +63,8 @@ export interface ApiDefinition {
     aiOverview: typeof routes['system_status.ai_overview']
   }
   backendLogs: {
+    clientError: typeof routes['backend_logs.client_error']
+    history: typeof routes['backend_logs.history']
     live: typeof routes['backend_logs.live']
   }
   users: {

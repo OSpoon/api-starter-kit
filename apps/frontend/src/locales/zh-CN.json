@@ -998,9 +998,9 @@
     "load_error": "服务器状态暂时无法获取，请稍后重试。"
   },
   "backend_logs": {
-    "title": "实时日志",
+    "title": "后端日志",
     "terminal_source": "API 容器输出",
-    "description": "实时查看当前 API 容器日志，初始回放最近 200 行，页面最多保留 500 行。",
+    "description": "实时查看 API 或按服务、关键词和级别跨文件搜索历史，空页可继续向前翻阅。",
     "status_connecting": "正在连接",
     "status_connected": "实时连接中",
     "status_disconnected": "已停止",
@@ -1016,7 +1016,10 @@
     "log_output": "后端日志输出",
     "empty": "等待日志输出…",
     "no_matches": "没有匹配的日志",
-    "stream_error": "实时日志流不可用。"
+    "stream_error": "实时日志流不可用。",
+    "service": "历史服务",
+    "history": "查看历史",
+    "older": "更早"
   },
   "api_keys": {
     "title": "API 密钥",

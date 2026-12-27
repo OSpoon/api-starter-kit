@@ -285,11 +285,16 @@ test.group('AI chat SSE adapter', () => {
       assistantMessage('磁盘 可用空间 72 GiB。'),
     ]
     const output: AiAgentTurnEvent[] = []
-
+    let tokens = 0
     for await (const event of streamAiAgentTurnEvents(
       createFakeEventRun(events),
       new AbortController().signal,
-      { streamText: true }
+      {
+        streamText: true,
+        onFirstToken: () => {
+          tokens++
+        },
+      }
     )) {
       output.push(event)
     }
@@ -303,6 +308,7 @@ test.group('AI chat SSE adapter', () => {
         .map((event) => event.value),
       ['磁盘 ', '可用空间 72 GiB。']
     )
+    assert.equal(tokens, 1)
     assert.isBelow(
       output.findIndex((event) => event.source === 'message_delta'),
       output.findIndex((event) => event.source === 'message_end')

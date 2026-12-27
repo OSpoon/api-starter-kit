@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import logger from '@adonisjs/core/services/logger'
 import {
   Annotation,
   Command,
@@ -1021,6 +1022,15 @@ async function executeWorkflowRun(
       run.status = 'cancelled'
       run.error = '工作流已被手动中止'
     } else {
+      logger.error(
+        {
+          err: error,
+          workflowId: run.workflowId,
+          workflowRunId: run.id,
+          nodeId: run.currentNodeId,
+        },
+        'Workflow failed'
+      )
       run.status = 'failed'
       run.error = redactAiAgentSensitiveText(
         error instanceof Error ? error.message : '工作流执行失败'

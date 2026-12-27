@@ -1,7 +1,7 @@
 import type { App } from 'vue'
 
 export interface ClientErrorReport {
-  source: 'vue' | 'error-boundary' | 'window.error' | 'unhandledrejection'
+  source: 'vue' | 'error-boundary' | 'window.error' | 'unhandledrejection' | 'resource'
   message: string
   name?: string
   stack?: string
@@ -13,6 +13,7 @@ export interface ClientErrorReport {
 const MAX_REPORTS_PER_WINDOW = 10
 const WINDOW_MS = 60_000
 let reportTimestamps: number[] = []
+let sendDiagnostic: ((report: ClientErrorReport) => void) | undefined
 let customReporter: ((report: ClientErrorReport) => void) | null = null
 
 export function setClientErrorReporter(reporter: ((report: ClientErrorReport) => void) | null) {
@@ -82,7 +83,13 @@ export function reportClientError(
   console.error(`[ClientError:${source}]`, report.message, error)
 
   const endpoint = getReportEndpoint()
-  if (!endpoint || typeof window === 'undefined') {
+  if (typeof window === 'undefined') return
+  if (!endpoint) {
+    try {
+      sendDiagnostic?.(report)
+    } catch {
+      /* An unavailable session must not cause another report. */
+    }
     return
   }
 
@@ -105,7 +112,11 @@ export function reportClientError(
   }
 }
 
-export function installGlobalErrorMonitoring(app: App) {
+export function installGlobalErrorMonitoring(
+  app: App,
+  diagnostic?: (report: ClientErrorReport) => void
+) {
+  sendDiagnostic = diagnostic
   app.config.errorHandler = (err, _instance, info) => {
     reportClientError(err, 'vue', info)
   }
@@ -115,17 +126,23 @@ export function installGlobalErrorMonitoring(app: App) {
   }
 
   const onWindowError = (event: ErrorEvent) => {
-    reportClientError(event.error ?? event.message, 'window.error')
+    if (event.target instanceof Element) {
+      if (['SCRIPT', 'LINK', 'IMG'].includes(event.target.tagName))
+        reportClientError('Resource unavailable', 'resource', event.target.tagName)
+      return
+    }
+    reportClientError(event.error ?? event.message, 'window.error', String(event.lineno))
   }
   const onUnhandledRejection = (event: PromiseRejectionEvent) => {
     reportClientError(event.reason, 'unhandledrejection')
   }
 
-  window.addEventListener('error', onWindowError)
+  window.addEventListener('error', onWindowError, true)
   window.addEventListener('unhandledrejection', onUnhandledRejection)
 
   return () => {
-    window.removeEventListener('error', onWindowError)
+    sendDiagnostic = undefined
+    window.removeEventListener('error', onWindowError, true)
     window.removeEventListener('unhandledrejection', onUnhandledRejection)
   }
 }

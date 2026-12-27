@@ -89,6 +89,12 @@ export function registerCoreSystemRoutes() {
         .get('ai-overview', [SystemStatusController, 'aiOverview'])
         .use(middleware.permission(['system-status:read']))
       router
+        .post('logs/client-errors', [BackendLogsController, 'clientError'])
+        .use(middleware.throttle({ max: 10, windowSeconds: 60, key: 'user' }))
+      router
+        .get('logs/history', [BackendLogsController, 'history'])
+        .use(middleware.permission(['backend-logs:read']))
+      router
         .get('logs/live', [BackendLogsController, 'live'])
         .use(middleware.permission(['backend-logs:read']))
       router.get('users', [UsersController, 'index']).use(middleware.permission(['users:read']))

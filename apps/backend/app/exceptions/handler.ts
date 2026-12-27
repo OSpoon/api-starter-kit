@@ -1,6 +1,7 @@
 import { ExceptionHandler, type HttpContext } from '@adonisjs/core/http'
 
 import { recordHttpErrorMetric } from '#services/metrics_registry'
+import { getRequestCorrelation } from '#support/request_correlation'
 
 /**
  * Maps known AdonisJS / application error codes to stable machine-readable
@@ -84,7 +85,6 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     const status = exception.status ?? 500
     if (status >= 500) {
       recordHttpErrorMetric('E_INTERNAL_ERROR', 500)
-      await this.report(error, ctx)
       return ctx.response.status(500).send({
         code: 'E_INTERNAL_ERROR',
         message: 'Internal server error',
@@ -101,6 +101,18 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * @note You should not attempt to send a response from this method.
    */
   async report(error: unknown, ctx: HttpContext) {
-    return super.report(error, ctx)
+    const exception = error as { code?: string; status?: number } | null
+    const mapped = exception?.code ? ERROR_CODE_MAP[exception.code] : undefined
+    if ((mapped?.status ?? exception?.status ?? 500) >= 500) {
+      ctx.logger.error(
+        {
+          ...getRequestCorrelation(ctx),
+          err: error,
+          route: ctx.route?.pattern,
+          method: ctx.request.method(),
+        },
+        'HTTP request failed'
+      )
+    }
   }
 }
