@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 
 import type { HttpContext } from '@adonisjs/core/http'
@@ -8,6 +9,8 @@ export type RequestCorrelation = {
   agentRunId?: string
 }
 
+export const logContext = new AsyncLocalStorage<RequestCorrelation & { automationRunId?: number }>()
+
 const correlations = new WeakMap<HttpContext, RequestCorrelation>()
 
 export function setRequestCorrelation(ctx: HttpContext, correlation: RequestCorrelation) {
@@ -15,7 +18,9 @@ export function setRequestCorrelation(ctx: HttpContext, correlation: RequestCorr
 }
 
 export function setAgentRunId(ctx: HttpContext, agentRunId: string) {
-  correlations.set(ctx, { ...getRequestCorrelation(ctx), agentRunId })
+  const correlation = getRequestCorrelation(ctx)
+  correlation.agentRunId = agentRunId
+  correlations.set(ctx, correlation)
 }
 
 export function getRequestCorrelation(ctx: HttpContext): RequestCorrelation {

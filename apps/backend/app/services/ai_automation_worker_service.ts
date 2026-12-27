@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 
+import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 
@@ -15,6 +17,7 @@ import { deliverAiAutomationRun } from '#services/ai_automation_delivery_service
 import { getNextAiAutomationRunAt } from '#services/ai_automation_schedule'
 import { automationRunConversationTitle } from '#services/ai_automation_service'
 import { startWorkflowRun } from '#services/ai_workflow_runner_service'
+import { logContext } from '#support/request_correlation'
 
 const heartbeatIntervalMs = 30_000
 const staleHeartbeatMs = 120_000
@@ -155,6 +158,18 @@ async function finishRun(
     error,
   })
   await run.save()
+  const delivery = run.deliveryResults.webhook?.status
+  const level = status === 'failed' || delivery === 'failed' ? 'warn' : 'info'
+  logger[level](
+    {
+      automationId: automation.id,
+      automationRunId: run.id,
+      status,
+      delivery,
+      durationMs: run.startedAt ? completedAt.toMillis() - run.startedAt.toMillis() : undefined,
+    },
+    'Automation finished'
+  )
 }
 
 async function deliverStaleRunFailure(runId: number) {
@@ -218,6 +233,7 @@ async function executeQueuedRun(runId: number) {
         wfRun.error ?? (failed ? '工作流执行失败' : null)
       )
     } catch (error) {
+      logger.error({ err: error, automationRunId: runId }, 'Automation execution failed')
       await finishRun(run, automation, 'failed', '', getSafeAiErrorMessage(error))
     } finally {
       clearTimeout(timeout)
@@ -267,6 +283,7 @@ async function executeQueuedRun(runId: number) {
       failed ? 'Agent 执行失败，请查看运行内容。' : null
     )
   } catch (error) {
+    logger.error({ err: error, automationRunId: runId }, 'Automation execution failed')
     await finishRun(run, automation, 'failed', '', getSafeAiErrorMessage(error))
   } finally {
     clearTimeout(timeout)
@@ -284,11 +301,18 @@ export async function runAiAutomationWorker() {
   try {
     while (!stopping) {
       const staleRunId = await recoverStaleRun()
-      if (staleRunId) await deliverStaleRunFailure(staleRunId)
+      if (staleRunId) {
+        logger.warn({ automationRunId: staleRunId }, 'Automation heartbeat expired')
+        await deliverStaleRunFailure(staleRunId)
+      }
       await enqueueDueAutomations()
       const runId = await claimQueuedRun()
-      if (runId) await executeQueuedRun(runId)
-      else await sleep(1_000)
+      if (runId) {
+        const traceId = randomUUID()
+        await logContext.run({ traceId, requestId: traceId, automationRunId: runId }, () =>
+          executeQueuedRun(runId)
+        )
+      } else await sleep(1_000)
     }
   } finally {
     process.off('SIGINT', stop)

@@ -1,16 +1,21 @@
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { unlink } from 'node:fs/promises'
+import { join } from 'node:path'
 
 import { Bouncer } from '@adonisjs/bouncer'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
+import openapi from '@foadonis/openapi/services/main'
 import { test } from '@japa/runner'
 
 import { access } from '#abilities/main'
+import { logRoot } from '#config/logger'
 import AuditLog from '#models/audit_log'
 import Permission from '#models/permission'
 import Role from '#models/role'
 import User from '#models/user'
 import { generateInitialPassword } from '#security/user_credentials'
+import { redactLog, safeLogError } from '#support/log_redaction'
 
 test.group('rbac', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
@@ -197,6 +202,84 @@ test.group('rbac', (group) => {
     assert.isFalse(await deniedBouncer.allows('access', 'backend-logs:read'))
     const token = await User.accessTokens.create(deniedUser)
 
+    const path = '/api/v1/system/logs/history'
+    const readerToken = await User.accessTokens.create(reader)
+    const auth = readerToken.value!.release()
+    const reportPath = '/api/v1/system/logs/client-errors'
+    const event = { source: 'vue', kind: 'TypeError', client: 'management', line: 42 } as const
+    const unauthenticated = await client.post(reportPath).json(event)
+    unauthenticated.assertStatus(401)
+    const reported = await client.post(reportPath).bearerToken(auth).json(event)
+    reported.assertStatus(200)
+    const rejected = await client
+      .post(reportPath)
+      .bearerToken(auth)
+      .json({ ...event, line: -1 })
+    rejected.assertStatus(422)
+    const deniedToken = await User.accessTokens.create(deniedUser)
+    const denied = await client
+      .get(path)
+      .qs({ service: 'api' })
+      .bearerToken(deniedToken.value!.release())
+    denied.assertStatus(403)
+    const invalid = await client.get(path + '?service=../api').bearerToken(auth)
+    invalid.assertStatus(422)
+    const traversal = await client
+      .get(path)
+      .qs({ service: 'api', cursor: '../secret' })
+      .bearerToken(auth)
+    traversal.assertStatus(422)
+    const dir = join(logRoot, 'automation')
+    await mkdir(dir, { recursive: true })
+    const file = join(dir, 'backend.2099-01-01.1.log')
+    const older = join(dir, 'backend.2098-12-31.1.log')
+    try {
+      await writeFile(older, '{"level":50,"msg":"Example"}\n{"level":30,"msg":"Example"}\n')
+      await writeFile(file, Array.from({ length: 501 }, (_, i) => '记录' + i + '\n').join(''))
+      const first = await client
+        .get(path)
+        .header('x-trace-id', 'log-reader-test')
+        .qs({ service: 'automation' })
+        .bearerToken(auth)
+      first.assertStatus(200)
+      first.assertHeader('x-trace-id', 'log-reader-test')
+      assert.lengthOf(first.body().data.items, 500)
+      const second = await client
+        .get(path)
+        .qs({ service: 'automation', cursor: first.body().data.meta.nextCursor })
+        .bearerToken(auth)
+      assert.deepEqual(second.body().data.items, [
+        '{"level":50,"msg":"Example"}',
+        '{"level":30,"msg":"Example"}',
+        '记录0',
+      ])
+      const search = await client
+        .get(path)
+        .qs({ service: 'automation', keyword: 'example', levels: 'error' })
+        .bearerToken(auth)
+      assert.deepEqual(search.body().data.items, ['{"level":50,"msg":"Example"}'])
+    } finally {
+      await rm(older, { force: true })
+      await rm(file, { force: true })
+    }
+    const document = await openapi.buildDocument()
+    const report = document.paths[reportPath]?.post
+    assert.include(JSON.stringify(report?.requestBody), 'source')
+    assert.include(JSON.stringify(report?.responses), '429')
+    assert.include(JSON.stringify(report?.security), 'bearerAuth')
+    const operation = document.paths[path]?.get
+    assert.include(JSON.stringify(operation?.parameters), 'cursor')
+    assert.include(JSON.stringify(operation?.security), 'bearerAuth')
+    assert.include(JSON.stringify(operation?.responses), 'nextCursor')
+    assert.notInclude(
+      JSON.stringify(
+        redactLog({
+          event: { data: [{ credentials: { token: 'hidden' } }, { args: { api_key: 'hidden' } }] },
+        })
+      ),
+      'hidden'
+    )
+    assert.notInclude(JSON.stringify(safeLogError(new Error('private SQL'))), 'private SQL')
     const response = await client
       .get('/api/v1/system/logs/live')
       .bearerToken(token.value!.release())

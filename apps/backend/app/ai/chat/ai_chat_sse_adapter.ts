@@ -329,6 +329,7 @@ export async function* streamAiAgentTurnEvents(
   session: StreamSession,
   signal: AbortSignal,
   options: {
+    onFirstToken?: () => void
     streamText?: boolean
     captureModelText?: boolean
     streamTextAfterToolExecution?: boolean
@@ -341,6 +342,7 @@ export async function* streamAiAgentTurnEvents(
   const toolDisplayNames = new Map<string, string>()
   const toolInputs = new Map<string, unknown>()
   const pendingConfirmations = new Map<string, AiAgentConfirmationSummary>()
+  let firstToken = true
   let assistantTextBuffer = ''
   let assistantTextDeltas: string[] = []
   let toolCallStarted = false
@@ -388,6 +390,7 @@ export async function* streamAiAgentTurnEvents(
       continue
     }
     if (event.type === 'message_start' && event.role === 'assistant') {
+      firstToken = true
       assistantTextBuffer = ''
       assistantTextDeltas = []
       toolCallStarted = false
@@ -402,6 +405,14 @@ export async function* streamAiAgentTurnEvents(
         if (delta) yield { source: 'model_text_delta', value: delta }
       }
       continue
+    }
+    if (
+      firstToken &&
+      (event.type === 'text_delta' || event.type === 'thinking_delta') &&
+      event.delta
+    ) {
+      firstToken = false
+      options.onFirstToken?.()
     }
     if (event.type === 'thinking_delta') {
       if (event.delta) {

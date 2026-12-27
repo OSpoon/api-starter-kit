@@ -96,6 +96,10 @@ export async function runAiChatAssistantTurn(input: {
   const captureModelText = input.enabledToolNames?.length !== 0
   let pendingConfirmation = false
   let queuedUserMessage = false
+  let firstTokenMs: number | undefined
+  const onFirstToken = () => {
+    if (activeModelResponse) firstTokenMs = Date.now() - activeModelResponse.startedAt
+  }
   let modelResponseIndex = 0
   let activeModelResponse: { callId: string; startedAt: number } | undefined
   const pendingModelText = new Map<string, string>()
@@ -157,6 +161,7 @@ export async function runAiChatAssistantTurn(input: {
         conversationId: conversation.id,
         ...(agentRunId ? { agentRunId } : {}),
         phase,
+        ...(phase === 'model_response' ? { modelCall: modelResponseIndex, firstTokenMs } : {}),
         state,
         ...(durationMs !== undefined ? { durationMs } : {}),
         ...(outcome ? { outcome } : {}),
@@ -196,6 +201,7 @@ export async function runAiChatAssistantTurn(input: {
       })
       retryPending = false
     }
+    firstTokenMs = undefined
     modelResponseIndex += 1
     usage.modelCalls += 1
     activeModelResponse = {
@@ -436,6 +442,16 @@ export async function runAiChatAssistantTurn(input: {
     }
     const showRetry = async (event: Extract<AiAgentTurnEvent, { source: 'retry' }>) => {
       retryPending = true
+      logger.warn(
+        {
+          conversationId: conversation.id,
+          agentRunId,
+          attempt: event.attempt,
+          maxAttempts: event.maxAttempts,
+          delayMs: event.delayMs,
+        },
+        'AI model retry scheduled'
+      )
       const message = `模型暂时不可用，${Math.ceil(event.delayMs / 1000)} 秒后重试（${event.attempt}/${event.maxAttempts}）`
       if (isChannelTurn) await emit('channel_progress', { content: message })
       await emit('agent_status', {
@@ -451,8 +467,9 @@ export async function runAiChatAssistantTurn(input: {
       run.session,
       input.signal,
       input.enabledToolNames?.length === 0
-        ? { streamText: true, turn: runtimeTurn }
+        ? { onFirstToken, streamText: true, turn: runtimeTurn }
         : {
+            onFirstToken,
             captureModelText: true,
             streamTextAfterToolExecution: true,
             hasPriorToolExecution: input.hasPriorToolExecution,
@@ -723,6 +740,7 @@ export async function runAiChatAssistantTurn(input: {
       sessionRun = finalizer
       aiFailureStage = 'final_response_stream'
       for await (const event of streamAiAgentTurnEvents(finalizer.session, input.signal, {
+        onFirstToken,
         streamText: true,
       })) {
         if (input.signal.aborted) {

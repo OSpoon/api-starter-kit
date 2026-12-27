@@ -32,6 +32,8 @@ export type ScannedRoutes = {
     'api_keys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'system_status.show': { paramsTuple?: []; params?: {} }
     'system_status.ai_overview': { paramsTuple?: []; params?: {} }
+    'backend_logs.client_error': { paramsTuple?: []; params?: {} }
+    'backend_logs.history': { paramsTuple?: []; params?: {} }
     'backend_logs.live': { paramsTuple?: []; params?: {} }
     'users.index': { paramsTuple?: []; params?: {} }
     'users.store': { paramsTuple?: []; params?: {} }
@@ -176,6 +178,7 @@ export type ScannedRoutes = {
     'api_keys.index': { paramsTuple?: []; params?: {} }
     'system_status.show': { paramsTuple?: []; params?: {} }
     'system_status.ai_overview': { paramsTuple?: []; params?: {} }
+    'backend_logs.history': { paramsTuple?: []; params?: {} }
     'backend_logs.live': { paramsTuple?: []; params?: {} }
     'users.index': { paramsTuple?: []; params?: {} }
     'roles.catalog': { paramsTuple?: []; params?: {} }
@@ -232,6 +235,7 @@ export type ScannedRoutes = {
     'api_keys.index': { paramsTuple?: []; params?: {} }
     'system_status.show': { paramsTuple?: []; params?: {} }
     'system_status.ai_overview': { paramsTuple?: []; params?: {} }
+    'backend_logs.history': { paramsTuple?: []; params?: {} }
     'backend_logs.live': { paramsTuple?: []; params?: {} }
     'users.index': { paramsTuple?: []; params?: {} }
     'roles.catalog': { paramsTuple?: []; params?: {} }
@@ -287,6 +291,7 @@ export type ScannedRoutes = {
     'profile.access_tokens.destroy': { paramsTuple?: []; params?: {} }
     'profile.github.link': { paramsTuple?: []; params?: {} }
     'api_keys.store': { paramsTuple?: []; params?: {} }
+    'backend_logs.client_error': { paramsTuple?: []; params?: {} }
     'users.store': { paramsTuple?: []; params?: {} }
     'user_security.reset_password': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'roles.store': { paramsTuple?: []; params?: {} }

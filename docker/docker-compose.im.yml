@@ -10,6 +10,7 @@ x-bot-worker: &bot-worker
   volumes:
     - ${PI_AGENT_DIR:-./apps/backend/config/pi}:/data/pi:rw
     - assistant-skills:/data/pi/skills
+    - backend-logs:/app/log/backend
   logging:
     driver: json-file
     options:

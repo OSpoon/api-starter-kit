@@ -1,6 +1,24 @@
-import { ApiError, apiFetchRaw } from '@api-starter-kit/api-client/api'
+import { ApiError, apiFetchRaw, apiRequest } from '@api-starter-kit/api-client/api'
 import { readSseEvents } from '@api-starter-kit/api-client/sse'
 import { tuyau } from '@api-starter-kit/api-client/tuyau'
+
+export const logServices = ['api', 'automation', 'wecom', 'feishu', 'dingtalk'] as const
+export function fetchLogHistory(
+  token: string | null,
+  service: (typeof logServices)[number],
+  cursor: string | null,
+  filters: { keyword: string; levels: string[] },
+  signal: AbortSignal
+) {
+  const query = new URLSearchParams({ service })
+  if (filters.keyword) query.set('keyword', filters.keyword)
+  if (filters.levels.length) query.set('levels', filters.levels.join(','))
+  if (cursor) query.set('cursor', cursor)
+  return apiRequest<{ data: { items: string[]; meta: { nextCursor: string | null } } }>(
+    tuyau.urlFor('backend_logs.history') + '?' + query,
+    { token, signal }
+  )
+}
 
 const streamPath = tuyau.urlFor('backend_logs.live')
 

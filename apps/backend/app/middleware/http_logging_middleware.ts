@@ -3,18 +3,21 @@ import { randomUUID } from 'node:crypto'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 
+import { slowRequestMs } from '#config/logger'
 import {
   decrementInFlightRequests,
   incrementInFlightRequests,
   recordHttpRequestMetric,
 } from '#services/metrics_registry'
 import env from '#start/env'
-import { getRequestCorrelation, setRequestCorrelation } from '#support/request_correlation'
+import { prepareBodyForLog } from '#support/log_redaction'
+import {
+  getRequestCorrelation,
+  logContext,
+  setRequestCorrelation,
+} from '#support/request_correlation'
 
 const correlationIdPattern = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$/
-const maxBodyLogBytes = 16 * 1024
-const maxBodyLogDepth = 12
-const maxBodyLogNodes = 1_000
 // shortcut: free-text secrets evade key redaction; revisit when routes define field-level logging schemas.
 const bodyLogRoutes = new Set(
   (env.get('HTTP_BODY_ROUTES') ?? '')
@@ -22,111 +25,6 @@ const bodyLogRoutes = new Set(
     .map((route) => route.trim())
     .filter(Boolean)
 )
-const sensitiveFieldNames = new Set([
-  'apikey',
-  'authorization',
-  'bindingcode',
-  'birthdate',
-  'code',
-  'cookie',
-  'dateofbirth',
-  'email',
-  'familyname',
-  'firstname',
-  'fullname',
-  'givenname',
-  'lastname',
-  'maskedtoken',
-  'mobile',
-  'name',
-  'otp',
-  'password',
-  'passwd',
-  'passphrase',
-  'phone',
-  'privatekey',
-  'recoverycode',
-  'secret',
-  'session',
-  'totp',
-  'token',
-  'username',
-  'webhook',
-])
-const sensitiveFieldParts = [
-  'accesskey',
-  'address',
-  'authorization',
-  'apikey',
-  'backupcode',
-  'cookie',
-  'credential',
-  'email',
-  'passphrase',
-  'password',
-  'phone',
-  'privatekey',
-  'recoverycode',
-  'secret',
-  'twofactor',
-  'verificationcode',
-]
-
-function isSensitiveField(key: string) {
-  const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '')
-  return (
-    sensitiveFieldNames.has(normalized) ||
-    sensitiveFieldParts.some((part) => normalized.includes(part)) ||
-    normalized.endsWith('apikey') ||
-    normalized.endsWith('token') ||
-    normalized.endsWith('webhookurl')
-  )
-}
-
-function prepareBodyForLog(value: unknown) {
-  if (value === null || value === undefined) return undefined
-  let nodes = 0
-  let bytes = 0
-  const seen = new WeakSet<object>()
-
-  const visit = (current: unknown, key = '', depth = 0): unknown => {
-    if (key && isSensitiveField(key)) return '[REDACTED]'
-    if (depth > maxBodyLogDepth || ++nodes > maxBodyLogNodes) throw new Error('Body log limit')
-    if (typeof current === 'string') {
-      bytes += Buffer.byteLength(current)
-      if (bytes > maxBodyLogBytes) throw new Error('Body log limit')
-      return current
-    }
-    if (current === null || typeof current !== 'object') return current
-    if (Buffer.isBuffer(current) || ArrayBuffer.isView(current)) throw new Error('Binary body')
-    if (current instanceof Date) return current.toISOString()
-    if (seen.has(current)) throw new Error('Circular body')
-    seen.add(current)
-
-    if (Array.isArray(current)) return current.map((item) => visit(item, '', depth + 1))
-
-    return Object.fromEntries(
-      Object.entries(current).map(([childKey, childValue]) => {
-        bytes += Buffer.byteLength(childKey)
-        if (bytes > maxBodyLogBytes) throw new Error('Body log limit')
-        return [childKey, visit(childValue, childKey, depth + 1)]
-      })
-    )
-  }
-
-  try {
-    const redacted = visit(value)
-    const serialized = JSON.stringify(redacted)
-    if (!serialized) return undefined
-    const size = Buffer.byteLength(serialized)
-    return size <= maxBodyLogBytes
-      ? redacted
-      : { omitted: true, reason: 'body exceeds log size limit', sizeBytes: size }
-  } catch {
-    return { omitted: true, reason: 'body exceeds log limits or is not JSON-safe' }
-  }
-}
-
 function isJsonContentType(value: unknown): value is string {
   return typeof value === 'string' && /^application\/(?:[a-z0-9.+-]*\+)?json(?:\s*;|$)/i.test(value)
 }
@@ -179,13 +77,14 @@ export default class HttpLoggingMiddleware {
     response.header('x-trace-id', traceId)
 
     const method = request.method()
-    const url = request.url().split('?')[0] || '/'
-    const queryKeys = Object.keys(request.qs())
-    const clientIp = request.ip()
-
     response.response.once('finish', () => {
       const route = ctx.route?.pattern ?? null
-      if (!route || !bodyLogRoutes.has(`${method} ${route}`)) return
+      if (
+        !route ||
+        route.startsWith('/api/v1/system/logs/') ||
+        !bodyLogRoutes.has(`${method} ${route}`)
+      )
+        return
 
       try {
         const requestBody = prepareBodyForLog(getJsonRequestBody(ctx))
@@ -220,34 +119,9 @@ export default class HttpLoggingMiddleware {
       }
     })
 
-    logger.info(
-      {
-        traceId,
-        method,
-        url,
-        queryKeys,
-        clientIp,
-        userAgent: request.header('user-agent')?.slice(0, 160) ?? null,
-      },
-      'HTTP request started'
-    )
-
     incrementInFlightRequests()
     try {
-      await next()
-    } catch (error) {
-      logger.error(
-        {
-          err: error,
-          requestId,
-          traceId,
-          agentRunId: getRequestCorrelation(ctx).agentRunId ?? null,
-          method,
-          url,
-        },
-        'HTTP request failed'
-      )
-      throw error
+      await logContext.run(getRequestCorrelation(ctx), next)
     } finally {
       decrementInFlightRequests()
       const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000
@@ -255,13 +129,19 @@ export default class HttpLoggingMiddleware {
       const route = ctx.route?.pattern ?? null
       recordHttpRequestMetric(method, route, status, durationMs / 1000)
 
-      logger.info(
+      const streaming = String(response.response.getHeader('content-type')).includes(
+        'text/event-stream'
+      )
+      const slow = !streaming && durationMs >= slowRequestMs
+      const health = route === '/api/v1/health' || route === '/api/v1/health/ready'
+      const level = slow || status >= 400 ? 'warn' : health ? 'debug' : 'info'
+      logger[level](
         {
           requestId,
           traceId,
           agentRunId: getRequestCorrelation(ctx).agentRunId ?? null,
           method,
-          url,
+          slow,
           route,
           status,
           durationMs: Number(durationMs.toFixed(2)),

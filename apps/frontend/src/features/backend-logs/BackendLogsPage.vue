@@ -5,6 +5,13 @@ import DataTableFacetFilter from '@api-starter-kit/ui/common/DataTableFacetFilte
 import DataTableTextFilter from '@api-starter-kit/ui/common/DataTableTextFilter.vue'
 import PageShell from '@api-starter-kit/ui/common/PageShell.vue'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@api-starter-kit/ui/select'
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -13,11 +20,15 @@ import {
 import { Play, RotateCcw, Search, Square, Terminal, Trash2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 
-import { streamBackendLogs } from '@/features/backend-logs/api'
+import { fetchLogHistory, logServices, streamBackendLogs } from '@/features/backend-logs/api'
 import { type BackendLogLevel, formatBackendLogLine } from '@/features/backend-logs/format'
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
+const service = ref<(typeof logServices)[number]>('api')
+const historyService = ref('')
+const nextCursor = ref<string | null>(null)
+const loadingHistory = ref(false)
 const logLines = ref<string[]>([])
 const search = ref('')
 const levels = ref<string[]>([])
@@ -76,7 +87,40 @@ function formatTimestamp(timestamp: number) {
   }).format(timestamp)
 }
 
+async function history(cursor: string | null) {
+  if (!cursor) updateFilters()
+  disconnect()
+  const request = new AbortController()
+  controller = request
+  loadingHistory.value = true
+  const source = service.value
+  try {
+    const { data } = await fetchLogHistory(
+      auth.token,
+      source,
+      cursor,
+      filters.value,
+      request.signal
+    )
+    if (request.signal.aborted) return
+    historyService.value = source
+    nextCursor.value = data.meta.nextCursor
+    logLines.value = data.items
+  } catch (error) {
+    if (!request.signal.aborted)
+      toast.error(error instanceof Error ? error.message : t('backend_logs.stream_error'))
+  } finally {
+    if (controller === request) controller = undefined
+    if (!request.signal.aborted) loadingHistory.value = false
+  }
+}
+
 async function connect() {
+  if (historyService.value) {
+    historyService.value = ''
+    nextCursor.value = null
+    clearLogs()
+  }
   if (controller) return
   const requestController = new AbortController()
   controller = requestController
@@ -119,6 +163,10 @@ function clearLogs() {
 }
 
 function applyFilters() {
+  updateFilters()
+  if (historyService.value) void history(null)
+}
+function updateFilters() {
   filters.value = { keyword: search.value.trim().toLowerCase(), levels: [...levels.value] }
 }
 
@@ -153,6 +201,7 @@ onBeforeUnmount(disconnect)
         >
           <DataTableTextFilter
             id="backend-log-search"
+            maxlength="120"
             v-model="search"
             :label="t('backend_logs.search_label')"
             :placeholder="t('backend_logs.search_placeholder')"
@@ -162,7 +211,34 @@ onBeforeUnmount(disconnect)
             :label="t('backend_logs.level')"
             :options="levelOptions"
           />
-          <div class="flex justify-end gap-2 sm:col-start-2 xl:col-start-4">
+          <div class="flex flex-wrap gap-2">
+            <Select v-model="service" :disabled="loadingHistory">
+              <SelectTrigger class="w-auto" :aria-label="t('backend_logs.service')"
+                ><SelectValue
+              /></SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="item in logServices" :key="item" :value="item">{{
+                  item
+                }}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              variant="outline"
+              :disabled="loadingHistory"
+              @click="history(null)"
+              >{{ t('backend_logs.history') }}</Button
+            >
+            <Button
+              v-if="nextCursor && service === historyService"
+              type="button"
+              variant="outline"
+              :disabled="loadingHistory"
+              @click="history(nextCursor)"
+              >{{ t('backend_logs.older') }}</Button
+            >
+          </div>
+          <div class="flex justify-end gap-2">
             <Button type="button" variant="outline" @click="resetFilters">
               <RotateCcw class="size-4" />
               {{ t('common.reset') }}
@@ -191,7 +267,7 @@ onBeforeUnmount(disconnect)
               "
             />
             <span class="font-mono text-xs text-foreground dark:text-slate-200">
-              {{ t('backend_logs.terminal_source') }}
+              {{ historyService || t('backend_logs.terminal_source') }}
             </span>
           </div>
           <div class="ml-auto flex items-center gap-3">
@@ -211,6 +287,7 @@ onBeforeUnmount(disconnect)
                       size="icon-sm"
                       class="text-muted-foreground dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                       :aria-label="streamActionLabel"
+                      :disabled="loadingHistory"
                       @click="toggleStream"
                     >
                       <Square v-if="isStreaming" />
