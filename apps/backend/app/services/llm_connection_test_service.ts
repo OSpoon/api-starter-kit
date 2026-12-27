@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 
-import OpenAI, { toFile } from 'openai'
+import OpenAI from 'openai'
 
 import type { AgentModelConfig } from '#ai/agent'
 import { createAiPrivacySession } from '#ai/agent/pi/privacy_boundary'
 import { createPiModels } from '#ai/agent/pi/provider'
-import { synthesizeAiChatSpeech } from '#services/ai_speech_service'
+import { synthesizeAiChatSpeech, transcribeAudioFile } from '#services/ai_speech_service'
 import {
   LLM_REQUEST_TIMEOUT_MS,
   readRuntimeLlmConfiguration,
@@ -85,17 +85,13 @@ async function testChatConnection(config: Awaited<ReturnType<typeof readRuntimeL
     throw new Error(response.errorMessage ?? 'Chat request failed')
 }
 
-async function testAsrConnection(config: Awaited<ReturnType<typeof readRuntimeLlmConfiguration>>) {
-  if (!config.asr.baseURL || !config.asr.apiKey || !config.asr.model.trim()) {
-    throw new Error('ASR configuration is incomplete')
-  }
-
-  const client = createClient(config.asr.apiKey, config.asr.baseURL)
-  await client.audio.transcriptions.create({
-    file: await toFile(createTestWav(), 'llm-connection-test.wav', { type: 'audio/wav' }),
-    model: config.asr.model,
-    response_format: 'json',
-  })
+async function testAsrConnection() {
+  await transcribeAudioFile(
+    new Blob([new Uint8Array(createTestWav())], { type: 'audio/wav' }),
+    'llm-connection-test.wav',
+    undefined,
+    true
+  )
 }
 
 async function testEmbeddingConnection(
@@ -149,7 +145,7 @@ export async function testLlmConnections(
   let embeddingResult: LlmConnectionTestResult['embedding']
   const tests: Record<LlmServiceName, () => Promise<void>> = {
     chat: () => testChatConnection(config),
-    asr: () => testAsrConnection(config),
+    asr: testAsrConnection,
     tts: testTtsConnection,
     embedding: async () => {
       embeddingResult = await testEmbeddingConnection(config)

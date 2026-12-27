@@ -79,6 +79,8 @@ export const updateTtsConfigurationValidator = vine.compile(
       .maxLength(500)
       .optional()
       .nullable(),
+    ttsCloning: vine.boolean().optional(),
+    ttsVoice: vine.string().trim().maxLength(128).optional().nullable(),
     ttsModel: vine.string().trim().minLength(1).maxLength(160),
     referenceAudio: vine.file({ size: '10mb' }).optional(),
     referenceText: vine.string().trim().maxLength(1000).optional().nullable(),

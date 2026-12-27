@@ -30,6 +30,8 @@ Backend 主要配置：
 
 - Compose 设置 `NODE_ENV` 和 `HOST`。容器内保持 `PORT=13333`、`DB_PORT=5432`。
 - 宿主机端口由 `docker/.env` 的 `BACKEND_PORT` 和 `POSTGRES_PORT` 控制。本地 Ace 直连数据库时，`DB_PORT` 要匹配 `POSTGRES_PORT`。
+- ASR 和 TTS 使用包含版本路径的服务地址。免密服务可留空 API Key，修改地址时需重新提供密钥。Compose 的请求体上限为 20 MB，代理读取超时为 310 秒。ASR 和 TTS 的上游超时分别为 120 秒和 300 秒。
+- TTS 留空音色 ID 时省略 `voice`，部分服务要求指定音色。开启克隆后只发送 `ref_audio` 和 `ref_text` 作为音色参数。迁移 0098、0099 独立存储音频密文及克隆开关，升级时同步更新后端、Worker 和客户端。朗读接口要求传入助手消息 ID。
 - OAuth 和 Turnstile 见[后端环境示例](../apps/backend/.env.example)。在助手配置中选择模型并配置 Embedding、ASR 和 TTS，机器人凭据见[渠道配置](reference/ai-channel-bots.md)。
 
 ### 前端构建

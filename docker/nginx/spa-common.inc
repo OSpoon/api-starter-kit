@@ -1,7 +1,7 @@
 access_log /dev/stdout safe_access;
 root /usr/share/nginx/html;
 index index.html;
-client_max_body_size 10m;
+client_max_body_size 20m;
 
 include /etc/nginx/conf.d/security-headers.inc;
 
@@ -22,7 +22,7 @@ location /api/ {
   proxy_set_header X-Real-IP $remote_addr;
   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   proxy_set_header X-Forwarded-Proto $scheme;
-  proxy_read_timeout 90s;
+  proxy_read_timeout 310s;
   proxy_send_timeout 90s;
 }
 

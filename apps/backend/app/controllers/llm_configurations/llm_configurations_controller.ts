@@ -64,7 +64,7 @@ export default class LlmConfigurationsController {
 
   @ApiOperation({
     summary: '更新指定 AI 模型配置',
-    description: '根据 service 更新对应模型；其他模型配置保持不变。',
+    description: '根据 service 更新对应模型。修改 ASR 服务地址时未提供新密钥将清除旧密钥。',
   })
   @ApiBody({ type: () => updateLlmConfigurationValidator, required: true })
   @ApiResponse({
@@ -106,7 +106,8 @@ export default class LlmConfigurationsController {
 
   @ApiOperation({
     summary: '更新 TTS 音色和服务配置',
-    description: '上传单个参考音频并保存对应逐字稿；参考音频与逐字稿加密保存。',
+    description:
+      '默认不发送音色参数。填写 ttsVoice 指定音色，或开启 ttsCloning 使用克隆音色，二者互斥。首次上传或替换音频必须带逐字稿。切换模式保留加密参考音频。修改服务地址时未提供新密钥将清除旧密钥。',
   })
   @ApiBody({
     mediaType: 'multipart/form-data',
@@ -115,7 +116,7 @@ export default class LlmConfigurationsController {
   })
   @ApiResponse({
     status: 200,
-    description: '已更新的 TTS 配置；密钥、音频和逐字稿仅返回配置状态。',
+    description: '已更新的 TTS 配置；密钥和音频仅返回配置状态。',
     schema: llmConfigurationResponseSchema,
   })
   @ApiResponse({ status: 422, description: 'TTS 配置或参考音频无效', schema: errorResponseSchema })
@@ -125,13 +126,20 @@ export default class LlmConfigurationsController {
     const { auth, request, response, serialize } = ctx
     const payload = await request.validateUsing(updateTtsConfigurationValidator)
     const existing = await getLlmConfiguration()
+    const hasReference = Boolean(payload.referenceAudio || payload.referenceText?.trim())
+    const cloning = payload.ttsCloning ?? hasReference
+    if (!cloning && hasReference)
+      return response.unprocessableEntity({ message: '关闭声音克隆时不能提交参考音频或逐字稿。' })
+    if (payload.ttsVoice && cloning) {
+      return response.unprocessableEntity({ message: '预设音色不能同时提交参考音频或逐字稿。' })
+    }
     if (payload.referenceAudio && !payload.referenceText?.trim()) {
       return response.unprocessableEntity({ message: '上传新参考音频时必须填写对应的准确逐字稿。' })
     }
-    if (!payload.referenceAudio && !existing.ttsReferenceAudio) {
+    if (cloning && !payload.referenceAudio && !existing.ttsReferenceAudioExtension) {
       return response.unprocessableEntity({ message: '请上传用于克隆音色的参考音频。' })
     }
-    if (!payload.referenceText?.trim() && !existing.ttsReferenceText) {
+    if (cloning && !payload.referenceText?.trim() && !existing.ttsReferenceText) {
       return response.unprocessableEntity({ message: '请填写参考音频中逐字一致的语音内容。' })
     }
     if (payload.referenceAudio && !payload.referenceAudio.tmpPath) {
@@ -152,6 +160,8 @@ export default class LlmConfigurationsController {
       apiKey: payload.ttsApiKey,
       baseUrl: payload.ttsBaseUrl,
       model: payload.ttsModel,
+      cloning,
+      voice: payload.ttsVoice,
       referenceAudio: payload.referenceAudio
         ? {
             data: await readFile(payload.referenceAudio.tmpPath!),
@@ -165,7 +175,7 @@ export default class LlmConfigurationsController {
       action: 'llm_config.tts_updated',
       targetType: 'llm_configuration',
       targetId: 1,
-      metadata: { ttsModel: config.ttsModel },
+      metadata: { ttsModel: config.ttsModel, cloning },
     })
     return serialize(await serializeLlmConfigurationWithStatus(config))
   }

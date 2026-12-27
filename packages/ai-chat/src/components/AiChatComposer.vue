@@ -88,6 +88,7 @@ const emit = defineEmits<{
   send: [message: string]
   sendAttachment: [message: string, file: File]
   voiceSend: [audio: Blob, fileName: string]
+  cancelTranscription: []
   stop: []
   approvalModeChange: [mode: 'manual' | 'session_auto']
   approveConfirmation: []
@@ -254,8 +255,7 @@ async function attachNativePhoto(pick: typeof takeAiChatPhoto) {
         class="shrink-0 rounded-full text-muted-foreground"
         :title="t('ai_chat.voice.cancel')"
         :aria-label="t('ai_chat.voice.cancel')"
-        :disabled="voiceTranscribing"
-        @click="cancelRecording"
+        @click="voiceTranscribing ? emit('cancelTranscription') : cancelRecording()"
       >
         <X class="size-4" />
       </Button>

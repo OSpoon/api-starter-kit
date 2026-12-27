@@ -16,6 +16,8 @@ export interface LlmConfiguration {
   tts: {
     baseUrl: string | null
     model: string
+    cloning: boolean
+    voice: string | null
     referenceAudioConfigured: boolean
     referenceTextConfigured: boolean
     referenceText: string | null
@@ -60,6 +62,8 @@ export interface UpdateTtsConfigurationInput {
   apiKey?: string
   baseUrl: string
   model: string
+  cloning: boolean
+  voice?: string
   referenceText?: string
   referenceAudio?: File
 }
@@ -113,6 +117,8 @@ export async function updateTtsConfiguration(
   if (payload.apiKey) body.append('ttsApiKey', payload.apiKey)
   if (payload.baseUrl) body.append('ttsBaseUrl', payload.baseUrl)
   body.append('ttsModel', payload.model)
+  body.append('ttsCloning', String(payload.cloning))
+  if (payload.voice) body.append('ttsVoice', payload.voice)
   if (payload.referenceText) body.append('referenceText', payload.referenceText)
   if (payload.referenceAudio) body.append('referenceAudio', payload.referenceAudio)
 

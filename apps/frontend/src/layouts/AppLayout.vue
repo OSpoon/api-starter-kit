@@ -42,6 +42,7 @@ const {
   handleAiSend,
   handleAiSendAttachment,
   handleAiVoiceSend,
+  cancelTranscription,
   handleAiSelectConversation,
   handleAiStop,
   loadMoreAiConversations,
@@ -121,6 +122,7 @@ const breadcrumbs = computed(() => {
         @send="handleAiSend"
         @send-attachment="handleAiSendAttachment"
         @voice-send="handleAiVoiceSend"
+        @cancel-transcription="cancelTranscription"
         @select-conversation="handleAiSelectConversation"
         @stop="handleAiStop"
         @usage-open="refreshAiUsage"

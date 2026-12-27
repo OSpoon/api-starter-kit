@@ -1,10 +1,8 @@
-import { createReadStream } from 'node:fs'
+import { openAsBlob } from 'node:fs'
 
-import OpenAI, { toFile } from 'openai'
+import logger from '@adonisjs/core/services/logger'
 
-import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
-
-const TTS_REQUEST_TIMEOUT_MS = 300_000
+import { readAsrConfiguration, readTtsConfiguration } from '#services/llm_configuration_service'
 
 export class AiSpeechConfigurationError extends Error {
   constructor() {
@@ -16,6 +14,7 @@ export class AiSpeechConfigurationError extends Error {
 const AUDIO_MIME_TYPES: Record<string, string> = {
   webm: 'audio/webm',
   ogg: 'audio/ogg',
+  flac: 'audio/flac',
   wav: 'audio/wav',
   mp3: 'audio/mpeg',
   m4a: 'audio/mp4',
@@ -29,72 +28,166 @@ export function getAudioMimeType(fileName: string) {
   return AUDIO_MIME_TYPES[extension] ?? 'application/octet-stream'
 }
 
-async function transcribeAudioFile(
-  file: Buffer | ReturnType<typeof createReadStream>,
-  fileName: string,
-  mimeType: string
+async function speechRequest(
+  service: 'asr' | 'tts',
+  url: string,
+  headers: Record<string, string>,
+  body: FormData | string,
+  parent?: AbortSignal
 ) {
-  const config = await readRuntimeLlmConfiguration()
-  const baseURL = config.asr.baseURL?.trim()
-  const apiKey = config.asr.apiKey?.trim()
-  const model = config.asr.model.trim()
-  if (!baseURL || !apiKey || !model) {
-    throw new Error('语音转写服务未配置，请联系管理员在 LLM 配置页面配置 ASR 服务')
+  const started = performance.now()
+  const timeout = AbortSignal.timeout(service === 'tts' ? 300000 : 120000)
+  const signal = parent ? AbortSignal.any([parent, timeout]) : timeout
+  let status: number | undefined
+  let size = 0
+  const limit = service === 'tts' ? 20 * 1024 * 1024 : 256 * 1024
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      body,
+      signal,
+      redirect: 'error',
+      headers,
+    })
+    status = response.status
+    const type = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
+    if (
+      !response.ok ||
+      !response.body ||
+      Number(response.headers.get('content-length')) > limit ||
+      (service === 'tts' &&
+        type !== 'audio/mpeg' &&
+        type !== 'audio/mp3' &&
+        type !== 'application/octet-stream')
+    ) {
+      await response.body?.cancel()
+      throw new Error('Invalid speech response')
+    }
+    const chunks: Uint8Array[] = []
+    for await (const chunk of response.body) {
+      size += chunk.byteLength
+      if (size > limit) throw new Error('Speech response too large')
+      chunks.push(chunk)
+    }
+    if (!size) throw new Error('Empty speech response')
+    logger.info(
+      { serviceType: service, status, size, durationMs: Math.round(performance.now() - started) },
+      'Speech request completed'
+    )
+    return Buffer.concat(chunks, size)
+  } catch (error) {
+    logger.warn(
+      {
+        serviceType: service,
+        status,
+        size,
+        cancelled: parent?.aborted,
+        timedOut: timeout.aborted,
+        durationMs: Math.round(performance.now() - started),
+        err: error,
+      },
+      'Speech request failed'
+    )
+    throw error
   }
-
-  const client = new OpenAI({ baseURL, apiKey, timeout: 120_000 })
-  const result = await client.audio.transcriptions.create({
-    file: await toFile(file, fileName, { type: mimeType }),
-    model,
-    response_format: 'json',
-  })
-  const text = 'text' in result && typeof result.text === 'string' ? result.text.trim() : ''
-  if (!text) throw new Error('ASR 服务未返回可用的转写文本')
-  return text
 }
 
-export async function transcribeAudio(filePath: string, fileName: string, mimeType: string) {
-  return transcribeAudioFile(createReadStream(filePath), fileName, mimeType)
+export async function transcribeAudioFile(
+  file: Blob,
+  fileName: string,
+  signal?: AbortSignal,
+  probe = false
+) {
+  const asr = await readAsrConfiguration()
+  if (!asr.baseURL || !asr.model.trim()) throw new AiSpeechConfigurationError()
+  const form = new FormData()
+  form.append('file', file, fileName)
+  form.append('model', asr.model)
+  form.append('response_format', 'json')
+  const result = await speechRequest(
+    'asr',
+    asr.baseURL.replace(/\/+$/, '') + '/audio/transcriptions',
+    asr.apiKey ? { Authorization: 'Bearer ' + asr.apiKey } : {},
+    form,
+    signal
+  )
+  try {
+    const data: unknown = JSON.parse(result.toString('utf8'))
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      !('text' in data) ||
+      typeof data.text !== 'string' ||
+      (!probe && !data.text.trim())
+    )
+      throw new Error('Invalid ASR transcription')
+    return data.text.trim()
+  } catch (error) {
+    logger.warn({ err: error }, 'Invalid ASR transcription')
+    throw new Error('Invalid ASR transcription')
+  }
 }
 
-export async function transcribeAudioBuffer(audio: Buffer, fileName: string, mimeType: string) {
-  return transcribeAudioFile(audio, fileName, mimeType)
+export async function transcribeAudio(
+  filePath: string,
+  fileName: string,
+  mimeType: string,
+  signal?: AbortSignal
+) {
+  return transcribeAudioFile(await openAsBlob(filePath, { type: mimeType }), fileName, signal)
 }
 
-export async function synthesizeAiChatSpeech(text: string) {
-  const { tts } = await readRuntimeLlmConfiguration()
-  const baseURL = tts.baseURL?.trim().replace(/\/+$/, '')
-  const apiKey = tts.apiKey?.trim()
-  if (
-    !baseURL ||
-    !apiKey ||
-    !tts.model.trim() ||
-    !tts.referenceAudio ||
-    !tts.referenceText ||
-    !tts.referenceAudioExtension
-  ) {
+export async function synthesizeAiChatSpeech(text: string, signal?: AbortSignal) {
+  const tts = await readTtsConfiguration()
+  if (!tts.baseURL || !tts.model.trim()) throw new AiSpeechConfigurationError()
+  if (tts.model === 'azure-speech') {
+    const base = tts.baseURL.replace(/\/+$/, '')
+    const locale = tts.voice?.match(/^([a-z]{2,3}-[A-Z]{2})(?:-[A-Za-z0-9]+)+$/)?.[1]
+    if (
+      !/^https:\/\/[a-z0-9-]+\.tts\.speech\.microsoft\.com(?:\/cognitiveservices\/v1)?$/.test(
+        base
+      ) ||
+      !tts.apiKey ||
+      !locale ||
+      tts.cloning
+    )
+      throw new AiSpeechConfigurationError()
+
+    const content = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    return speechRequest(
+      'tts',
+      new URL('/cognitiveservices/v1', base).href,
+      {
+        'Ocp-Apim-Subscription-Key': tts.apiKey,
+        'Content-Type': 'application/ssml+xml',
+        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+        'User-Agent': 'AssistantSpeech',
+      },
+      `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}"><voice name="${tts.voice}">${content}</voice></speak>`,
+      signal
+    )
+  }
+  const audio = tts.referenceAudio
+  if (tts.cloning && (!audio || !tts.referenceText || !tts.referenceAudioExtension))
     throw new AiSpeechConfigurationError()
-  }
-
-  const response = await fetch(`${baseURL}/audio/speech`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
+  return speechRequest(
+    'tts',
+    tts.baseURL.replace(/\/+$/, '') + '/audio/speech',
+    {
+      ...(tts.apiKey ? { Authorization: 'Bearer ' + tts.apiKey } : {}),
       'Content-Type': 'application/json',
       Accept: 'audio/mpeg',
     },
-    body: JSON.stringify({
+    JSON.stringify({
       model: tts.model,
       input: text,
-      ref_audio: tts.referenceAudio,
-      ref_text: tts.referenceText,
       response_format: 'mp3',
+      ...(tts.cloning
+        ? { ref_audio: audio, ref_text: tts.referenceText }
+        : tts.voice
+          ? { voice: tts.voice }
+          : {}),
     }),
-    signal: AbortSignal.timeout(TTS_REQUEST_TIMEOUT_MS),
-  })
-  if (!response.ok) throw new Error(`TTS service returned HTTP ${response.status}`)
-
-  const audio = Buffer.from(await response.arrayBuffer())
-  if (!audio.length) throw new Error('TTS service returned empty audio')
-  return audio
+    signal
+  )
 }

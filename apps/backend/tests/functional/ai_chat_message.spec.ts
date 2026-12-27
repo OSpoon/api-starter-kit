@@ -14,7 +14,8 @@ import {
   listAiChatPdfAttachments,
   readAiChatPdf,
 } from '#services/ai_chat_pdf_service'
-import { updateTtsConfiguration } from '#services/llm_configuration_service'
+import { synthesizeAiChatSpeech } from '#services/ai_speech_service'
+import { updateLlmConfiguration, updateTtsConfiguration } from '#services/llm_configuration_service'
 import { updateMineruToken } from '#services/mineru_configuration_service'
 import { serializeAiChatMessage } from '#transformers/ai_chat_transformer'
 
@@ -25,7 +26,7 @@ test.group('AI chat messages', (group) => {
     client,
     assert,
   }) => {
-    const unauthenticated = await client.post('/api/v1/ai-chat/speech').json({ text: '你好' })
+    const unauthenticated = await client.post('/api/v1/ai-chat/speech').json({ messageId: 1 })
     unauthenticated.assertStatus(401)
 
     const user = await User.create({
@@ -38,9 +39,36 @@ test.group('AI chat messages', (group) => {
     const invalid = await client
       .post('/api/v1/ai-chat/speech')
       .bearerToken(token)
-      .json({ text: '' })
+      .json({ messageId: 0 })
     invalid.assertStatus(422)
 
+    const conversation = await AiChatConversation.create({ userId: user.id, title: 'TTS' })
+    const reply = await AiChatMessage.create({
+      conversationId: conversation.id,
+      role: 'assistant',
+      content: '**你好**，阿哲。',
+    })
+    const prompt = await AiChatMessage.create({
+      conversationId: conversation.id,
+      role: 'user',
+      content: 'hello',
+    })
+    const other = await User.create({
+      fullName: 'Other',
+      email: 'other-' + crypto.randomUUID() + '@example.com',
+      password: generateInitialPassword(),
+    })
+    const otherToken = await User.accessTokens.create(other)
+    const denied = await client
+      .post('/api/v1/ai-chat/speech')
+      .bearerToken(otherToken.value!.release())
+      .json({ messageId: reply.id })
+    denied.assertStatus(404)
+    const notAssistant = await client
+      .post('/api/v1/ai-chat/speech')
+      .bearerToken(token)
+      .json({ messageId: prompt.id })
+    notAssistant.assertStatus(404)
     const referenceAudio = Buffer.from('synthetic-reference-audio')
     await updateTtsConfiguration({
       apiKey: 'synthetic-tts-secret',
@@ -72,7 +100,7 @@ test.group('AI chat messages', (group) => {
       const generated = await client
         .post('/api/v1/ai-chat/speech')
         .bearerToken(token)
-        .json({ text: '你好，阿哲。' })
+        .json({ messageId: reply.id })
       generated.assertStatus(200)
       assert.include(generated.header('content-type') ?? '', 'audio/mpeg')
       assert.equal(generated.header('cache-control'), 'no-store')
@@ -80,14 +108,176 @@ test.group('AI chat messages', (group) => {
       globalThis.fetch = originalFetch
     }
     const document = await openapi.buildDocument()
+    const asr = document.paths['/api/v1/embed/ai-chat/transcribe']?.post
+    assert.include(JSON.stringify(asr?.requestBody), 'multipart/form-data')
+    assert.isDefined(asr?.responses['502'])
+    assert.isDefined(asr?.responses['503'])
+    if (process.env.OPENAPI_DOCS_ENABLED === 'true') {
+      const docs = await client.get('/api-docs.json')
+      docs.assertStatus(200)
+      const published = docs.body() as typeof document
+      for (const mode of ['embed', 'integrations']) {
+        const prefix = '/api/v1/' + mode + '/ai-chat/'
+        for (const method of ['transcribe', 'speech']) {
+          const endpoint = published.paths[prefix + method]?.post
+          assert.deepEqual(
+            endpoint?.security,
+            mode === 'embed'
+              ? [{ integrationApiKey: [], embedSession: [] }]
+              : [{ integrationApiKey: [] }]
+          )
+          assert.include(
+            JSON.stringify(endpoint?.requestBody),
+            method === 'speech' ? 'messageId' : 'multipart/form-data'
+          )
+        }
+      }
+    }
     const operation = document.paths['/api/v1/embed/ai-chat/speech']?.post
     assert.isDefined(operation)
-    assert.include(JSON.stringify(operation?.requestBody), 'maxLength')
+    assert.include(JSON.stringify(operation?.requestBody), 'messageId')
+    assert.isDefined(operation?.responses['404'])
     assert.include(JSON.stringify(operation?.responses['200']), 'audio/mpeg')
     assert.include(JSON.stringify(operation?.responses['200']), 'binary')
     assert.isDefined(operation?.responses['429'])
     assert.isDefined(operation?.responses['502'])
     assert.isDefined(operation?.responses['503'])
+  })
+
+  test('sends escaped Azure SSML only to regional Speech endpoints', async ({ assert }) => {
+    const config = {
+      model: 'azure-speech',
+      baseUrl: 'https://eastus.tts.speech.microsoft.com',
+      voice: 'zh-CN-XiaoxiaoNeural',
+      apiKey: 'synthetic-key',
+    }
+    const original = globalThis.fetch
+    let calls = 0
+    try {
+      globalThis.fetch = async (url, init) => {
+        calls++
+        assert.equal(String(url), config.baseUrl + '/cognitiveservices/v1')
+        const headers = new Headers(init?.headers)
+        assert.isFalse(headers.has('Authorization'))
+        assert.equal(headers.get('Ocp-Apim-Subscription-Key'), config.apiKey)
+        assert.equal(headers.get('Content-Type'), 'application/ssml+xml')
+        assert.include(headers.get('X-Microsoft-OutputFormat') ?? '', 'mono-mp3')
+        assert.include(String(init?.body), 'xml:lang="zh-CN"')
+        assert.include(
+          String(init?.body),
+          '<voice name="zh-CN-XiaoxiaoNeural">你好 &amp; &lt;break/&gt;</voice>'
+        )
+        return new Response('audio', { headers: { 'Content-Type': 'audio/mpeg' } })
+      }
+      await updateTtsConfiguration(config)
+      const audio = await synthesizeAiChatSpeech('你好 & <break/>')
+      assert.equal(audio.toString(), 'audio')
+      for (const invalid of [
+        { voice: 'zh-CN-X"/>' },
+        { baseUrl: config.baseUrl + '.example.org' },
+        { voice: '' },
+      ]) {
+        await updateTtsConfiguration({ ...config, ...invalid })
+        await assert.rejects(() => synthesizeAiChatSpeech('hi'), /语音服务尚未配置/)
+      }
+      assert.equal(calls, 1)
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
+  test('uses preset speech without credentials, bounds output and handles cancellation', async ({
+    assert,
+  }) => {
+    await updateTtsConfiguration({
+      model: 'local',
+      baseUrl: 'http://localhost:8001/v1',
+      voice: 'alloy',
+    })
+    const original = globalThis.fetch
+    try {
+      globalThis.fetch = async (_, init) => {
+        assert.isFalse(new Headers(init?.headers).has('Authorization'))
+        const payload = JSON.parse(String(init?.body))
+        assert.deepEqual(payload, {
+          model: 'local',
+          voice: 'alloy',
+          input: 'hi',
+          response_format: 'mp3',
+        })
+        return new Response('audio', { headers: { 'Content-Type': 'audio/mpeg' } })
+      }
+      const result = await synthesizeAiChatSpeech('hi')
+      assert.equal(result.toString(), 'audio')
+      await updateTtsConfiguration({ model: 'local' })
+      globalThis.fetch = async (_, init) => {
+        assert.deepEqual(JSON.parse(String(init?.body)), {
+          model: 'local',
+          input: 'hi',
+          response_format: 'mp3',
+        })
+        return new Response('audio', { headers: { 'Content-Type': 'audio/mpeg' } })
+      }
+      await synthesizeAiChatSpeech('hi')
+      globalThis.fetch = async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              const block = new Uint8Array(1024 * 1024)
+              for (let i = 0; i < 21; i++) controller.enqueue(block)
+              controller.close()
+            },
+          }),
+          { headers: { 'Content-Type': 'audio/mpeg' } }
+        )
+      await assert.rejects(() => synthesizeAiChatSpeech('hi'), /too large/)
+      globalThis.fetch = async (_, init) => {
+        init?.signal?.throwIfAborted()
+        throw new Error('not cancelled')
+      }
+      await assert.rejects(() => synthesizeAiChatSpeech('hi', AbortSignal.abort()), /aborted/i)
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
+  test('keeps ASR provider errors private and supports a local endpoint', async ({
+    client,
+    assert,
+  }) => {
+    const actor = await User.create({
+      fullName: 'ASR',
+      email: 'asr-' + crypto.randomUUID() + '@example.com',
+      password: generateInitialPassword(),
+    })
+    const bearer = await User.accessTokens.create(actor)
+    const token = bearer.value!.release()
+    await updateLlmConfiguration({
+      service: 'asr',
+      asrBaseUrl: 'http://localhost:8001/v1',
+      asrModel: 'local',
+    })
+    const original = globalThis.fetch
+    const send = () =>
+      client
+        .post('/api/v1/ai-chat/transcribe')
+        .bearerToken(token)
+        .file('audio', Buffer.from('RIFF0000WAVEfmt '), {
+          filename: 'sample.wav',
+          contentType: 'audio/wav',
+        })
+    try {
+      globalThis.fetch = async () => new Response('private-provider-error', { status: 500 })
+      const failed = await send()
+      failed.assertStatus(502)
+      assert.notInclude(JSON.stringify(failed.body()), 'private-provider-error')
+      globalThis.fetch = async () => Response.json({ text: 'hello' })
+      const ok = await send()
+      ok.assertStatus(200)
+      ok.assertBodyContains({ data: { text: 'hello' } })
+    } finally {
+      globalThis.fetch = original
+    }
   })
 
   test('uses MinerU only for authorized PDF reads and reuses cached text in the same conversation', async ({

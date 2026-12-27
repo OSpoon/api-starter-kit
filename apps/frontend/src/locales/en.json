@@ -165,12 +165,24 @@
     "nl2sql_data_sources": "Data Sources"
   },
   "llm_config": {
+    "configured": "Configured",
+    "unconfigured": "Not configured",
+    "connection_error": "Connection failed",
+    "configure": "Configure",
+    "details": "Details",
+    "no_model": "No model selected",
+    "default_endpoint": "Default endpoint",
+    "advanced": "Advanced settings",
+    "token_summary": "Context {context} · Max output {output} tokens",
+    "asr_summary": "Transcribe voice input",
+    "tts_summary": "Read assistant replies",
+    "dimension_summary": "{count} dimensions",
     "chat_title": "Chat model",
     "chat_description": "Uses the OpenAI Chat Completions API. Enter a model name and API key; add a Base URL for compatible services. Advanced settings can usually stay as they are. Connection tests use API credits.",
     "asr_title": "Speech transcription (ASR)",
-    "asr_description": "OpenAI-compatible audio transcription service for AI assistant voice input.",
+    "asr_description": "Transcribe voice input. Keys are optional for local services.",
     "tts_title": "Text-to-speech (TTS)",
-    "tts_description": "Generate speech from A-Zhe's text replies on demand. Upload reference audio and enter its exact transcript; the app uses this one cloned voice.",
+    "tts_description": "Some providers require a voice ID. Cloning uses only the reference recording and transcript. Turning it off keeps the saved recording.",
     "embedding_title": "Embedding model",
     "embedding_description": "Used for knowledge indexing and semantic search. Supports configurable dimensions (64–4000; dimensions above 2000 use halfvec indexing). Reindex knowledge documents after changing the model or dimensions.",
     "dimensions_placeholder": "e.g. 1024",
@@ -260,7 +272,13 @@
     "dingtalk_card_template_id": "Controlled-action card template ID",
     "dingtalk_card_template_id_placeholder": "Published interactive card template ID",
     "dingtalk_streaming_card_template_id": "Streaming reply card template ID",
-    "dingtalk_streaming_card_template_id_placeholder": "Published streaming card template ID"
+    "dingtalk_streaming_card_template_id_placeholder": "Published streaming card template ID",
+    "speech_key_hint": "Optional for local services. When changing the endpoint, enter the new key or leave blank to clear the previous key.",
+    "clone": "Voice cloning",
+    "voice_id": "Voice ID (optional)",
+    "preset_summary": "Preset · {voice}",
+    "voice_hint": "Leave blank to try the service default",
+    "default_voice": "Service default voice"
   },
   "agent_config": {
     "title": "Assistant configuration",
@@ -595,7 +613,8 @@
       "unsupported": "Voice input is not supported in this browser",
       "permission_denied": "Microphone access was denied. Check browser permissions.",
       "too_large": "The recording cannot exceed the 20 MB request body limit",
-      "transcribe_failed": "Voice transcription failed. Please try again."
+      "transcribe_failed": "Voice transcription failed. Please try again.",
+      "time_limit": "Recording cancelled at the five-minute limit. Record shorter clips."
     },
     "pdf": {
       "attach": "Attach an image or PDF",
@@ -657,7 +676,8 @@
       "generating": "Generating speech. This may take a while…",
       "failed": "Could not generate speech. Try again or ask an administrator to check TTS configuration.",
       "too_long": "Replies over 4,096 characters cannot be read aloud yet.",
-      "player_label": "Reply audio player"
+      "player_label": "Reply audio player",
+      "cancel": "Cancel speech"
     },
     "scroll_to_latest": "Jump to latest",
     "activities": {

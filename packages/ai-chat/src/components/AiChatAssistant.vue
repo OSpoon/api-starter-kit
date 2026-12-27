@@ -106,6 +106,7 @@ const emit = defineEmits<{
   send: [message: string]
   sendAttachment: [message: string, file: File]
   voiceSend: [audio: Blob, fileName: string]
+  cancelTranscription: []
   clear: []
   selectConversation: [id: string | number]
   deleteConversation: [id: string | number]
@@ -552,6 +553,7 @@ watch(
             :credential-disclosure="credentialDisclosure"
             @send="emit('send', $event)"
             @send-attachment="(message, file) => emit('sendAttachment', message, file)"
+            @cancel-transcription="emit('cancelTranscription')"
             @voice-send="(audio, fileName) => emit('voiceSend', audio, fileName)"
             @stop="emit('stop')"
             @approval-mode-change="emit('approvalModeChange', $event)"

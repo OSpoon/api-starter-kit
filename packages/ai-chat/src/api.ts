@@ -186,30 +186,31 @@ export async function stopAiChatConversation(token: string | null, id: number) {
   return readItem(response as unknown as { data: { stopped: boolean } }).stopped
 }
 
-export async function transcribeAiChatAudio(token: string | null, audio: Blob, fileName: string) {
+export async function transcribeAiChatAudio(
+  token: string | null,
+  audio: Blob,
+  fileName: string,
+  signal?: AbortSignal
+) {
   const body = new FormData()
   body.append('audio', audio, fileName)
   const response = await apiRequest<{ data: { text: string } }>(
     tuyau.urlFor('ai_chat_support.transcribe'),
-    {
-      token,
-      method: 'POST',
-      body,
-    }
+    { signal, token, method: 'POST', body }
   )
   return readItem(response).text
 }
 
 export async function generateAiChatSpeech(
   token: string | null,
-  text: string,
+  messageId: number,
   signal?: AbortSignal
 ) {
   const response = await apiFetchRaw('/api/v1/ai-chat/speech', {
     method: 'POST',
     token,
     accept: 'audio/mpeg, application/json',
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ messageId }),
     signal,
     fallbackErrorMessage: 'Unable to generate speech',
   })

@@ -13,6 +13,8 @@ export type LlmConfigurationDraft = {
   ttsApiKey: string
   ttsBaseUrl: string
   ttsModel: string
+  ttsCloning: boolean
+  ttsVoice: string
   ttsReferenceText: string
   embeddingApiKey: string
   embeddingBaseUrl: string
@@ -46,6 +48,8 @@ export function hasUnsavedLlmConfiguration(
       draft.ttsApiKey ||
       draft.ttsBaseUrl !== (saved.tts.baseUrl ?? '') ||
       draft.ttsModel !== saved.tts.model ||
+      Boolean(draft.ttsCloning) !== Boolean(saved.tts.cloning) ||
+      (draft.ttsVoice?.trim() ?? '') !== (saved.tts.voice ?? '') ||
       (draft.ttsReferenceText?.trim() ?? '') !== savedTtsReferenceText
     ),
     embedding: Boolean(

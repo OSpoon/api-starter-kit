@@ -1,5 +1,5 @@
 import { useI18n } from 'vue-i18n'
-import { useRafFn } from '@vueuse/core'
+import { useRafFn, useTimeoutFn } from '@vueuse/core'
 import { onBeforeUnmount, type Ref, ref } from 'vue'
 import { toast } from 'vue-sonner'
 
@@ -20,6 +20,16 @@ export function useAiChatVoiceRecorder(options: {
   let audioAnalyser: AnalyserNode | null = null
   let audioSource: MediaStreamAudioSourceNode | null = null
   let lastWaveformSampleAt = 0
+
+  const { start: startLimit, stop: stopLimit } = useTimeoutFn(
+    () => {
+      if (!isRecording.value) return
+      cancelRecording()
+      toast.error(t('ai_chat.voice.time_limit'))
+    },
+    300000,
+    { immediate: false }
+  )
 
   function stopWaveform() {
     stopWaveformFrame()
@@ -105,8 +115,18 @@ export function useAiChatVoiceRecorder(options: {
       mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
       recordingChunks = []
       discardRecording = false
-      mediaRecorder.ondataavailable = (event) => event.data.size && recordingChunks.push(event.data)
+      let bytes = 0
+      mediaRecorder.ondataavailable = (event) => {
+        if (!event.data.size || discardRecording) return
+        bytes += event.data.size
+        if (bytes > 20 * 1024 * 1024) {
+          discardRecording = true
+          if (mediaRecorder?.state === 'recording') mediaRecorder.stop()
+          toast.error(t('ai_chat.voice.too_large'))
+        } else recordingChunks.push(event.data)
+      }
       mediaRecorder.onstop = () => {
+        stopLimit()
         stream.getTracks().forEach((track) => track.stop())
         if (activeRecordingStream === stream) activeRecordingStream = null
         stopWaveform()
@@ -116,12 +136,13 @@ export function useAiChatVoiceRecorder(options: {
           : blob.type.includes('ogg')
             ? 'ogg'
             : 'webm'
-        if (blob.size > 20 * 1024 * 1024) toast.error(t('ai_chat.voice.too_large'))
-        else if (!discardRecording && blob.size) options.send(blob, `voice-message.${extension}`)
+        recordingChunks = []
+        if (!discardRecording && blob.size) options.send(blob, `voice-message.${extension}`)
         isRecording.value = false
         mediaRecorder = null
       }
-      mediaRecorder.start()
+      mediaRecorder.start(1000)
+      startLimit()
       isRecording.value = true
     } catch {
       activeRecordingStream?.getTracks().forEach((track) => track.stop())
@@ -134,7 +155,7 @@ export function useAiChatVoiceRecorder(options: {
   }
 
   function cancelRecording() {
-    if (!isRecording.value) return
+    if (!isRecording.value || mediaRecorder?.state !== 'recording') return
     discardRecording = true
     mediaRecorder?.stop()
   }
