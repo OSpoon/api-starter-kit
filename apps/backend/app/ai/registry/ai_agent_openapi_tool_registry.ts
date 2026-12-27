@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
+import { requiresManualApproval } from '@api-starter-kit/ai-chat-contract/approval'
 import openapi from '@foadonis/openapi/services/main'
 import { z } from 'zod'
 
@@ -19,6 +20,7 @@ type OpenApiOperation = {
   name: string
   method: Uppercase<OpenApiMethod>
   path: string
+  aiRisk: 'standard' | 'sensitive'
   operationId: string
   summary: string
   description: string
@@ -221,24 +223,13 @@ function isExcludedOperation(path: string, method: OpenApiMethod) {
   return false
 }
 
-function requiresConfirmationRegardlessOfMethod(operation: OpenApiOperation) {
-  if (operation.method === 'GET') return false
-  return (
-    operation.method === 'DELETE' ||
-    operation.path.startsWith('/api/v1/api-keys') ||
-    operation.path.startsWith('/api/v1/system/users') ||
-    operation.path.startsWith('/api/v1/system/roles') ||
-    operation.path.startsWith('/api/v1/system/ai-automations')
-  )
-}
-
 function getOperationMode(
   operation: OpenApiOperation,
   settings: Awaited<ReturnType<typeof getAiAgentOpenApiToolSettings>>
 ) {
   const configuredMode = settings.methodModes[operation.method]
   if (configuredMode === 'disabled') return configuredMode
-  if (requiresConfirmationRegardlessOfMethod(operation)) return 'confirm' as const
+  if (operation.aiRisk === 'sensitive') return 'confirm' as const
   return configuredMode
 }
 
@@ -287,6 +278,9 @@ function buildOperations(document: OpenApiDocument): OpenApiOperation[] {
         name,
         method: method.toUpperCase() as Uppercase<OpenApiMethod>,
         path,
+        aiRisk: requiresManualApproval(method.toUpperCase(), operation['x-ai-risk'])
+          ? 'sensitive'
+          : 'standard',
         operationId,
         summary: String(operation.summary ?? operationId),
         description: String(operation.description ?? ''),

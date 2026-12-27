@@ -57,6 +57,7 @@ interface AiChatAssistantConversationState {
 interface AiChatAssistantApprovalState {
   confirmation: AiChatConfirmation | null
   mode: 'manual' | 'session_auto'
+  granted?: boolean
   modeUpdating: boolean
   showModeSelector: boolean
   confirming: boolean
@@ -543,6 +544,7 @@ watch(
             :show-welcome-suggestions="displayMessages.every((message) => message.id === 'welcome')"
             :approval="approval"
             :approval-mode="approvalMode"
+            :approval-granted="assistantState.approval.granted"
             :approval-mode-updating="approvalModeUpdating"
             :show-approval-mode-selector="showApprovalModeSelector"
             :approval-loading="approvalLoading"

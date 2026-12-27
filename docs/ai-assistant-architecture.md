@@ -53,6 +53,9 @@ flowchart TB
 | 请求     | 向固定的 `APP_URL` 转发当前用户的 Bearer Token。目标 API 负责认证、参数校验和授权。                    |
 | 输出     | 脱敏后限制在 96 KiB。个人资料仅传递角色和权限，审计日志移除 IP、User-Agent、metadata 和邮箱。          |
 
+从 `@api-starter-kit/ai-chat-contract/approval` 导入 `aiRisk`，在控制器中用 `@ApiOperation({ summary: '创建草稿', ...aiRisk('standard') })` 声明 `x-ai-risk`。
+GET 默认按普通查询处理。POST、PUT、PATCH 只有显式声明 `standard` 才能按管理员策略直接执行或参与会话自动批准。未声明的写操作、无效标记、`sensitive` 和 DELETE 需要逐次人工批准。禁用策略始终优先。
+
 ### 受控操作
 
 确认 API 复核会话归属、权限、提议和目标状态，并记录审计。模型文本不能授权。会话自动批准的生效和撤销条件见[助手能力](ai-assistant-capabilities.md)。

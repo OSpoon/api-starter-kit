@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
+import { aiRisk } from '@api-starter-kit/ai-chat-contract/approval'
 import {
   ApiBody,
   ApiOperation,
@@ -769,6 +770,7 @@ export default class AiWorkflowsController {
   @ApiOperation({
     tags: ['AI Workflows'],
     summary: '运行可视化工作流',
+    ...aiRisk('standard'),
     description: '基于 LangGraph 编译并执行工作流草稿；支持 ?stream=1 返回逐节点 SSE 进度。',
   })
   @ApiParam({ name: 'id', schema: { type: 'integer', minimum: 1 } })
@@ -864,6 +866,7 @@ export default class AiWorkflowsController {
   @ApiOperation({
     tags: ['AI Workflows'],
     summary: '确认并恢复挂起的工作流运行',
+    ...aiRisk('sensitive'),
     description:
       '对处于 waiting_confirmation 状态的运行记录提交同意或拒绝，支持附带审批意见或覆盖变量。',
   })

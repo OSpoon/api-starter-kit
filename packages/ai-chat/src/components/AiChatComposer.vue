@@ -59,6 +59,7 @@ const props = withDefaults(
     showWelcomeSuggestions?: boolean
     approval?: AiChatConfirmation | null
     approvalMode?: 'manual' | 'session_auto'
+    approvalGranted?: boolean
     approvalModeUpdating?: boolean
     showApprovalModeSelector?: boolean
     approvalLoading?: boolean
@@ -181,6 +182,13 @@ async function attachNativePhoto(pick: typeof takeAiChatPhoto) {
       @copy="emit('copyCredential', $event)"
       @dismiss="emit('dismissCredential')"
     />
+    <p
+      v-if="showApprovalModeSelector && approvalMode === 'session_auto'"
+      role="status"
+      class="px-3 text-xs text-muted-foreground"
+    >
+      {{ approvalGranted ? t('ai_chat.approval.granted') : t('ai_chat.approval.awaiting') }}
+    </p>
     <AiChatApprovalCard
       v-if="approval"
       :approval="approval"
@@ -368,7 +376,9 @@ async function attachNativePhoto(pick: typeof takeAiChatPhoto) {
             <DropdownMenuTrigger as-child>
               <InputGroupButton
                 size="icon-sm"
-                :disabled="disabled || loading || approvalModeUpdating"
+                :disabled="
+                  disabled || (loading && approvalMode !== 'session_auto') || approvalModeUpdating
+                "
                 :title="
                   approvalMode === 'session_auto'
                     ? t('ai_chat.approval.session_auto')
@@ -387,7 +397,7 @@ async function attachNativePhoto(pick: typeof takeAiChatPhoto) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" class="w-36 max-w-[calc(100vw-2rem)]">
               <DropdownMenuItem
-                :disabled="disabled || loading || approvalModeUpdating"
+                :disabled="disabled || approvalModeUpdating"
                 @click="emit('approvalModeChange', 'manual')"
               >
                 <span class="min-w-0 flex-1">{{ t('ai_chat.approval.ask_each_time') }}</span>

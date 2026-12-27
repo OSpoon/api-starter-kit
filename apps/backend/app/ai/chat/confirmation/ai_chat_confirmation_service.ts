@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
+import { canAutoApprove } from '@api-starter-kit/ai-chat-contract/approval'
 import { DateTime } from 'luxon'
 
 import { upsertAgentToolResult } from '#ai/agent'
@@ -77,6 +78,9 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
     throw new AiAgentConfirmationError('受控操作确认不存在', 404)
   }
   if (autoApprove) {
+    if (!canAutoApprove(confirmationRecord)) {
+      throw new AiAgentConfirmationError('此操作需要手动批准', 403)
+    }
     const currentConversation = await AiChatConversation.query()
       .where('id', conversation.id)
       .where('user_id', userId)
@@ -164,7 +168,7 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
     }
     throw error
   }
-  if (!autoApprove && confirmation.status === 'confirmed') {
+  if (!autoApprove && canAutoApprove(confirmationRecord) && confirmation.status === 'confirmed') {
     const grantedAt = DateTime.now()
     const updated = await AiChatConversation.query()
       .where('id', conversation.id)
