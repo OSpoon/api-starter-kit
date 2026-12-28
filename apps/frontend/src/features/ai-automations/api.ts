@@ -22,6 +22,7 @@ export type AiAutomation = {
   nextRunAt: string | null
   enabled: boolean
   webhookConfigured: boolean
+  webhookSecretConfigured?: boolean
   webhookUrl: string | null
   webhookType: AiAutomationWebhookType
   createdAt: string
@@ -35,6 +36,7 @@ export type AiAutomationInput = {
   schedule: { cron: string }
   webhookType?: AiAutomationWebhookType
   webhookUrl?: string | null
+  webhookSecret?: string | null
 }
 
 export type AiAutomationRun = {

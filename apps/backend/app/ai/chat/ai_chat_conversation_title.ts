@@ -6,7 +6,9 @@ import type { AgentAssistantMessage } from '#ai/agent'
 import { createPiAgentSession } from '#ai/agent/pi'
 import { aiAgentConversationTitlePrompt } from '#ai/policy/ai_agent_prompt_policy'
 import { getAiAgentModelConfig } from '#ai/runtime/ai_agent_runtime'
+import { resolveTaskModelCandidates } from '#services/ai_model_routing_service'
 import { recordAiUsageEvent } from '#services/ai_usage_service'
+import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
 
 export function createAiChatConversationTitle(content: string) {
   const title = content.replace(/\s+/g, ' ').trim()
@@ -22,7 +24,31 @@ export async function generateAiChatConversationTitleFromImage(input: {
   pageTitle?: string
   signal?: AbortSignal
 }) {
-  const model = await getAiAgentModelConfig()
+  const [primaryModel, runtimeConfig] = await Promise.all([
+    getAiAgentModelConfig(),
+    readRuntimeLlmConfiguration(),
+  ])
+  const [selected] = resolveTaskModelCandidates(
+    'lightweight',
+    {
+      model: primaryModel.modelId,
+      baseURL: primaryModel.baseUrl,
+      apiKey: primaryModel.apiKey ?? null,
+    },
+    {
+      lightweightModel: runtimeConfig.lightweight.model,
+      lightweightBaseUrl: runtimeConfig.lightweight.baseURL,
+      lightweightApiKey: runtimeConfig.lightweight.apiKey ?? null,
+    }
+  )
+  const model =
+    selected && selected.model !== primaryModel.modelId
+      ? await getAiAgentModelConfig({
+          modelId: selected.model,
+          baseUrl: selected.baseURL,
+          apiKey: selected.apiKey,
+        })
+      : primaryModel
   const agentRunId = randomUUID()
   const session = await createPiAgentSession({
     model,

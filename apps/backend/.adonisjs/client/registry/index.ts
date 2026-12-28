@@ -366,6 +366,30 @@ const routes = {
     tokens: [{"old":"/api/v1/ai-chat/conversations/:id/approval-mode","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/conversations/:id/approval-mode","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/conversations/:id/approval-mode","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/conversations/:id/approval-mode","type":0,"val":"conversations","end":""},{"old":"/api/v1/ai-chat/conversations/:id/approval-mode","type":1,"val":"id","end":""},{"old":"/api/v1/ai-chat/conversations/:id/approval-mode","type":0,"val":"approval-mode","end":""}],
     types: placeholder as Registry['ai_chat.update_approval_mode']['types'],
   },
+  'ai_chat_memories.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/ai-chat/memories',
+    tokens: [{"old":"/api/v1/ai-chat/memories","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/memories","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/memories","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/memories","type":0,"val":"memories","end":""}],
+    types: placeholder as Registry['ai_chat_memories.index']['types'],
+  },
+  'ai_chat_memories.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/ai-chat/memories',
+    tokens: [{"old":"/api/v1/ai-chat/memories","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/memories","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/memories","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/memories","type":0,"val":"memories","end":""}],
+    types: placeholder as Registry['ai_chat_memories.store']['types'],
+  },
+  'ai_chat_memories.update': {
+    methods: ["PATCH"],
+    pattern: '/api/v1/ai-chat/memories/:id',
+    tokens: [{"old":"/api/v1/ai-chat/memories/:id","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/memories/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/memories/:id","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/memories/:id","type":0,"val":"memories","end":""},{"old":"/api/v1/ai-chat/memories/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['ai_chat_memories.update']['types'],
+  },
+  'ai_chat_memories.destroy': {
+    methods: ["DELETE"],
+    pattern: '/api/v1/ai-chat/memories/:id',
+    tokens: [{"old":"/api/v1/ai-chat/memories/:id","type":0,"val":"api","end":""},{"old":"/api/v1/ai-chat/memories/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/ai-chat/memories/:id","type":0,"val":"ai-chat","end":""},{"old":"/api/v1/ai-chat/memories/:id","type":0,"val":"memories","end":""},{"old":"/api/v1/ai-chat/memories/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['ai_chat_memories.destroy']['types'],
+  },
   'ai_chat_support.transcribe': {
     methods: ["POST"],
     pattern: '/api/v1/ai-chat/transcribe',

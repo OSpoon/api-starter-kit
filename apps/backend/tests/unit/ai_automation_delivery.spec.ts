@@ -3,7 +3,12 @@ import { DateTime } from 'luxon'
 
 import type AiAutomation from '#models/ai_automation'
 import type AiAutomationRun from '#models/ai_automation_run'
-import { createWebhookBody } from '#services/ai_automation_delivery_service'
+import {
+  createWebhookBody,
+  executeWebhookWithRetry,
+  signWebhookPayload,
+  WebhookHttpError,
+} from '#services/ai_automation_delivery_service'
 
 const run = {
   id: 17,
@@ -52,5 +57,47 @@ test.group('AI automation webhook delivery', () => {
     assert.include(body.text.content, '错误：模型暂时不可用')
     assert.isAtMost(Buffer.byteLength(body.text.content), 2_048)
     assert.isTrue(body.text.content.endsWith('…'))
+  })
+
+  test('signs webhook payloads deterministically with HMAC-SHA256', ({ assert }) => {
+    const sig1 = signWebhookPayload('top-secret', '1700000000', '{"ok":true}')
+    const sig2 = signWebhookPayload('top-secret', '1700000000', '{"ok":true}')
+    const sigOther = signWebhookPayload('top-secret', '1700000001', '{"ok":true}')
+
+    assert.match(sig1, /^sha256=[a-f0-9]{64}$/)
+    assert.equal(sig1, sig2)
+    assert.notEqual(sig1, sigOther)
+  })
+
+  test('retries transient webhook errors with exponential backoff and skips 4xx', async ({
+    assert,
+  }) => {
+    const delays: number[] = []
+    let calls = 0
+    const outcome = await executeWebhookWithRetry(
+      async () => {
+        calls += 1
+        if (calls < 3) throw new WebhookHttpError(502)
+        return 'ok'
+      },
+      { baseDelayMs: 10, sleep: async (ms) => void delays.push(ms) }
+    )
+    assert.equal(outcome.result, 'ok')
+    assert.equal(outcome.attempts, 3)
+    assert.deepEqual(delays, [10, 20])
+
+    let clientErrorCalls = 0
+    await assert.rejects(
+      () =>
+        executeWebhookWithRetry(
+          async () => {
+            clientErrorCalls += 1
+            throw new WebhookHttpError(400)
+          },
+          { baseDelayMs: 10, sleep: async () => undefined }
+        ),
+      /HTTP 400/
+    )
+    assert.equal(clientErrorCalls, 1)
   })
 })

@@ -56,6 +56,7 @@ type FormValues = {
   cron: string
   webhookType: 'generic' | 'wecom'
   webhookUrl: string
+  webhookSecret: string
 }
 
 const schema = computed(() =>
@@ -73,6 +74,7 @@ const schema = computed(() =>
       webhookUrl: props.automation
         ? z.string().max(2_048)
         : z.string().trim().min(1, t('ai_automations.validation.webhook')).max(2_048),
+      webhookSecret: z.string().max(500),
     })
   )
 )
@@ -86,6 +88,7 @@ const form = useForm<FormValues>({
     cron: '0 9 * * 1-5',
     webhookType: 'generic',
     webhookUrl: '',
+    webhookSecret: '',
   },
 })
 
@@ -134,6 +137,7 @@ watch(
         cron: automation ? (automation.schedule.cron ?? '') : '0 9 * * 1-5',
         webhookType: automation?.webhookType ?? 'generic',
         webhookUrl: automation?.webhookUrl ?? '',
+        webhookSecret: '',
       },
     })
   },
@@ -169,6 +173,7 @@ const onSubmit = form.handleSubmit((values) => {
     schedule: { cron: values.cron.trim() },
     webhookType: values.webhookType,
     ...(values.webhookUrl.trim() ? { webhookUrl: values.webhookUrl.trim() } : {}),
+    ...(values.webhookSecret.trim() ? { webhookSecret: values.webhookSecret.trim() } : {}),
     enabled: props.automation?.enabled ?? true,
   })
 }, onInvalidSubmit)
@@ -300,6 +305,29 @@ const onSubmit = form.handleSubmit((values) => {
                       )
                 }}
               </FormDescription>
+              <FormMessage />
+            </FormItem>
+          </FormField>
+          <FormField
+            v-if="form.values.webhookType === 'generic'"
+            v-slot="{ componentField }"
+            name="webhookSecret"
+            :validate-on-blur="false"
+          >
+            <FormItem>
+              <FormLabel>Webhook 签名密钥（可选）</FormLabel>
+              <FormControl>
+                <Input
+                  v-bind="componentField"
+                  type="password"
+                  autocomplete="new-password"
+                  :placeholder="
+                    automation?.webhookSecretConfigured
+                      ? '已配置（留空保持不变）'
+                      : '用于生成 X-Automation-Signature-256'
+                  "
+                />
+              </FormControl>
               <FormMessage />
             </FormItem>
           </FormField>

@@ -68,6 +68,7 @@ export function buildAiAgentSystemPrompt(input: {
   selectedWorkflows?: AiAgentAvailableWorkflow[]
   availableWorkflows?: AiAgentAvailableWorkflow[]
   availableMcpServers?: AiAgentAvailableMcpServer[]
+  userMemoriesContext?: string
   finalResponseOnly?: boolean
 }) {
   const channelPolicy =
@@ -108,10 +109,16 @@ export function buildAiAgentSystemPrompt(input: {
   const finalResponsePolicy = input.finalResponseOnly
     ? '\nFinal response policy:\nAll tool work for this request is complete. Answer the original request using the conversation and tool results as evidence. Do not call tools or request confirmation. Ignore intermediate assistant drafts; if the results do not answer the request, state the limitation.\n'
     : ''
+  const userMemoriesBlock =
+    input.capabilityMode === 'knowledge-only' ||
+    input.capabilityMode === 'automation-readonly' ||
+    !input.userMemoriesContext
+      ? ''
+      : input.userMemoriesContext
   const capabilityPolicy =
     input.capabilityMode === 'knowledge-only' ? visitorPolicy : domainPolicies
   return `${input.identity}
-${systemPolicy}${capabilityPolicy}${channelPolicy}${automationPolicy}${finalResponsePolicy}${skillsContext}${selectedSkillsContext}${workflowsContext}${selectedWorkflowsContext}${mcpServersContext}
+${systemPolicy}${capabilityPolicy}${channelPolicy}${automationPolicy}${finalResponsePolicy}${skillsContext}${selectedSkillsContext}${workflowsContext}${selectedWorkflowsContext}${mcpServersContext}${userMemoriesBlock}
 ${formatPageContext(input.context)}${input.liveSessionContext ?? ''}
 `
 }
@@ -125,7 +132,8 @@ export function createAiAgentSystemPrompt(
   selectedSkills?: AiAgentAvailableSkill[],
   selectedWorkflows?: AiAgentAvailableWorkflow[],
   availableWorkflows?: AiAgentAvailableWorkflow[],
-  availableMcpServers?: AiAgentAvailableMcpServer[]
+  availableMcpServers?: AiAgentAvailableMcpServer[],
+  userMemoriesContext?: string
 ) {
   return buildAiAgentSystemPrompt({
     identity: 'You are Azhe (阿哲), the Admin Console AI assistant.',
@@ -138,5 +146,6 @@ export function createAiAgentSystemPrompt(
     selectedWorkflows,
     availableWorkflows,
     availableMcpServers,
+    userMemoriesContext,
   })
 }

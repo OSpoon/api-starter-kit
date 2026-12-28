@@ -727,6 +727,54 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/ai_chat_controller').default['updateApprovalMode']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'ai_chat_memories.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/ai-chat/memories'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/memories_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/memories_controller').default['index']>>>
+    }
+  }
+  'ai_chat_memories.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/ai-chat/memories'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_user_memory').createAiUserMemoryValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_user_memory').createAiUserMemoryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/memories_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/memories_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'ai_chat_memories.update': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/ai-chat/memories/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai_user_memory').updateAiUserMemoryValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai_user_memory').updateAiUserMemoryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/memories_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/memories_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'ai_chat_memories.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/ai-chat/memories/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/ai_chat/memories_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/ai_chat/memories_controller').default['destroy']>>>
+    }
+  }
   'ai_chat_support.transcribe': {
     methods: ["POST"]
     pattern: '/api/v1/ai-chat/transcribe'

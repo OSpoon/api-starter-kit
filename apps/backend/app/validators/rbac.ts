@@ -97,6 +97,14 @@ export const createManagedUserValidator = vine.compile(
     fullName: vine.string().trim().minLength(1).maxLength(120),
     email: vine.string().trim().email().maxLength(254),
     roleIds: vine.array(vine.number().positive()),
+    monthlyAiTokenLimit: vine
+      .number()
+      .withoutDecimals()
+      .min(1)
+      .max(1_000_000_000)
+      .optional()
+      .nullable(),
+    monthlyAiBudgetUsd: vine.number().min(0.01).max(1_000_000).optional().nullable(),
   })
 )
 
@@ -105,6 +113,14 @@ export const updateManagedUserValidator = vine.compile(
     fullName: vine.string().trim().minLength(1).maxLength(120),
     email: vine.string().trim().email().maxLength(254),
     roleIds: vine.array(vine.number().positive()),
+    monthlyAiTokenLimit: vine
+      .number()
+      .withoutDecimals()
+      .min(1)
+      .max(1_000_000_000)
+      .optional()
+      .nullable(),
+    monthlyAiBudgetUsd: vine.number().min(0.01).max(1_000_000).optional().nullable(),
   })
 )
 

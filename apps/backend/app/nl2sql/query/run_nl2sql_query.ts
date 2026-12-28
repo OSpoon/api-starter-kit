@@ -2,6 +2,7 @@ import { redactAiAgentSensitiveValue } from '#ai/core/ai_agent_sensitive_data'
 import nl2sqlConfig from '#config/nl2sql'
 import type DataSource from '#models/data_source'
 import { resolveRuntime } from '#nl2sql/datasource/runtime'
+import { inferNl2SqlChartSpec } from '#nl2sql/query/chart_spec'
 import { analyzeReadOnlySql, SQLValidationError } from '#nl2sql/sql/validate'
 
 export async function executeNl2SqlQuery(input: {
@@ -52,5 +53,6 @@ export async function executeNl2SqlQuery(input: {
     previewRowCount: execution.previewRowCount,
     truncated: execution.truncated,
     executionTimeMs: execution.executionTimeMs,
+    chartSpec: inferNl2SqlChartSpec(execution.columns, rows),
   }
 }

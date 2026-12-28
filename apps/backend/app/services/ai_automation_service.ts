@@ -18,6 +18,7 @@ export type AiAutomationPayload = {
   schedule: { cron: string }
   webhookType?: AiAutomationWebhookType
   webhookUrl?: string | null
+  webhookSecret?: string | null
 }
 
 async function resolveWorkflowId(workflowId: number | null | undefined): Promise<number | null> {
@@ -67,9 +68,19 @@ function normalizeDeliveries(
   return encryptedWebhookUrl
 }
 
+function normalizeWebhookSecret(
+  secret: string | null | undefined,
+  existingEncryptedSecret: string | null = null
+) {
+  if (secret === undefined) return existingEncryptedSecret
+  const trimmed = secret?.trim()
+  return trimmed ? encryption.encrypt(trimmed) : null
+}
+
 export async function createAiAutomation(userId: number, input: AiAutomationPayload) {
   const schedule = normalizeSchedule(input.schedule)
   const encryptedWebhookUrl = normalizeDeliveries(input)
+  const encryptedWebhookSecret = normalizeWebhookSecret(input.webhookSecret)
   const workflowId = await resolveWorkflowId(input.workflowId)
   return AiAutomation.create({
     userId,
@@ -78,6 +89,7 @@ export async function createAiAutomation(userId: number, input: AiAutomationPayl
     workflowId,
     ...schedule,
     encryptedWebhookUrl,
+    encryptedWebhookSecret,
     webhookType: input.webhookType ?? 'generic',
     enabled: true,
   })
@@ -89,6 +101,10 @@ export async function updateAiAutomation(
 ) {
   const schedule = normalizeSchedule(input.schedule)
   const encryptedWebhookUrl = normalizeDeliveries(input, automation.encryptedWebhookUrl)
+  const encryptedWebhookSecret = normalizeWebhookSecret(
+    input.webhookSecret,
+    automation.encryptedWebhookSecret
+  )
   const workflowId =
     input.workflowId === undefined
       ? automation.workflowId
@@ -99,6 +115,7 @@ export async function updateAiAutomation(
     workflowId,
     ...schedule,
     encryptedWebhookUrl,
+    encryptedWebhookSecret,
     webhookType: input.webhookType ?? automation.webhookType,
     enabled: input.enabled,
     nextRunAt: schedule.nextRunAt,
@@ -158,6 +175,7 @@ export function serializeAiAutomation(automation: AiAutomation, revealWebhookUrl
     nextRunAt: automation.nextRunAt?.toISO() ?? null,
     enabled: automation.enabled,
     webhookConfigured: Boolean(automation.encryptedWebhookUrl),
+    webhookSecretConfigured: Boolean(automation.encryptedWebhookSecret),
     webhookUrl,
     webhookType: automation.webhookType,
     createdAt: automation.createdAt.toISO() ?? '',

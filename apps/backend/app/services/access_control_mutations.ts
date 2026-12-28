@@ -304,6 +304,8 @@ export async function createManagedUser(input: {
   email: string
   password: string
   roleIds: number[]
+  monthlyAiTokenLimit?: number | null
+  monthlyAiBudgetUsd?: number | null
   source: MutationSource
 }) {
   return db.transaction(async (trx) => {
@@ -317,7 +319,16 @@ export async function createManagedUser(input: {
       resolvedRoles.roles.flatMap((role) => role.permissions.map((permission) => permission.code))
     )
     const user = await User.create(
-      { fullName: input.fullName, email: input.email, password: input.password },
+      {
+        fullName: input.fullName,
+        email: input.email,
+        password: input.password,
+        monthlyAiTokenLimit: input.monthlyAiTokenLimit ?? null,
+        monthlyAiBudgetUsd:
+          input.monthlyAiBudgetUsd === null || input.monthlyAiBudgetUsd === undefined
+            ? null
+            : input.monthlyAiBudgetUsd.toFixed(4),
+      },
       { client: trx }
     )
     await user.related('roles').sync(resolvedRoles.ids, false, trx)
@@ -343,6 +354,8 @@ export async function updateManagedUser(input: {
   fullName: string
   email: string
   roleIds: number[]
+  monthlyAiTokenLimit?: number | null
+  monthlyAiBudgetUsd?: number | null
   source: MutationSource
 }) {
   return db.transaction(async (trx) => {
@@ -363,6 +376,13 @@ export async function updateManagedUser(input: {
     })
     user.fullName = input.fullName
     user.email = input.email
+    if (input.monthlyAiTokenLimit !== undefined) {
+      user.monthlyAiTokenLimit = input.monthlyAiTokenLimit
+    }
+    if (input.monthlyAiBudgetUsd !== undefined) {
+      user.monthlyAiBudgetUsd =
+        input.monthlyAiBudgetUsd === null ? null : input.monthlyAiBudgetUsd.toFixed(4)
+    }
     await user.save()
     await user.related('roles').sync(resolvedRoles.ids, false, trx)
     await recordAuditEvent(

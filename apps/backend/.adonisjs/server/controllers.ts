@@ -25,6 +25,7 @@ export const controllers = {
     AiChat: () => import('#controllers/ai_chat/ai_chat_controller'),
     Confirmation: () => import('#controllers/ai_chat/confirmation_controller'),
     Helpers: () => import('#controllers/ai_chat/helpers'),
+    Memories: () => import('#controllers/ai_chat/memories_controller'),
     MessageSending: () => import('#controllers/ai_chat/message_sending_controller'),
     Messages: () => import('#controllers/ai_chat/messages_controller'),
     Schemas: () => import('#controllers/ai_chat/schemas'),

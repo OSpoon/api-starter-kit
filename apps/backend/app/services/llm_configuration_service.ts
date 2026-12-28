@@ -30,6 +30,23 @@ type LlmConfigInput =
       embeddingModel?: string | null
       embeddingDimensions: number
     }
+  | {
+      service: 'lightweight'
+      lightweightApiKey?: string | null
+      lightweightBaseUrl?: string | null
+      lightweightModel?: string | null
+    }
+  | {
+      service: 'rerank'
+      rerankApiKey?: string | null
+      rerankBaseUrl?: string | null
+      rerankModel?: string | null
+    }
+  | {
+      service: 'quota'
+      monthlyUserTokenLimit?: number | null
+      monthlyUserBudgetUsd?: number | null
+    }
 
 function encryptSecret(value?: string | null) {
   return value?.trim() ? encryption.encrypt(value.trim()) : null
@@ -125,6 +142,26 @@ export async function readRuntimeLlmConfiguration() {
       model: config.embeddingModel ?? '',
       dimensions: Number(config.embeddingDimensions || 1024),
     },
+    lightweight: {
+      apiKey: decryptSecret(config.lightweightApiKey) ?? undefined,
+      baseURL: config.lightweightBaseUrl ?? null,
+      model: config.lightweightModel ?? null,
+    },
+    rerank: {
+      apiKey: decryptSecret(config.rerankApiKey) ?? undefined,
+      url: config.rerankBaseUrl ?? null,
+      model: config.rerankModel ?? null,
+    },
+    quota: {
+      tokenLimit:
+        config.monthlyUserTokenLimit !== null && config.monthlyUserTokenLimit !== undefined
+          ? Number(config.monthlyUserTokenLimit)
+          : null,
+      costLimitUsd:
+        config.monthlyUserBudgetUsd !== null && config.monthlyUserBudgetUsd !== undefined
+          ? Number(config.monthlyUserBudgetUsd)
+          : null,
+    },
   }
 }
 
@@ -145,6 +182,38 @@ export async function updateLlmConfiguration(input: LlmConfigInput) {
     }
     config.asrModel = input.asrModel.trim()
     if (input.asrApiKey?.trim()) config.asrApiKey = encryptSecret(input.asrApiKey)
+  } else if (input.service === 'lightweight') {
+    if (input.lightweightBaseUrl !== undefined) {
+      config.lightweightBaseUrl = input.lightweightBaseUrl?.trim() || null
+    }
+    if (input.lightweightModel !== undefined) {
+      config.lightweightModel = input.lightweightModel?.trim() || null
+    }
+    if (input.lightweightApiKey === null) {
+      config.lightweightApiKey = null
+    } else if (input.lightweightApiKey?.trim()) {
+      config.lightweightApiKey = encryptSecret(input.lightweightApiKey)
+    }
+  } else if (input.service === 'rerank') {
+    if (input.rerankBaseUrl !== undefined) {
+      config.rerankBaseUrl = input.rerankBaseUrl?.trim() || null
+    }
+    if (input.rerankModel !== undefined) {
+      config.rerankModel = input.rerankModel?.trim() || null
+    }
+    if (input.rerankApiKey === null) {
+      config.rerankApiKey = null
+    } else if (input.rerankApiKey?.trim()) {
+      config.rerankApiKey = encryptSecret(input.rerankApiKey)
+    }
+  } else if (input.service === 'quota') {
+    if (input.monthlyUserTokenLimit !== undefined) {
+      config.monthlyUserTokenLimit = input.monthlyUserTokenLimit
+    }
+    if (input.monthlyUserBudgetUsd !== undefined) {
+      config.monthlyUserBudgetUsd =
+        input.monthlyUserBudgetUsd === null ? null : input.monthlyUserBudgetUsd.toFixed(4)
+    }
   } else {
     const previousDimensions = Number(config.embeddingDimensions || 1024)
     const nextDimensions = Number(input.embeddingDimensions)
@@ -237,6 +306,26 @@ export function serializeLlmConfiguration(config: LlmConfiguration) {
       model: config.embeddingModel ?? '',
       dimensions: Number(config.embeddingDimensions || 1024),
       apiKeyConfigured: Boolean(config.embeddingApiKey || config.chatApiKey),
+    },
+    lightweight: {
+      baseUrl: config.lightweightBaseUrl,
+      model: config.lightweightModel ?? '',
+      apiKeyConfigured: Boolean(config.lightweightApiKey),
+    },
+    rerank: {
+      baseUrl: config.rerankBaseUrl,
+      model: config.rerankModel ?? '',
+      apiKeyConfigured: Boolean(config.rerankApiKey),
+    },
+    quota: {
+      monthlyUserTokenLimit:
+        config.monthlyUserTokenLimit !== null && config.monthlyUserTokenLimit !== undefined
+          ? Number(config.monthlyUserTokenLimit)
+          : null,
+      monthlyUserBudgetUsd:
+        config.monthlyUserBudgetUsd !== null && config.monthlyUserBudgetUsd !== undefined
+          ? Number(config.monthlyUserBudgetUsd)
+          : null,
     },
     updatedAt: config.updatedAt.toISO(),
   }

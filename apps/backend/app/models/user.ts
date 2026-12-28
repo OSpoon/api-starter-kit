@@ -56,6 +56,12 @@ export default class User extends compose(UserSchema, withAuthFinder(hash)) {
   @column.dateTime()
   declare disabledAt: DateTime | null
 
+  @column()
+  declare monthlyAiTokenLimit: number | null
+
+  @column()
+  declare monthlyAiBudgetUsd: string | null
+
   @manyToMany(() => Role, {
     pivotTable: 'user_roles',
     pivotTimestamps: { createdAt: 'created_at', updatedAt: false },

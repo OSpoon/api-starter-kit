@@ -67,6 +67,30 @@ export default class LlmConfiguration extends BaseModel {
   @column()
   declare embeddingDimensions: number
 
+  @column({ serializeAs: null })
+  declare lightweightApiKey: string | null
+
+  @column()
+  declare lightweightBaseUrl: string | null
+
+  @column()
+  declare lightweightModel: string | null
+
+  @column({ serializeAs: null })
+  declare rerankApiKey: string | null
+
+  @column()
+  declare rerankBaseUrl: string | null
+
+  @column()
+  declare rerankModel: string | null
+
+  @column()
+  declare monthlyUserTokenLimit: number | null
+
+  @column()
+  declare monthlyUserBudgetUsd: string | number | null
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 

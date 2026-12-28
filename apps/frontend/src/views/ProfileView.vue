@@ -14,7 +14,7 @@ import { PASSWORD_EXPIRY_DAYS, passwordDaysRemaining } from '@api-starter-kit/ap
 import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { Badge } from '@api-starter-kit/ui/badge'
 import { Button } from '@api-starter-kit/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@api-starter-kit/ui/card'
 import FormDialogContent from '@api-starter-kit/ui/common/FormDialogContent.vue'
 import FormDialogFooter from '@api-starter-kit/ui/common/FormDialogFooter.vue'
 import SegmentedCodeInput from '@api-starter-kit/ui/common/SegmentedCodeInput.vue'
@@ -34,7 +34,7 @@ import { firstFormError } from '@api-starter-kit/ui/lib/form-validation'
 import { formatDateValue } from '@api-starter-kit/ui/lib/format'
 import { cn } from '@api-starter-kit/ui/lib/utils'
 import { Separator } from '@api-starter-kit/ui/separator'
-import { Copy } from '@lucide/vue'
+import { BrainCircuit, Copy, MessageSquare, ShieldCheck, UserRound } from '@lucide/vue'
 import { toTypedSchema } from '@vee-validate/zod'
 import { useForm } from 'vee-validate'
 import { toast } from 'vue-sonner'
@@ -43,7 +43,9 @@ import { z } from 'zod'
 import DescriptionActionRow from '@/components/common/DescriptionActionRow.vue'
 import DingtalkIcon from '@/components/common/DingtalkIcon.vue'
 import FeishuIcon from '@/components/common/FeishuIcon.vue'
+import SettingsSectionNavigation from '@/components/common/SettingsSectionNavigation.vue'
 import WecomIcon from '@/components/common/WecomIcon.vue'
+import AiUserMemoriesCard from '@/components/profile/AiUserMemoriesCard.vue'
 import SettingsPageTemplate from '@/components/templates/SettingsPageTemplate.vue'
 
 const auth = useAuthStore()
@@ -51,6 +53,24 @@ const { copy: copyText } = useCopyText()
 const router = useRouter()
 const route = useRoute()
 const { t, locale } = useI18n()
+
+type ProfileSection = 'basic' | 'security' | 'channels' | 'memory'
+const activeSection = ref<ProfileSection>('basic')
+const profileSections = computed(() => [
+  { value: 'basic' as const, label: t('profile.basic_info'), icon: UserRound },
+  { value: 'security' as const, label: t('profile.security'), icon: ShieldCheck },
+  { value: 'channels' as const, label: t('profile.channel_binding.title'), icon: MessageSquare },
+  { value: 'memory' as const, label: t('profile.ai_memory.title'), icon: BrainCircuit },
+])
+const userInitials = computed(() => {
+  const source = auth.user?.fullName?.trim() || auth.user?.email?.trim() || 'U'
+  const parts = source.split(/\s+/)
+  if (parts.length >= 2) return `${parts[0]!.charAt(0)}${parts[1]!.charAt(0)}`.toUpperCase()
+  return source.slice(0, 2).toUpperCase()
+})
+const boundChannelCount = computed(
+  () => [isWecomBound.value, isFeishuBound.value, isDingtalkBound.value].filter(Boolean).length
+)
 
 const isLoading = ref(false)
 const disablePassword = ref('')
@@ -326,209 +346,371 @@ onMounted(async () => {
 </script>
 
 <template>
-  <SettingsPageTemplate :title="t('profile.title')" :description="t('profile.desc')">
-    <Card class="rounded-xl">
-      <CardHeader>
-        <CardTitle>{{ t('profile.basic_info') }}</CardTitle>
-        <CardDescription>{{ t('profile.basic_desc') }}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <dl class="grid gap-3 sm:grid-cols-2">
-          <div class="rounded-lg border bg-muted/20 p-4">
-            <dt class="text-sm font-medium text-muted-foreground">{{ t('profile.full_name') }}</dt>
-            <dd class="mt-1.5 font-medium break-words">{{ displayName }}</dd>
+  <SettingsPageTemplate
+    :title="t('profile.title')"
+    :description="t('profile.desc')"
+    navigation-width="9rem"
+  >
+    <template #navigation>
+      <SettingsSectionNavigation
+        v-model="activeSection"
+        :items="profileSections"
+        :label="t('profile.title')"
+      />
+    </template>
+
+    <div class="@container min-h-0 flex-1 overflow-y-auto pr-1 pb-1">
+      <!-- 基本信息 -->
+      <div v-show="activeSection === 'basic'" class="space-y-6">
+        <div
+          class="flex flex-col gap-5 rounded-xl border bg-gradient-to-br from-primary/[0.06] via-background to-muted/40 p-6 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div class="flex min-w-0 items-center gap-4">
+            <div
+              class="grid size-16 shrink-0 place-items-center rounded-full border-2 border-background bg-primary text-lg font-semibold text-primary-foreground shadow-sm"
+            >
+              {{ userInitials }}
+            </div>
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="truncate text-xl font-semibold tracking-tight">{{ displayName }}</h2>
+                <Badge v-for="role in auth.user?.roles ?? []" :key="role.id" variant="secondary">
+                  {{ role.name }}
+                </Badge>
+              </div>
+              <div class="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+                <span class="truncate">{{ auth.user?.email || '-' }}</span>
+                <Button
+                  v-if="auth.user?.email"
+                  variant="ghost"
+                  size="icon"
+                  class="size-7 shrink-0"
+                  :aria-label="t('profile.copy_email')"
+                  :title="t('profile.copy_email')"
+                  @click="copyEmail"
+                >
+                  <Copy class="size-3.5" />
+                </Button>
+              </div>
+            </div>
           </div>
-          <div class="rounded-lg border bg-muted/20 p-4">
-            <dt class="text-sm font-medium text-muted-foreground">{{ t('profile.email') }}</dt>
-            <dd class="mt-1.5 flex min-w-0 items-center justify-between gap-3">
-              <span class="truncate font-medium">{{ auth.user?.email || '-' }}</span>
-              <Button
-                v-if="auth.user?.email"
-                variant="ghost"
-                size="icon"
-                :aria-label="t('profile.copy_email')"
-                :title="t('profile.copy_email')"
-                @click="copyEmail"
-              >
-                <Copy class="size-4" />
-              </Button>
-            </dd>
+
+          <div class="flex flex-wrap items-center gap-4 text-xs sm:justify-end">
+            <span
+              class="inline-flex items-center gap-1.5"
+              :class="
+                auth.user?.twoFactorEnabled
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-muted-foreground'
+              "
+            >
+              <span class="size-1.5 rounded-full bg-current" />
+              {{
+                auth.user?.twoFactorEnabled
+                  ? t('profile.two_factor_enabled')
+                  : t('profile.two_factor_disabled')
+              }}
+            </span>
+            <span
+              class="inline-flex items-center gap-1.5"
+              :class="
+                isGithubLinked ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'
+              "
+            >
+              <span class="size-1.5 rounded-full bg-current" />
+              GitHub {{ isGithubLinked ? '已绑定' : '未绑定' }}
+            </span>
+            <span
+              class="inline-flex items-center gap-1.5"
+              :class="
+                boundChannelCount > 0
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-muted-foreground'
+              "
+            >
+              <span class="size-1.5 rounded-full bg-current" />
+              IM {{ boundChannelCount }} / 3
+            </span>
           </div>
-          <div class="rounded-lg border bg-muted/20 p-4">
-            <dt class="text-sm font-medium text-muted-foreground">{{ t('profile.account_id') }}</dt>
-            <dd class="mt-1.5 font-mono font-medium">{{ auth.user?.id ?? '-' }}</dd>
+        </div>
+
+        <div class="space-y-1">
+          <h3 class="text-sm font-semibold">{{ t('profile.basic_info') }}</h3>
+          <p class="text-sm text-muted-foreground">{{ t('profile.basic_desc') }}</p>
+        </div>
+
+        <dl class="divide-y border-y text-sm">
+          <div class="grid gap-1 py-4 sm:grid-cols-3 sm:gap-4">
+            <dt class="font-medium text-muted-foreground">{{ t('profile.account_id') }}</dt>
+            <dd class="font-mono sm:col-span-2">{{ auth.user?.id ?? '-' }}</dd>
           </div>
-          <div class="rounded-lg border bg-muted/20 p-4">
-            <dt class="text-sm font-medium text-muted-foreground">{{ t('profile.roles') }}</dt>
-            <dd class="mt-1.5 flex flex-wrap gap-2">
-              <Badge v-for="role in auth.user?.roles ?? []" :key="role.id" variant="secondary">
+          <div class="grid gap-1 py-4 sm:grid-cols-3 sm:gap-4">
+            <dt class="font-medium text-muted-foreground">{{ t('profile.full_name') }}</dt>
+            <dd class="break-words sm:col-span-2">{{ displayName }}</dd>
+          </div>
+          <div class="grid gap-1 py-4 sm:grid-cols-3 sm:gap-4">
+            <dt class="font-medium text-muted-foreground">{{ t('profile.email') }}</dt>
+            <dd class="truncate sm:col-span-2">{{ auth.user?.email || '-' }}</dd>
+          </div>
+          <div class="grid gap-1 py-4 sm:grid-cols-3 sm:gap-4">
+            <dt class="font-medium text-muted-foreground">{{ t('profile.roles') }}</dt>
+            <dd class="flex flex-wrap gap-2 sm:col-span-2">
+              <Badge v-for="role in auth.user?.roles ?? []" :key="role.id" variant="outline">
                 {{ role.name }}
               </Badge>
               <span v-if="!auth.user?.roles.length">-</span>
             </dd>
           </div>
-          <div class="rounded-lg border bg-muted/20 p-4">
-            <dt class="text-sm font-medium text-muted-foreground">{{ t('profile.created_at') }}</dt>
-            <dd class="mt-1.5 font-medium">{{ formatDate(auth.user?.createdAt) }}</dd>
+          <div class="grid gap-1 py-4 sm:grid-cols-3 sm:gap-4">
+            <dt class="font-medium text-muted-foreground">{{ t('profile.created_at') }}</dt>
+            <dd class="sm:col-span-2">{{ formatDate(auth.user?.createdAt) }}</dd>
           </div>
-          <div class="rounded-lg border bg-muted/20 p-4">
-            <dt class="text-sm font-medium text-muted-foreground">{{ t('profile.updated_at') }}</dt>
-            <dd class="mt-1.5 font-medium">{{ formatDate(auth.user?.updatedAt) }}</dd>
+          <div class="grid gap-1 py-4 sm:grid-cols-3 sm:gap-4">
+            <dt class="font-medium text-muted-foreground">{{ t('profile.updated_at') }}</dt>
+            <dd class="sm:col-span-2">{{ formatDate(auth.user?.updatedAt) }}</dd>
           </div>
         </dl>
-      </CardContent>
-    </Card>
+      </div>
 
-    <Card class="rounded-xl">
-      <CardHeader>
-        <CardTitle>{{ t('profile.security_title') }}</CardTitle>
-        <CardDescription>{{ t('profile.security_desc') }}</CardDescription>
-      </CardHeader>
-      <CardContent class="space-y-5">
-        <DescriptionActionRow
-          :title="t('profile.password_title')"
-          :description="t('profile.password_hint')"
-        >
-          <template #action>
-            <Button variant="outline" @click="router.push('/change-password')">
-              {{ t('profile.change_password') }}
-            </Button>
-          </template>
-        </DescriptionActionRow>
+      <!-- 安全设置 -->
+      <div v-show="activeSection === 'security'" class="space-y-6">
+        <div class="space-y-1">
+          <h3 class="text-base font-semibold">{{ t('profile.security_title') }}</h3>
+          <p class="text-sm text-muted-foreground">{{ t('profile.security_desc') }}</p>
+        </div>
 
-        <DescriptionActionRow
-          :title="t('profile.github_title')"
-          :description="t('profile.github_hint')"
-        >
-          <template #action>
-            <Button v-if="!isGithubLinked" :disabled="isLinkingGithub" @click="linkGithub">
-              {{ isLinkingGithub ? t('profile.github_linking') : t('profile.github_link') }}
-            </Button>
-            <Button
-              v-else
-              variant="destructive"
-              :disabled="isLoading"
-              @click="handleUnlinkGithubClick"
-            >
-              {{ t('profile.github_unlink') }}
-            </Button>
-          </template>
-        </DescriptionActionRow>
+        <div class="space-y-5 border-t pt-6">
+          <DescriptionActionRow
+            :title="t('profile.password_title')"
+            :description="t('profile.password_hint')"
+          >
+            <template #action>
+              <Button variant="outline" @click="router.push('/change-password')">
+                {{ t('profile.change_password') }}
+              </Button>
+            </template>
+          </DescriptionActionRow>
 
-        <div class="rounded-lg border bg-muted/40 p-5">
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <div class="font-medium">{{ t('profile.password_expiry_title') }}</div>
-              <p class="text-sm text-muted-foreground">{{ t('profile.password_expiry_hint') }}</p>
+          <div class="space-y-2 rounded-lg bg-muted/40 px-4 py-3.5 text-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-medium">{{ t('profile.password_expiry_title') }}</span>
+              <span
+                :class="
+                  cn(
+                    'font-semibold tabular-nums',
+                    passwordDaysLeft < 14
+                      ? 'text-destructive'
+                      : 'text-emerald-700 dark:text-emerald-400'
+                  )
+                "
+              >
+                {{ t('profile.password_days_left', { days: passwordDaysLeft }) }}
+              </span>
             </div>
-            <div
-              :class="
-                cn(
-                  'text-xl font-semibold',
-                  passwordDaysLeft < 14
-                    ? `
-                  text-destructive
-                `
-                    : `text-primary`
-                )
-              "
-            >
-              {{ t('profile.password_days_left', { days: passwordDaysLeft }) }}
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-border/70">
+              <div
+                class="h-full rounded-full transition-all"
+                :class="passwordDaysLeft < 14 ? 'bg-destructive' : 'bg-emerald-600'"
+                :style="{
+                  width: `${Math.min(100, Math.max(4, (passwordDaysLeft / PASSWORD_EXPIRY_DAYS) * 100))}%`,
+                }"
+              />
+            </div>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span>{{
+                t('profile.password_last_changed', { date: formatDate(passwordBaseDate) })
+              }}</span>
+              <span>{{
+                t('profile.password_expires_at', { date: formatDate(passwordExpiresAt) })
+              }}</span>
             </div>
           </div>
-          <div class="mt-4 text-sm text-muted-foreground">
-            {{ t('profile.password_last_changed', { date: formatDate(passwordBaseDate) }) }}<br />
-            {{ t('profile.password_expires_at', { date: formatDate(passwordExpiresAt) }) }}
-          </div>
+
+          <Separator />
+
+          <DescriptionActionRow
+            :title="t('profile.two_factor_title')"
+            :description="t('profile.two_factor_hint')"
+          >
+            <template #action>
+              <Button
+                v-if="!auth.user?.twoFactorEnabled"
+                :disabled="isLoading"
+                @click="startEnable2FA"
+              >
+                {{ t('profile.two_factor_enable') }}
+              </Button>
+              <Button
+                v-else
+                variant="destructive"
+                :disabled="isLoading"
+                @click="handleDisableClick"
+              >
+                {{ t('profile.disable_2fa') }}
+              </Button>
+            </template>
+          </DescriptionActionRow>
+
+          <Separator />
+
+          <DescriptionActionRow
+            :title="t('profile.github_title')"
+            :description="t('profile.github_hint')"
+          >
+            <template #action>
+              <Button v-if="!isGithubLinked" :disabled="isLinkingGithub" @click="linkGithub">
+                {{ isLinkingGithub ? t('profile.github_linking') : t('profile.github_link') }}
+              </Button>
+              <Button
+                v-else
+                variant="destructive"
+                :disabled="isLoading"
+                @click="handleUnlinkGithubClick"
+              >
+                {{ t('profile.github_unlink') }}
+              </Button>
+            </template>
+          </DescriptionActionRow>
+        </div>
+      </div>
+
+      <!-- IM 渠道 -->
+      <div v-show="activeSection === 'channels'" class="space-y-6">
+        <div class="space-y-1">
+          <h3 class="text-base font-semibold">{{ t('profile.channel_binding.title') }}</h3>
+          <p class="text-sm text-muted-foreground">{{ t('profile.channel_binding.hint') }}</p>
         </div>
 
-        <Separator />
+        <div class="grid auto-rows-fr gap-4 @2xl:grid-cols-3">
+          <Card class="min-w-0 gap-5 py-5 shadow-none">
+            <CardHeader class="flex flex-wrap items-center justify-between gap-2 px-5">
+              <div class="flex items-center gap-3">
+                <span class="grid size-9 place-items-center rounded-lg bg-muted">
+                  <WecomIcon />
+                </span>
+                <CardTitle class="font-sans text-base font-semibold">
+                  {{ t('profile.channel_binding.wecom_title') }}
+                </CardTitle>
+              </div>
+              <span
+                class="inline-flex items-center gap-1.5 text-xs"
+                :class="
+                  isWecomBound ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'
+                "
+              >
+                <span class="size-1.5 rounded-full bg-current" />
+                {{ isWecomBound ? '已绑定' : '未绑定' }}
+              </span>
+            </CardHeader>
+            <CardContent class="flex-1 px-5">
+              <p class="text-sm text-muted-foreground">
+                {{ t('profile.channel_binding.wecom_hint') }}
+              </p>
+            </CardContent>
+            <CardFooter class="justify-end border-t px-5 pt-4">
+              <Button
+                v-if="isWecomBound"
+                size="sm"
+                variant="destructive"
+                :disabled="isLoading"
+                @click="handleUnbindChannelClick('wecom')"
+                >{{ t('profile.channel_binding.unbind') }}</Button
+              >
+              <Button v-else size="sm" type="button" @click="handleBindChannelClick('wecom')">{{
+                t('profile.channel_binding.submit')
+              }}</Button>
+            </CardFooter>
+          </Card>
 
-        <DescriptionActionRow
-          :title="t('profile.two_factor_title')"
-          :description="t('profile.two_factor_hint')"
-        >
-          <template #action>
-            <Button
-              v-if="!auth.user?.twoFactorEnabled"
-              :disabled="isLoading"
-              @click="startEnable2FA"
-            >
-              {{ t('profile.two_factor_enable') }}
-            </Button>
-            <Button v-else variant="destructive" :disabled="isLoading" @click="handleDisableClick">
-              {{ t('profile.disable_2fa') }}
-            </Button>
-          </template>
-        </DescriptionActionRow>
-      </CardContent>
-    </Card>
+          <Card class="min-w-0 gap-5 py-5 shadow-none">
+            <CardHeader class="flex flex-wrap items-center justify-between gap-2 px-5">
+              <div class="flex items-center gap-3">
+                <span class="grid size-9 place-items-center rounded-lg bg-muted">
+                  <FeishuIcon />
+                </span>
+                <CardTitle class="font-sans text-base font-semibold">
+                  {{ t('profile.channel_binding.feishu_title') }}
+                </CardTitle>
+              </div>
+              <span
+                class="inline-flex items-center gap-1.5 text-xs"
+                :class="
+                  isFeishuBound ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'
+                "
+              >
+                <span class="size-1.5 rounded-full bg-current" />
+                {{ isFeishuBound ? '已绑定' : '未绑定' }}
+              </span>
+            </CardHeader>
+            <CardContent class="flex-1 px-5">
+              <p class="text-sm text-muted-foreground">
+                {{ t('profile.channel_binding.feishu_hint') }}
+              </p>
+            </CardContent>
+            <CardFooter class="justify-end border-t px-5 pt-4">
+              <Button
+                v-if="isFeishuBound"
+                size="sm"
+                variant="destructive"
+                :disabled="isLoading"
+                @click="handleUnbindChannelClick('feishu')"
+                >{{ t('profile.channel_binding.unbind') }}</Button
+              >
+              <Button v-else size="sm" type="button" @click="handleBindChannelClick('feishu')">{{
+                t('profile.channel_binding.submit')
+              }}</Button>
+            </CardFooter>
+          </Card>
 
-    <Card class="rounded-xl">
-      <CardHeader>
-        <CardTitle>{{ t('profile.channel_binding.title') }}</CardTitle>
-        <CardDescription>{{ t('profile.channel_binding.hint') }}</CardDescription>
-      </CardHeader>
-      <CardContent class="grid gap-4 md:grid-cols-3">
-        <div class="flex min-h-44 flex-col rounded-lg border p-4">
-          <div class="flex items-center gap-2">
-            <WecomIcon />
-            <h3 class="font-medium">{{ t('profile.channel_binding.wecom_title') }}</h3>
-          </div>
-          <p class="mt-2 flex-1 text-sm text-muted-foreground">
-            {{ t('profile.channel_binding.wecom_hint') }}
-          </p>
-          <Button
-            v-if="isWecomBound"
-            variant="destructive"
-            :disabled="isLoading"
-            @click="handleUnbindChannelClick('wecom')"
-            >{{ t('profile.channel_binding.unbind') }}</Button
-          >
-          <Button v-else type="button" @click="handleBindChannelClick('wecom')">{{
-            t('profile.channel_binding.submit')
-          }}</Button>
+          <Card class="min-w-0 gap-5 py-5 shadow-none">
+            <CardHeader class="flex flex-wrap items-center justify-between gap-2 px-5">
+              <div class="flex items-center gap-3">
+                <span class="grid size-9 place-items-center rounded-lg bg-muted">
+                  <DingtalkIcon />
+                </span>
+                <CardTitle class="font-sans text-base font-semibold">
+                  {{ t('profile.channel_binding.dingtalk_title') }}
+                </CardTitle>
+              </div>
+              <span
+                class="inline-flex items-center gap-1.5 text-xs"
+                :class="
+                  isDingtalkBound
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-muted-foreground'
+                "
+              >
+                <span class="size-1.5 rounded-full bg-current" />
+                {{ isDingtalkBound ? '已绑定' : '未绑定' }}
+              </span>
+            </CardHeader>
+            <CardContent class="flex-1 px-5">
+              <p class="text-sm text-muted-foreground">
+                {{ t('profile.channel_binding.dingtalk_hint') }}
+              </p>
+            </CardContent>
+            <CardFooter class="justify-end border-t px-5 pt-4">
+              <Button
+                v-if="isDingtalkBound"
+                size="sm"
+                variant="destructive"
+                :disabled="isLoading"
+                @click="handleUnbindChannelClick('dingtalk')"
+                >{{ t('profile.channel_binding.unbind') }}</Button
+              >
+              <Button v-else size="sm" type="button" @click="handleBindChannelClick('dingtalk')">{{
+                t('profile.channel_binding.submit')
+              }}</Button>
+            </CardFooter>
+          </Card>
         </div>
-        <div class="flex min-h-44 flex-col rounded-lg border p-4">
-          <div class="flex items-center gap-2">
-            <FeishuIcon />
-            <h3 class="font-medium">{{ t('profile.channel_binding.feishu_title') }}</h3>
-          </div>
-          <p class="mt-2 flex-1 text-sm text-muted-foreground">
-            {{ t('profile.channel_binding.feishu_hint') }}
-          </p>
-          <Button
-            v-if="isFeishuBound"
-            variant="destructive"
-            :disabled="isLoading"
-            @click="handleUnbindChannelClick('feishu')"
-            >{{ t('profile.channel_binding.unbind') }}</Button
-          >
-          <Button v-else type="button" @click="handleBindChannelClick('feishu')">{{
-            t('profile.channel_binding.submit')
-          }}</Button>
-        </div>
-        <div class="flex min-h-44 flex-col rounded-lg border p-4">
-          <div class="flex items-center gap-2">
-            <DingtalkIcon />
-            <h3 class="font-medium">{{ t('profile.channel_binding.dingtalk_title') }}</h3>
-          </div>
-          <p class="mt-2 flex-1 text-sm text-muted-foreground">
-            {{ t('profile.channel_binding.dingtalk_hint') }}
-          </p>
-          <Button
-            v-if="isDingtalkBound"
-            variant="destructive"
-            :disabled="isLoading"
-            @click="handleUnbindChannelClick('dingtalk')"
-            >{{ t('profile.channel_binding.unbind') }}</Button
-          >
-          <Button v-else type="button" @click="handleBindChannelClick('dingtalk')">{{
-            t('profile.channel_binding.submit')
-          }}</Button>
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+
+      <!-- AI 长期记忆 -->
+      <div v-show="activeSection === 'memory'">
+        <AiUserMemoriesCard />
+      </div>
+    </div>
 
     <Dialog v-model:open="showBindChannelDialog">
       <FormDialogContent

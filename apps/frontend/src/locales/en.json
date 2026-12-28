@@ -1597,6 +1597,29 @@
     }
   },
   "profile": {
+    "ai_memory": {
+      "title": "Custom Instructions",
+      "desc": "Set default response style, context, and glossary terms for your own chats only (up to 30 entries).",
+      "category": "Category",
+      "content": "Instruction",
+      "placeholder": "e.g. Prefer net sales and YoY comparison when reporting metrics",
+      "add": "Add",
+      "loading": "Loading instructions...",
+      "empty": "No custom instructions yet.",
+      "disabled": "Disabled",
+      "toggle_label": "Toggle instruction",
+      "delete": "Delete instruction",
+      "created": "Instruction saved",
+      "deleted": "Instruction deleted",
+      "load_failed": "Failed to load instructions",
+      "save_failed": "Failed to save instruction",
+      "delete_failed": "Failed to delete instruction",
+      "categories": {
+        "preference": "Preference",
+        "context": "Context",
+        "glossary": "Glossary"
+      }
+    },
     "title": "Profile",
     "desc": "View account details and manage security settings.",
     "basic_info": "Basic information",

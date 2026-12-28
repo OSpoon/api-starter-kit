@@ -14,6 +14,7 @@ import type {
   KnowledgeProviderAccess,
   KnowledgeProviderSearchResult,
 } from '#services/knowledge_provider'
+import { fuseKnowledgeCandidates, rerankKnowledgeCandidates } from '#services/knowledge_retrieval'
 import {
   LLM_REQUEST_TIMEOUT_MS,
   readRuntimeLlmConfiguration,
@@ -275,7 +276,18 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
     const embedding = await embedQuery(input.query, config, client)
     const vectorCast = config.vectorType
     const searchTerms = extractKnowledgeSearchTerms(input.query)
-    const result = await db
+    const candidateLimit = Math.min(Math.max(input.limit * 4, 20), 60)
+
+    const mapRows = (raw: unknown): KnowledgeProviderSearchResult[] =>
+      ((raw as { rows: KnowledgeSearchRow[] }).rows ?? []).map((row) => ({
+        documentId: Number(row.document_id),
+        title: row.document_title,
+        chunkId: Number(row.chunk_id),
+        content: row.content,
+        similarity: Number(row.similarity),
+      }))
+
+    const vectorResult = await db
       .rawQuery(
         `SELECT
          d.id AS document_id,
@@ -295,12 +307,7 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
              WHERE permitted.document_id = d.id AND permitted.role_id = ANY(?::int[])
            )
          )
-       ORDER BY
-         (c.embedding <=> ?::${vectorCast}) - LEAST( (
-           SELECT COUNT(*)::int FROM unnest(?::text[]) AS term
-           WHERE strpos(lower(c.content), term) > 0
-         ), 3) * 0.08,
-         c.embedding <=> ?::${vectorCast}
+       ORDER BY c.embedding <=> ?::${vectorCast}
        LIMIT ?`,
         [
           embedding,
@@ -308,19 +315,77 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
           input.access.isSuperAdmin,
           input.access.roleIds,
           embedding,
-          searchTerms,
-          embedding,
-          input.limit,
+          candidateLimit,
         ]
       )
       .exec()
 
-    return ((result as { rows: KnowledgeSearchRow[] }).rows ?? []).map((row) => ({
-      documentId: Number(row.document_id),
-      title: row.document_title,
-      chunkId: Number(row.chunk_id),
-      content: row.content,
-      similarity: Number(row.similarity),
-    }))
+    const vectorResults = mapRows(vectorResult)
+    let lexicalResults: KnowledgeProviderSearchResult[] = []
+
+    if (searchTerms.length > 0) {
+      const lexicalResult = await db
+        .rawQuery(
+          `SELECT
+           d.id AS document_id,
+           d.title AS document_title,
+           c.id AS chunk_id,
+           c.content,
+           1 - (c.embedding <=> ?::${vectorCast}) AS similarity,
+           (
+             SELECT COUNT(*)::int FROM unnest(?::text[]) AS term
+             WHERE strpos(lower(c.content), term) > 0
+                OR strpos(lower(d.title), term) > 0
+           ) AS term_hits
+         FROM knowledge_chunks c
+         INNER JOIN knowledge_documents d ON d.id = c.document_id
+         WHERE d.id = ANY(?::bigint[]) AND d.enabled = TRUE AND (
+             ?::boolean
+             OR NOT EXISTS (
+               SELECT 1 FROM knowledge_document_roles restricted WHERE restricted.document_id = d.id
+             )
+             OR EXISTS (
+               SELECT 1 FROM knowledge_document_roles permitted
+               WHERE permitted.document_id = d.id AND permitted.role_id = ANY(?::int[])
+             )
+           )
+           AND EXISTS (
+             SELECT 1 FROM unnest(?::text[]) AS term
+             WHERE strpos(lower(c.content), term) > 0
+                OR strpos(lower(d.title), term) > 0
+           )
+         ORDER BY term_hits DESC, c.embedding <=> ?::${vectorCast}
+         LIMIT ?`,
+          [
+            embedding,
+            searchTerms,
+            input.documentIds,
+            input.access.isSuperAdmin,
+            input.access.roleIds,
+            searchTerms,
+            embedding,
+            candidateLimit,
+          ]
+        )
+        .exec()
+      lexicalResults = mapRows(lexicalResult)
+    }
+
+    const runtime = await readRuntimeLlmConfiguration()
+    const rerankConfig = runtime.rerank.url
+      ? {
+          url: runtime.rerank.url,
+          apiKey: runtime.rerank.apiKey,
+          model: runtime.rerank.model ?? undefined,
+        }
+      : null
+
+    const fused = fuseKnowledgeCandidates({ vectorResults, lexicalResults })
+    return rerankKnowledgeCandidates({
+      query: input.query,
+      candidates: fused,
+      topN: input.limit,
+      config: rerankConfig,
+    })
   }
 }

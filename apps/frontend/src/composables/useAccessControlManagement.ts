@@ -25,7 +25,13 @@ import {
 } from '@/features/access-control/api'
 
 export type AccessControlMode = 'users' | 'roles' | 'permissions'
-export type ManagedUserPayload = { fullName: string; email: string; roleIds: number[] }
+export type ManagedUserPayload = {
+  fullName: string
+  email: string
+  roleIds: number[]
+  monthlyAiTokenLimit?: number | null
+  monthlyAiBudgetUsd?: number | null
+}
 export type ManagedRolePayload = {
   code: string
   name: string

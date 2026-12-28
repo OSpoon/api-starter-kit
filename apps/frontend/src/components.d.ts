@@ -11,6 +11,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AiUserMemoriesCard: typeof import('./components/profile/AiUserMemoriesCard.vue')['default']
     AnalyticsPageTemplate: typeof import('./components/templates/AnalyticsPageTemplate.vue')['default']
     ApiKeyForm: typeof import('./components/workbench/ApiKeyForm.vue')['default']
     AppSidebar: typeof import('./components/AppSidebar.vue')['default']

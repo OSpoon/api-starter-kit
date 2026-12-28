@@ -64,6 +64,10 @@ export type ScannedRoutes = {
     'ai_chat.store': { paramsTuple?: []; params?: {} }
     'ai_chat.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat.update_approval_mode': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_chat_memories.index': { paramsTuple?: []; params?: {} }
+    'ai_chat_memories.store': { paramsTuple?: []; params?: {} }
+    'ai_chat_memories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_chat_memories.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat_support.transcribe': { paramsTuple?: []; params?: {} }
     'ai_chat_support.speech': { paramsTuple?: []; params?: {} }
     'ai_chat_message_sending.send_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -192,6 +196,7 @@ export type ScannedRoutes = {
     'ai_chat.index': { paramsTuple?: []; params?: {} }
     'ai_chat_support.usage': { paramsTuple?: []; params?: {} }
     'ai_chat.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_chat_memories.index': { paramsTuple?: []; params?: {} }
     'ai_chat_messages.show_message_image': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'messageId': ParamValue} }
     'integrations.ai_chat.ai_chat_support.skills': { paramsTuple?: []; params?: {} }
     'integrations.ai_chat.ai_chat.index': { paramsTuple?: []; params?: {} }
@@ -249,6 +254,7 @@ export type ScannedRoutes = {
     'ai_chat.index': { paramsTuple?: []; params?: {} }
     'ai_chat_support.usage': { paramsTuple?: []; params?: {} }
     'ai_chat.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_chat_memories.index': { paramsTuple?: []; params?: {} }
     'ai_chat_messages.show_message_image': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'messageId': ParamValue} }
     'integrations.ai_chat.ai_chat_support.skills': { paramsTuple?: []; params?: {} }
     'integrations.ai_chat.ai_chat.index': { paramsTuple?: []; params?: {} }
@@ -302,6 +308,7 @@ export type ScannedRoutes = {
     'profile.channel_identities.unbind_dingtalk': { paramsTuple?: []; params?: {} }
     'im_configurations.store': { paramsTuple?: []; params?: {} }
     'ai_chat.store': { paramsTuple?: []; params?: {} }
+    'ai_chat_memories.store': { paramsTuple?: []; params?: {} }
     'ai_chat_support.transcribe': { paramsTuple?: []; params?: {} }
     'ai_chat_support.speech': { paramsTuple?: []; params?: {} }
     'ai_chat_message_sending.send_message': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -376,6 +383,7 @@ export type ScannedRoutes = {
     'api_keys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'user_security.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'roles.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_chat_memories.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'integrations.ai_chat.ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'embed.ai_chat.ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -388,6 +396,7 @@ export type ScannedRoutes = {
   PATCH: {
     'user_security.set_status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat.update_approval_mode': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'ai_chat_memories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_management.set_enabled': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
 }

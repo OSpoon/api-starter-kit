@@ -1597,6 +1597,29 @@
     }
   },
   "profile": {
+    "ai_memory": {
+      "title": "定制指令",
+      "desc": "设置助手对你的默认回复方式、业务背景和常用术语，仅对你本人对话生效（最多 30 条）。",
+      "category": "分类",
+      "content": "指令内容",
+      "placeholder": "例如：汇报数据时优先展示净销售额和同比变化",
+      "add": "添加",
+      "loading": "正在加载定制指令...",
+      "empty": "尚未添加任何定制指令。",
+      "disabled": "已停用",
+      "toggle_label": "启用或停用该指令",
+      "delete": "删除指令",
+      "created": "指令已保存",
+      "deleted": "指令已删除",
+      "load_failed": "加载定制指令失败",
+      "save_failed": "保存定制指令失败",
+      "delete_failed": "删除定制指令失败",
+      "categories": {
+        "preference": "回复偏好",
+        "context": "业务背景",
+        "glossary": "术语口径"
+      }
+    },
     "title": "个人资料",
     "desc": "查看账户信息并管理安全设置。",
     "basic_info": "基本信息",

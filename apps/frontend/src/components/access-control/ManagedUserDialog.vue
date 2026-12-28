@@ -18,11 +18,25 @@ const props = defineProps<{
 
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{
-  save: [payload: { fullName: string; email: string; roleIds: number[] }]
+  save: [
+    payload: {
+      fullName: string
+      email: string
+      roleIds: number[]
+      monthlyAiTokenLimit: number | null
+      monthlyAiBudgetUsd: number | null
+    },
+  ]
   resetPassword: []
 }>()
 const { t } = useI18n()
-const form = ref({ fullName: '', email: '', roleIds: [] as number[] })
+const form = ref({
+  fullName: '',
+  email: '',
+  roleIds: [] as number[],
+  monthlyAiTokenLimit: '',
+  monthlyAiBudgetUsd: '',
+})
 
 const isSuperAdmin = computed(
   () => props.user?.roles.some((role) => role.code === 'super-admin') ?? false
@@ -41,6 +55,14 @@ watch(
       fullName: user?.fullName ?? '',
       email: user?.email ?? '',
       roleIds: user?.roles.map((role) => role.id) ?? [],
+      monthlyAiTokenLimit:
+        user?.monthlyAiTokenLimit !== null && user?.monthlyAiTokenLimit !== undefined
+          ? String(user.monthlyAiTokenLimit)
+          : '',
+      monthlyAiBudgetUsd:
+        user?.monthlyAiBudgetUsd !== null && user?.monthlyAiBudgetUsd !== undefined
+          ? String(user.monthlyAiBudgetUsd)
+          : '',
     }
   },
   { immediate: true }
@@ -53,7 +75,15 @@ function toggleRole(roleId: number, checked: boolean) {
 }
 
 function submit() {
-  emit('save', { ...form.value })
+  const tokenRaw = form.value.monthlyAiTokenLimit.trim()
+  const budgetRaw = form.value.monthlyAiBudgetUsd.trim()
+  emit('save', {
+    fullName: form.value.fullName,
+    email: form.value.email,
+    roleIds: form.value.roleIds,
+    monthlyAiTokenLimit: tokenRaw ? Number(tokenRaw) : null,
+    monthlyAiBudgetUsd: budgetRaw ? Number(budgetRaw) : null,
+  })
 }
 </script>
 
@@ -81,6 +111,30 @@ function submit() {
             type="email"
             :placeholder="t('rbac.users.email_placeholder')"
           />
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="grid gap-2">
+            <Label for="managed-user-ai-token-limit">AI 月度 Token 上限</Label>
+            <Input
+              id="managed-user-ai-token-limit"
+              v-model="form.monthlyAiTokenLimit"
+              type="number"
+              min="1"
+              step="1"
+              placeholder="留空不限制"
+            />
+          </div>
+          <div class="grid gap-2">
+            <Label for="managed-user-ai-budget-usd">AI 月度费用上限（USD）</Label>
+            <Input
+              id="managed-user-ai-budget-usd"
+              v-model="form.monthlyAiBudgetUsd"
+              type="number"
+              min="0.01"
+              step="0.01"
+              placeholder="留空不限制"
+            />
+          </div>
         </div>
         <div class="grid gap-2">
           <p class="text-sm font-medium">{{ t('rbac.users.assign_roles') }}</p>

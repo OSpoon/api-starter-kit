@@ -1,9 +1,12 @@
+import { randomInt } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import type { HttpContext } from '@adonisjs/core/http'
 
 import Role from '#models/role'
+import { getMineruToken } from '#services/mineru_configuration_service'
+import { submitMineruPdf, waitForMineruPdf } from '#services/mineru_pdf_service'
 
 export function parseRoleIds(value: unknown) {
   let parsed = value
@@ -36,27 +39,53 @@ export function parseEnabled(value: unknown, defaultValue: boolean) {
 }
 
 async function parseUploadedTextFile(
-  file: { isValid: boolean; tmpPath?: string; clientName: string },
+  file: { isValid: boolean; tmpPath?: string; clientName: string; extname?: string },
   errorPrefix?: string
 ) {
   if (!file.isValid || !file.tmpPath) {
     throw new Error(
       errorPrefix
-        ? `${errorPrefix}无效，请检查 UTF-8 内容和 20 MB 单次请求总大小。`
-        : '请上传有效的 UTF-8 纯文本文件，单次请求总大小不超过 20 MB。'
+        ? `${errorPrefix}无效，请检查文件内容（支持 UTF-8 文本或 PDF）和 20 MB 单次请求总大小。`
+        : '请上传有效的 UTF-8 纯文本或 PDF 文件，单次请求总大小不超过 20 MB。'
     )
   }
+  const title = path.parse(file.clientName).name.slice(0, 200)
+  const ext = (file.extname ?? path.extname(file.clientName).slice(1)).toLowerCase()
+  if (ext === 'pdf') {
+    const token = await getMineruToken()
+    if (!token) {
+      throw new Error('知识库解析 PDF 需要先在「助手配置 → 工具」中配置 MinerU API Token')
+    }
+    const pdfBuffer = await readFile(file.tmpPath)
+    const jobId = randomInt(1, 2_147_483_647)
+    const signal = AbortSignal.timeout(190_000)
+    const batchId = await submitMineruPdf(token, jobId, pdfBuffer, signal)
+    const result = await waitForMineruPdf(token, jobId, batchId, signal)
+    if (result.state !== 'ready') {
+      throw new Error(
+        errorPrefix
+          ? `${errorPrefix} PDF 解析${result.state === 'failed' ? '失败' : '超时'}，请稍后重试`
+          : `PDF 解析${result.state === 'failed' ? '失败' : '超时'}，请稍后重试`
+      )
+    }
+    const content = result.markdown.replace(/^\uFEFF/, '').trim()
+    if (!content) {
+      throw new Error(errorPrefix ? `${errorPrefix}内容无效` : 'PDF 解析结果为空')
+    }
+    return { title, content }
+  }
+
   const rawContent = await readFile(file.tmpPath, 'utf8')
   const content = rawContent.replace(/^\uFEFF/, '').trim()
   if (!content || content.includes('\0')) {
     throw new Error(errorPrefix ? `${errorPrefix}内容无效` : '文本文件内容无效')
   }
-  return { title: path.parse(file.clientName).name.slice(0, 200), content }
+  return { title, content }
 }
 
 const textFileUploadOptions = {
   size: '20mb',
-  extnames: ['txt', 'md', 'markdown', 'rst'],
+  extnames: ['txt', 'md', 'markdown', 'rst', 'pdf'],
 }
 
 export async function readTextFile(ctx: HttpContext, required: boolean) {

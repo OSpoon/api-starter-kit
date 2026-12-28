@@ -24,6 +24,7 @@ const automationFields = {
   schedule,
   webhookType: vine.enum(['generic', 'wecom'] as const).optional(),
   webhookUrl: vine.string().trim().minLength(1).maxLength(2_048).optional().nullable(),
+  webhookSecret: vine.string().trim().maxLength(500).optional().nullable(),
 }
 
 export const aiAutomationListValidator = vine.compile(

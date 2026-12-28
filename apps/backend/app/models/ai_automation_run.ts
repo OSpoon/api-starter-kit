@@ -4,7 +4,7 @@ import { DateTime } from 'luxon'
 export type AiAutomationRunStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 export type AiAutomationDeliveryStatus = 'sent' | 'failed'
 export type AiAutomationDeliveryResults = Partial<
-  Record<'webhook', { status: AiAutomationDeliveryStatus; error?: string }>
+  Record<'webhook', { status: AiAutomationDeliveryStatus; error?: string; attempts?: number }>
 >
 
 function consumeJson<T>(value: unknown): T {
