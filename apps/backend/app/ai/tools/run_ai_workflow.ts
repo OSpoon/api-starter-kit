@@ -89,7 +89,7 @@ export function createRunAiWorkflowTool(context: AiAgentToolContext): AgentTool 
     {
       name: 'run_ai_workflow',
       description:
-        '列出或运行已发布的可视化工作流。先省略 code 查看工作流编码及开始节点 inputSchema，再按该 Schema 填写 input 并传入对应 code；input 字段原样传递给开始节点。',
+        '运行已发布的可视化工作流。请直接根据系统提示中 <available-workflows> 的编码与 inputSchema 传入 code 和 input；仅在未提供可用列表时才省略 code 查询。input 字段原样传递给开始节点。',
       schema: runAiWorkflowSchema,
     }
   )

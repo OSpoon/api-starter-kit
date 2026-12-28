@@ -61,7 +61,7 @@ export function createSearchKnowledgeCatalogTool(
     {
       name: 'search_knowledge_catalog',
       description:
-        '查询项目文档、技术栈或操作指南时，用一个完整问题检索一次目录。仅返回元数据。有候选文档时直接将相关 documentId 交给 search_knowledge 获取正文。sources 为空时告知未找到文档，结束该项检索。实时账号、授权或系统状态请使用相应业务接口。默认 12 条，无应用层上限。',
+        '查询项目文档、技术栈或操作指南时，用一个完整问题检索一次目录。仅返回元数据；有候选文档时直接将相关 documentId 交给 search_knowledge 获取正文。默认返回 12 条，请按需传入合理数量（如 5–20）。',
       schema: z.object({
         query: z.string().trim().min(1),
         limit: z.number().int().positive().optional(),
