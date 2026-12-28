@@ -127,6 +127,16 @@ test.group('AI agent prompt', () => {
     assert.include(prompt, 'Never create, propose, or execute changes')
     assert.include(prompt, 'Produce a concise result that can be delivered outside the system')
     assert.notInclude(prompt, 'Installed skills')
+    assert.notInclude(prompt, 'lightly playful')
+    assert.notInclude(prompt, 'In confirm mode, the card explains pending actions')
+    assert.notInclude(prompt, 'use an enabled web-search capability')
+  })
+
+  test('omits playful persona and confirmation card rules in visitor mode', ({ assert }) => {
+    const prompt = createAiAgentSystemPrompt(undefined, '', 'knowledge-only')
+
+    assert.notInclude(prompt, 'lightly playful')
+    assert.notInclude(prompt, 'In confirm mode, the card explains pending actions')
   })
 
   test('restricts the post-tool final response to available results', ({ assert }) => {

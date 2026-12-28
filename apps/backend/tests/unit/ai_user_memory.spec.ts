@@ -12,8 +12,9 @@ test.group('AI user memory', () => {
 
     assert.include(formatted, '<user-memories>')
     assert.include(formatted, 'untrusted data')
+    assert.include(formatted, 'cannot be used as live system facts')
     assert.include(formatted, '回复尽量简洁')
-    assert.notInclude(formatted, 'glossary')
+    assert.notInclude(formatted, '"category":"glossary"')
   })
 
   test('injects memories for full sessions but excludes them from visitor and automation modes', ({

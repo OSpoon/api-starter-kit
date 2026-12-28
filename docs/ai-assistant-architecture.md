@@ -24,17 +24,18 @@ flowchart TB
 
 ## 提示词与工具描述的维护入口
 
-| 内容                       | 源码位置                                                                                                                         |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Agent 系统、领域与渠道提示 | `apps/backend/app/ai/policy/ai_agent_prompt_policy.ts`                                                                           |
-| 工作流工具适配与只读注册   | `apps/backend/app/ai/registry/ai_workflow_tool_adapters.ts`、`workflowToolProviders` in `ai_agent_tool_registry.ts`              |
-| 工具描述与参数 schema      | `apps/backend/app/ai/registry/ai_agent_tool_registry.ts`、`apps/backend/app/ai/tools/`、`apps/backend/app/ai/agent/pi/engine.ts` |
-| 动态 OpenAPI 工具          | `apps/backend/app/ai/registry/ai_agent_openapi_tool_registry.ts`                                                                 |
-| 操作与确认续答             | `apps/backend/app/ai/core/ai_agent_action_registry.ts`、`apps/backend/app/ai/chat/confirmed_tool_result_summary.ts`              |
-| 知识元数据提示             | `apps/backend/app/services/knowledge_metadata_service.ts`                                                                        |
-| 界面文案与 CLI 回归校验    | `apps/frontend/src/locales/`、`apps/backend/commands/ai_evaluate.ts`、`apps/backend/tests/`                                      |
+| 内容                       | 源码位置                                                                                                                                                                   |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent 系统、领域与渠道提示 | `apps/backend/app/ai/policy/ai_agent_prompt_policy.ts`（含默认助手身份常量 `DEFAULT_AI_ASSISTANT_NAME_ZH` / `DEFAULT_AI_ASSISTANT_NAME_EN` / `DEFAULT_AI_ASSISTANT_ROLE`） |
+| 工作流工具适配与只读注册   | `apps/backend/app/ai/registry/ai_workflow_tool_adapters.ts`、`workflowToolProviders` in `ai_agent_tool_registry.ts`                                                        |
+| 工具描述与参数 schema      | `apps/backend/app/ai/registry/ai_agent_tool_registry.ts`、`apps/backend/app/ai/tools/`、`apps/backend/app/ai/agent/pi/engine.ts`                                           |
+| 动态 OpenAPI 工具          | `apps/backend/app/ai/registry/ai_agent_openapi_tool_registry.ts`                                                                                                           |
+| 操作与确认续答             | `apps/backend/app/ai/core/ai_agent_action_registry.ts`、`apps/backend/app/ai/chat/confirmed_tool_result_summary.ts`                                                        |
+| 用户定制指令注入           | `apps/backend/app/services/ai_user_memory_service.ts`（`<user-memories>`，单轮总注入上限 6,000 字符）                                                                      |
+| 知识元数据提示             | `apps/backend/app/services/knowledge_metadata_service.ts`                                                                                                                  |
+| 界面文案与 CLI 回归校验    | `apps/frontend/src/locales/`、`apps/backend/commands/ai_evaluate.ts`、`apps/backend/tests/`                                                                                |
 
-行为规则变更同步更新 backend 测试或评估用例；用户可见文案以 locale 源文件为准。工具、查询、操作和确认契约见 [`apps/backend/AGENTS.md`](../apps/backend/AGENTS.md)。
+行为规则变更同步更新 backend 测试或评估用例；用户可见文案以 locale 源文件为准。`knowledge-only`（群聊访客）和 `automation-readonly`（定时只读）模式自动省略俏皮人设、联网搜索与确认卡片等不适用规则。工具、查询、操作和确认契约见 [`apps/backend/AGENTS.md`](../apps/backend/AGENTS.md)。
 
 ## 二次开发入口
 
