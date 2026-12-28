@@ -192,6 +192,7 @@ export class AiAutomationSchema extends BaseModel {
     'createdAt',
     'deletedAt',
     'enabled',
+    'encryptedWebhookSecret',
     'encryptedWebhookUrl',
     'id',
     'name',
@@ -215,6 +216,8 @@ export class AiAutomationSchema extends BaseModel {
   declare deletedAt: DateTime | null
   @column()
   declare enabled: boolean
+  @column()
+  declare encryptedWebhookSecret: string | null
   @column()
   declare encryptedWebhookUrl: string | null
   @column({ isPrimary: true })
@@ -401,6 +404,33 @@ export class AiUsageEventSchema extends BaseModel {
   declare status: string
   @column()
   declare totalTokens: number
+  @column()
+  declare userId: number
+}
+
+export class AiUserMemorySchema extends BaseModel {
+  static $columns = [
+    'category',
+    'content',
+    'createdAt',
+    'enabled',
+    'id',
+    'updatedAt',
+    'userId',
+  ] as const
+  $columns = AiUserMemorySchema.$columns
+  @column()
+  declare category: string
+  @column()
+  declare content: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
   @column()
   declare userId: number
 }
@@ -1078,12 +1108,21 @@ export class LlmConfigurationSchema extends BaseModel {
     'embeddingDimensions',
     'embeddingModel',
     'id',
+    'lightweightApiKey',
+    'lightweightBaseUrl',
+    'lightweightModel',
+    'monthlyUserBudgetUsd',
+    'monthlyUserTokenLimit',
+    'rerankApiKey',
+    'rerankBaseUrl',
+    'rerankModel',
     'ttsApiKey',
     'ttsBaseUrl',
+    'ttsCloning',
     'ttsModel',
-    'ttsReferenceAudio',
     'ttsReferenceAudioExtension',
     'ttsReferenceText',
+    'ttsVoice',
     'updatedAt',
   ] as const
   $columns = LlmConfigurationSchema.$columns
@@ -1118,17 +1157,35 @@ export class LlmConfigurationSchema extends BaseModel {
   @column({ isPrimary: true })
   declare id: number
   @column()
+  declare lightweightApiKey: string | null
+  @column()
+  declare lightweightBaseUrl: string | null
+  @column()
+  declare lightweightModel: string | null
+  @column()
+  declare monthlyUserBudgetUsd: string | null
+  @column()
+  declare monthlyUserTokenLimit: number | null
+  @column()
+  declare rerankApiKey: string | null
+  @column()
+  declare rerankBaseUrl: string | null
+  @column()
+  declare rerankModel: string | null
+  @column()
   declare ttsApiKey: string | null
   @column()
   declare ttsBaseUrl: string | null
   @column()
-  declare ttsModel: string
+  declare ttsCloning: boolean
   @column()
-  declare ttsReferenceAudio: string | null
+  declare ttsModel: string
   @column()
   declare ttsReferenceAudioExtension: string | null
   @column()
   declare ttsReferenceText: string | null
+  @column()
+  declare ttsVoice: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
 }
@@ -1212,6 +1269,15 @@ export class RoleSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class TtsReferenceAudioSchema extends BaseModel {
+  static $columns = ['ciphertext', 'configurationId'] as const
+  $columns = TtsReferenceAudioSchema.$columns
+  @column()
+  declare ciphertext: string
+  @column({ isPrimary: true })
+  declare configurationId: number
+}
+
 export class UserRoleSchema extends BaseModel {
   static $columns = ['createdAt', 'roleId', 'userId'] as const
   $columns = UserRoleSchema.$columns
@@ -1232,6 +1298,8 @@ export class UserSchema extends BaseModel {
     'fullName',
     'id',
     'lockedUntil',
+    'monthlyAiBudgetUsd',
+    'monthlyAiTokenLimit',
     'password',
     'passwordChangedAt',
     'twoFactorEnabled',
@@ -1254,6 +1322,10 @@ export class UserSchema extends BaseModel {
   declare id: number
   @column.dateTime()
   declare lockedUntil: DateTime | null
+  @column()
+  declare monthlyAiBudgetUsd: string | null
+  @column()
+  declare monthlyAiTokenLimit: number | null
   @column({ serializeAs: null })
   declare password: string
   @column.dateTime()

@@ -25,6 +25,7 @@ import {
   messageSendingSchemas,
 } from '#controllers/ai_chat/schemas'
 import AiChatMessage from '#models/ai_chat_message'
+import { checkUserMonthlyAiBudget } from '#services/ai_budget_service'
 import { getAiChatImageMimeType } from '#services/ai_chat_image_service'
 import { createAiChatPdfMessage } from '#services/ai_chat_pdf_service'
 import { getMineruToken } from '#services/mineru_configuration_service'
@@ -65,6 +66,11 @@ export default class AiChatMessageSendingController {
   @ApiResponse({
     status: 422,
     description: '消息、附件或 MinerU 授权校验失败',
+    schema: errorResponseSchema,
+  })
+  @ApiResponse({
+    status: 429,
+    description: '本月 AI Token 或费用配额已达上限',
     schema: errorResponseSchema,
   })
   @ApiResponse({ status: 503, description: '服务端尚未配置 PDF 解析', schema: errorResponseSchema })
@@ -131,6 +137,20 @@ export default class AiChatMessageSendingController {
           message: '图片格式无效，请使用 JPEG、PNG 或 WebP 图片',
         })
       }
+    }
+
+    const budget = await checkUserMonthlyAiBudget(user.id, {
+      tokenLimit:
+        user.monthlyAiTokenLimit !== null && user.monthlyAiTokenLimit !== undefined
+          ? Number(user.monthlyAiTokenLimit)
+          : null,
+      costLimitUsd:
+        user.monthlyAiBudgetUsd !== null && user.monthlyAiBudgetUsd !== undefined
+          ? Number(user.monthlyAiBudgetUsd)
+          : null,
+    })
+    if (!budget.allowed) {
+      return response.tooManyRequests({ message: budget.reason ?? '本月 AI 配额已用尽' })
     }
 
     if (!claimAiAgentConversation(conversation.id, user.id)) {

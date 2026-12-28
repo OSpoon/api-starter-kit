@@ -4,6 +4,7 @@ import { middleware } from '#start/kernel'
 
 const AiChatController = () => import('#controllers/ai_chat/ai_chat_controller')
 const AiChatConfirmationController = () => import('#controllers/ai_chat/confirmation_controller')
+const AiChatMemoriesController = () => import('#controllers/ai_chat/memories_controller')
 const AiChatMessageSendingController = () =>
   import('#controllers/ai_chat/message_sending_controller')
 const AiChatMessagesController = () => import('#controllers/ai_chat/messages_controller')
@@ -24,6 +25,10 @@ function registerAiChatRoutes(mode: 'user' | 'api-key' | 'embed') {
       router.get('conversations/:id', [AiChatController, 'show'])
       if (mode === 'user') {
         router.patch('conversations/:id/approval-mode', [AiChatController, 'updateApprovalMode'])
+        router.get('memories', [AiChatMemoriesController, 'index'])
+        router.post('memories', [AiChatMemoriesController, 'store'])
+        router.patch('memories/:id', [AiChatMemoriesController, 'update'])
+        router.delete('memories/:id', [AiChatMemoriesController, 'destroy'])
       }
       router.post('transcribe', [AiChatSupportController, 'transcribe'])
       router

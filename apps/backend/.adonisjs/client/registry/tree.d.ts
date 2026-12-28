@@ -113,6 +113,12 @@ export interface ApiDefinition {
     updateApprovalMode: typeof routes['ai_chat.update_approval_mode']
     destroy: typeof routes['ai_chat.destroy']
   }
+  aiChatMemories: {
+    index: typeof routes['ai_chat_memories.index']
+    store: typeof routes['ai_chat_memories.store']
+    update: typeof routes['ai_chat_memories.update']
+    destroy: typeof routes['ai_chat_memories.destroy']
+  }
   aiChatMessageSending: {
     sendMessage: typeof routes['ai_chat_message_sending.send_message']
   }

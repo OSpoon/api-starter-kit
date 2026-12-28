@@ -45,6 +45,14 @@ function serializeUserListItem(user: User) {
     disabledAt: user.disabledAt,
     lockedUntil: user.lockedUntil,
     passwordChangedAt: user.passwordChangedAt,
+    monthlyAiTokenLimit:
+      user.monthlyAiTokenLimit !== null && user.monthlyAiTokenLimit !== undefined
+        ? Number(user.monthlyAiTokenLimit)
+        : null,
+    monthlyAiBudgetUsd:
+      user.monthlyAiBudgetUsd !== null && user.monthlyAiBudgetUsd !== undefined
+        ? Number(user.monthlyAiBudgetUsd)
+        : null,
     roles: roles.map((role) => ({ id: role.id, code: role.code, name: role.name })),
     permissions: roles.some((role) => role.code === 'super-admin')
       ? ['*']
@@ -157,6 +165,8 @@ export default class UsersController {
         email: payload.email,
         password: initialPassword,
         roleIds: payload.roleIds,
+        monthlyAiTokenLimit: payload.monthlyAiTokenLimit,
+        monthlyAiBudgetUsd: payload.monthlyAiBudgetUsd,
         source: 'api',
       })
     } catch (error) {
@@ -219,6 +229,8 @@ export default class UsersController {
         fullName: payload.fullName,
         email: payload.email,
         roleIds: payload.roleIds,
+        monthlyAiTokenLimit: payload.monthlyAiTokenLimit,
+        monthlyAiBudgetUsd: payload.monthlyAiBudgetUsd,
         source: 'api',
       })
     } catch (error) {

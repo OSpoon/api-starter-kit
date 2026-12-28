@@ -1,11 +1,69 @@
+import { createHmac } from 'node:crypto'
 import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
+import { setTimeout as delay } from 'node:timers/promises'
 
 import encryption from '@adonisjs/core/services/encryption'
 
 import type AiAutomation from '#models/ai_automation'
 import type { AiAutomationWebhookType } from '#models/ai_automation'
 import type AiAutomationRun from '#models/ai_automation_run'
+
+const DEFAULT_WEBHOOK_MAX_ATTEMPTS = 3
+const DEFAULT_WEBHOOK_BASE_DELAY_MS = 500
+
+export class WebhookHttpError extends Error {
+  constructor(
+    public readonly statusCode: number,
+    message = `Webhook returned HTTP ${statusCode}`
+  ) {
+    super(message)
+  }
+}
+
+export function signWebhookPayload(secret: string, timestamp: string, body: string) {
+  const digest = createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex')
+  return `sha256=${digest}`
+}
+
+function isRetryableWebhookError(error: unknown) {
+  if (error instanceof WebhookHttpError) {
+    return error.statusCode === 429 || error.statusCode >= 500
+  }
+  return (
+    error instanceof Error && /timed out|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket/i.test(error.message)
+  )
+}
+
+export async function executeWebhookWithRetry<T>(
+  operation: () => Promise<T>,
+  options: {
+    maxAttempts?: number
+    baseDelayMs?: number
+    sleep?: (ms: number) => Promise<void>
+  } = {}
+): Promise<{ result: T; attempts: number }> {
+  const maxAttempts = Math.max(1, options.maxAttempts ?? DEFAULT_WEBHOOK_MAX_ATTEMPTS)
+  const baseDelayMs = Math.max(0, options.baseDelayMs ?? DEFAULT_WEBHOOK_BASE_DELAY_MS)
+  const sleep = options.sleep ?? ((ms: number) => delay(ms))
+
+  let lastError: unknown
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const result = await operation()
+      return { result, attempts: attempt }
+    } catch (error) {
+      lastError = error
+      if (attempt >= maxAttempts || !isRetryableWebhookError(error)) {
+        const enriched =
+          error instanceof Error ? Object.assign(error, { attempts: attempt }) : error
+        throw enriched
+      }
+      await sleep(baseDelayMs * 2 ** (attempt - 1))
+    }
+  }
+  throw lastError
+}
 
 function truncateUtf8(value: string, maxBytes: number) {
   let result = ''
@@ -61,11 +119,26 @@ async function postWebhook(
   urlValue: string,
   body: string,
   runId: number,
-  webhookType: AiAutomationWebhookType
+  webhookType: AiAutomationWebhookType,
+  signingSecret?: string | null
 ) {
   const url = new URL(urlValue)
   const hostname = url.hostname.replace(/^\[|\]$/g, '')
   const pathname = `${url.pathname}${url.search}`
+  const timestamp = String(Math.floor(Date.now() / 1000))
+  const headers: Record<string, string | number> = {
+    'content-type': 'application/json',
+    'content-length': Buffer.byteLength(body),
+    'x-automation-run-id': String(runId),
+  }
+  if (signingSecret?.trim() && webhookType === 'generic') {
+    headers['x-automation-timestamp'] = timestamp
+    headers['x-automation-signature-256'] = signWebhookPayload(
+      signingSecret.trim(),
+      timestamp,
+      body
+    )
+  }
 
   await new Promise<void>((resolve, reject) => {
     const request = httpsRequest(
@@ -76,11 +149,7 @@ async function postWebhook(
         servername: isIP(hostname) ? undefined : hostname,
         path: pathname,
         method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'content-length': Buffer.byteLength(body),
-          'x-automation-run-id': String(runId),
-        },
+        headers,
       },
       (response) => {
         let responseBytes = 0
@@ -92,7 +161,11 @@ async function postWebhook(
         })
         response.on('end', () => {
           if (!response.statusCode || response.statusCode < 200 || response.statusCode >= 300) {
-            reject(new Error(`Webhook returned HTTP ${response.statusCode ?? 'unknown'}`))
+            reject(
+              response.statusCode
+                ? new WebhookHttpError(response.statusCode)
+                : new Error('Webhook returned HTTP unknown')
+            )
             return
           }
           if (webhookType === 'wecom') {
@@ -134,6 +207,7 @@ export async function deliverAiAutomationRun(input: {
   status: 'completed' | 'failed'
   summary: string
   error?: string | null
+  signingSecret?: string | null
 }) {
   const results: NonNullable<AiAutomationRun['deliveryResults']> = {}
   let webhookUrl: string | null = null
@@ -149,13 +223,31 @@ export async function deliverAiAutomationRun(input: {
   if (input.automation.encryptedWebhookUrl && !webhookUrl) {
     results.webhook = { status: 'failed', error: 'Webhook 配置无法解密，请重新配置' }
   } else if (webhookUrl) {
+    let signingSecret = input.signingSecret ?? null
+    if (!signingSecret && input.automation.encryptedWebhookSecret) {
+      try {
+        signingSecret = encryption.decrypt<string>(input.automation.encryptedWebhookSecret)
+      } catch {
+        // Keep delivery failures independent from the AI run result.
+      }
+    }
     try {
-      await postWebhook(webhookUrl, payload, input.run.id, input.automation.webhookType)
-      results.webhook = { status: 'sent' }
+      const { attempts } = await executeWebhookWithRetry(() =>
+        postWebhook(webhookUrl, payload, input.run.id, input.automation.webhookType, signingSecret)
+      )
+      results.webhook = { status: 'sent', attempts }
     } catch (error) {
+      const attempts =
+        error &&
+        typeof error === 'object' &&
+        'attempts' in error &&
+        typeof error.attempts === 'number'
+          ? error.attempts
+          : 1
       results.webhook = {
         status: 'failed',
         error: error instanceof Error ? error.message.slice(0, 300) : 'Webhook 投递失败',
+        attempts,
       }
     }
   }

@@ -51,6 +51,7 @@ import SettingsPageTemplate from '@/components/templates/SettingsPageTemplate.vu
 import AgentMcpCard from './AgentMcpCard.vue'
 import AgentSkillsCard from './AgentSkillsCard.vue'
 import AgentToolsCard from './AgentToolsCard.vue'
+import AiAdvancedSettingsCard from './AiAdvancedSettingsCard.vue'
 import {
   getLlmConfiguration,
   getTtsReferenceAudio,
@@ -507,7 +508,11 @@ onMounted(load)
       />
     </template>
     <div v-if="loading" class="text-sm text-muted-foreground">{{ t('common.loading') }}</div>
-    <div v-else v-show="activeModule === 'models'" class="@container">
+    <div
+      v-else
+      v-show="activeModule === 'models'"
+      class="@container min-h-0 flex-1 overflow-y-auto pr-1 pb-1"
+    >
       <div v-if="!savedConfiguration" class="flex items-center gap-3 text-sm text-muted-foreground">
         {{ t('llm_config.load_failed')
         }}<Button variant="outline" @click="load">{{ t('common.refresh') }}</Button>
@@ -1141,6 +1146,12 @@ onMounted(load)
           </form>
         </FormDialogContent>
       </Dialog>
+      <AiAdvancedSettingsCard
+        v-if="savedConfiguration"
+        :configuration="savedConfiguration"
+        :can-update="can('agent-config:update')"
+        @updated="savedConfiguration = $event"
+      />
     </div>
     <div v-if="!loading" v-show="activeModule === 'tools'" class="flex min-h-0 flex-1 flex-col">
       <AgentToolsCard />

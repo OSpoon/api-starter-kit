@@ -169,7 +169,7 @@ export default class KnowledgeDocumentsController {
     } catch (error) {
       if (
         error instanceof Error &&
-        /启用状态|角色选择|不存在的角色|上传|文本文件/.test(error.message)
+        /启用状态|角色选择|不存在的角色|上传|文本文件|MinerU|PDF 解析/.test(error.message)
       ) {
         return response.unprocessableEntity({ message: error.message })
       }

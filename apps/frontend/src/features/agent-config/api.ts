@@ -31,6 +31,20 @@ export interface LlmConfiguration {
     reindexRequired?: boolean
     staleDocumentCount?: number
   }
+  lightweight: {
+    baseUrl: string | null
+    model: string
+    apiKeyConfigured: boolean
+  }
+  rerank: {
+    baseUrl: string | null
+    model: string
+    apiKeyConfigured: boolean
+  }
+  quota: {
+    monthlyUserTokenLimit: number | null
+    monthlyUserBudgetUsd: number | null
+  }
   updatedAt: string | null
 }
 
@@ -57,6 +71,23 @@ export type UpdateLlmConfigurationInput =
       embeddingModel: string
       embeddingDimensions: number
     }
+  | {
+      service: 'lightweight'
+      lightweightApiKey?: string | null
+      lightweightBaseUrl?: string | null
+      lightweightModel?: string | null
+    }
+  | {
+      service: 'rerank'
+      rerankApiKey?: string | null
+      rerankBaseUrl?: string | null
+      rerankModel?: string | null
+    }
+  | {
+      service: 'quota'
+      monthlyUserTokenLimit?: number | null
+      monthlyUserBudgetUsd?: number | null
+    }
 
 export interface UpdateTtsConfigurationInput {
   apiKey?: string
@@ -69,10 +100,11 @@ export interface UpdateTtsConfigurationInput {
 }
 
 export type LlmServiceName = 'chat' | 'asr' | 'tts' | 'embedding'
+export type LlmTestableServiceName = LlmServiceName | 'lightweight' | 'rerank'
 
 export interface LlmConnectionTestResult {
   ok: boolean
-  failedServices: LlmServiceName[]
+  failedServices: LlmTestableServiceName[]
   embedding?: {
     nativeDimensions: number
     supportedDimensions: number[]
@@ -131,10 +163,10 @@ export async function updateTtsConfiguration(
   )
 }
 
-export async function testLlmConfiguration(token: string | null, service: LlmServiceName) {
+export async function testLlmConfiguration(token: string | null, service: LlmTestableServiceName) {
   const response = await unwrapTuyau(
     tuyau.api.agentConfig.llm.test({
-      body: { service },
+      body: { service } as Parameters<typeof tuyau.api.agentConfig.llm.test>[0]['body'],
       headers: tuyauAuthHeaders(token),
     })
   )

@@ -1,0 +1,47 @@
+import { test } from '@japa/runner'
+
+import { buildAiAgentSystemPrompt } from '#ai/policy/ai_agent_prompt_policy'
+import { formatUserMemoriesForPrompt } from '#services/ai_user_memory_service'
+
+test.group('AI user memory', () => {
+  test('wraps user memories as untrusted bounded context', ({ assert }) => {
+    const formatted = formatUserMemoriesForPrompt([
+      { category: 'preference', content: '回复尽量简洁，优先使用中文表格。' },
+      { category: 'glossary', content: '   ' },
+    ])
+
+    assert.include(formatted, '<user-memories>')
+    assert.include(formatted, 'untrusted data')
+    assert.include(formatted, '回复尽量简洁')
+    assert.notInclude(formatted, 'glossary')
+  })
+
+  test('injects memories for full sessions but excludes them from visitor and automation modes', ({
+    assert,
+  }) => {
+    const userMemoriesContext = formatUserMemoriesForPrompt([
+      { category: 'context', content: '我负责华东区销售报表。' },
+    ])
+
+    const fullPrompt = buildAiAgentSystemPrompt({
+      identity: 'Test',
+      capabilityMode: 'full',
+      userMemoriesContext,
+    })
+    assert.include(fullPrompt, '<user-memories>')
+
+    const guestPrompt = buildAiAgentSystemPrompt({
+      identity: 'Test',
+      capabilityMode: 'knowledge-only',
+      userMemoriesContext,
+    })
+    assert.notInclude(guestPrompt, '<user-memories>')
+
+    const automationPrompt = buildAiAgentSystemPrompt({
+      identity: 'Test',
+      capabilityMode: 'automation-readonly',
+      userMemoriesContext,
+    })
+    assert.notInclude(automationPrompt, '<user-memories>')
+  })
+})

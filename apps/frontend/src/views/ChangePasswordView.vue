@@ -108,6 +108,16 @@ async function handleSubmit() {
           <Button type="submit" class="w-full" :disabled="saving">
             {{ saving ? t('common.saving') : t('profile.change_password') }}
           </Button>
+          <Button
+            v-if="!isExpired"
+            type="button"
+            variant="ghost"
+            class="w-full"
+            :disabled="saving"
+            @click="router.push('/profile')"
+          >
+            {{ t('common.back') }}
+          </Button>
         </Field>
       </FieldGroup>
     </form>

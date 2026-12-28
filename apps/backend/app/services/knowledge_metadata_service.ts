@@ -28,6 +28,7 @@ export async function suggestKnowledgeMetadata(input: { title: string; content: 
   const excerpt = input.content.trim().slice(0, 14_000)
   const response = await completeConfiguredAiChat({
     sessionScope: 'knowledge-metadata',
+    tier: 'lightweight',
     temperature: 0.1,
     responseFormat: 'json',
     signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS),

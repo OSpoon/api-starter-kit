@@ -19,6 +19,15 @@ import { isAiTelemetryEnabled } from '#ai/runtime/ai_agent_telemetry_exporter'
 import AiWorkflow from '#models/ai_workflow'
 import { listEnabledAiAgentMcpServers } from '#services/ai_agent_mcp_configuration_service'
 import { listEnabledAiAgentSkills } from '#services/ai_agent_skill_service'
+import {
+  type AiModelTaskTier,
+  resolveTaskModelCandidates,
+  withModelFallback,
+} from '#services/ai_model_routing_service'
+import {
+  formatUserMemoriesForPrompt,
+  readEnabledUserMemoriesForPrompt,
+} from '#services/ai_user_memory_service'
 import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
 import { resolveModelsDevPricing } from '#services/models_dev_pricing_service'
 import { isSuperAdminUserId } from '#services/super_admin_access'
@@ -35,17 +44,20 @@ export function getAiAgentMentionedSkills(
 
 export async function getAiAgentModelConfig(overrides?: {
   modelId?: string
+  baseUrl?: string | null
+  apiKey?: string | null
 }): Promise<AgentModelConfig> {
   const config = await readRuntimeLlmConfiguration()
   const modelId = overrides?.modelId?.trim() || config.chat.model
-  const baseUrl = config.chat.baseURL ?? 'https://api.openai.com/v1'
+  const baseUrl = overrides?.baseUrl?.trim() || config.chat.baseURL || 'https://api.openai.com/v1'
+  const apiKey = overrides?.apiKey?.trim() || config.chat.apiKey || undefined
   const pricing = await resolveModelsDevPricing(modelId, baseUrl)
   return {
     providerId: config.chat.providerId,
     api: config.chat.api,
     modelId,
     baseUrl,
-    apiKey: config.chat.apiKey ?? undefined,
+    apiKey,
     contextWindow: config.chat.contextWindow,
     maxTokens: config.chat.maxTokens,
     reasoning: config.chat.reasoningLevel !== 'off',
@@ -59,6 +71,7 @@ export async function completeConfiguredAiChat(input: {
   systemPrompt?: string
   prompt: string
   modelId?: string
+  tier?: AiModelTaskTier
   maxTokens?: number
   temperature?: number
   responseFormat?: 'text' | 'json'
@@ -67,36 +80,70 @@ export async function completeConfiguredAiChat(input: {
   content: string
   usage: { promptTokens: number; completionTokens: number; totalTokens: number }
 }> {
-  const modelConfig = await getAiAgentModelConfig({ modelId: input.modelId })
-  const models = await createPiModels(
-    modelConfig,
-    createAiPrivacySession(`${input.sessionScope}:${randomUUID()}`)
-  )
-  const model = models.getModel(modelConfig.providerId, modelConfig.modelId)
-  if (!model) {
-    throw new Error(`Configured chat model is unavailable: ${modelConfig.modelId}`)
-  }
+  const runtimeConfig = await readRuntimeLlmConfiguration()
+  const primaryConfig = await getAiAgentModelConfig({ modelId: input.modelId })
+  const candidates =
+    input.tier === 'lightweight' && !input.modelId
+      ? resolveTaskModelCandidates(
+          'lightweight',
+          {
+            model: primaryConfig.modelId,
+            baseURL: primaryConfig.baseUrl,
+            apiKey: primaryConfig.apiKey,
+          },
+          {
+            lightweightModel: runtimeConfig.lightweight.model,
+            lightweightBaseUrl: runtimeConfig.lightweight.baseURL,
+            lightweightApiKey: runtimeConfig.lightweight.apiKey ?? null,
+          }
+        )
+      : [
+          {
+            model: primaryConfig.modelId,
+            baseURL: primaryConfig.baseUrl,
+            apiKey: primaryConfig.apiKey,
+          },
+        ]
 
-  const response = await models.completeSimple(
-    model,
-    {
-      ...(input.systemPrompt?.trim() ? { systemPrompt: input.systemPrompt.trim() } : {}),
-      messages: [{ role: 'user', content: input.prompt, timestamp: Date.now() }],
-    },
-    {
-      maxTokens: input.maxTokens ?? (modelConfig.maxTokens || 2048),
-      ...(typeof input.temperature === 'number' &&
-      !Number.isNaN(input.temperature) &&
-      input.temperature >= 0 &&
-      input.temperature <= 2
-        ? { temperature: input.temperature }
-        : {}),
-      ...(input.responseFormat === 'json'
-        ? { samplingParams: { response_format: { type: 'json_object' } } }
-        : {}),
-      ...(input.signal ? { signal: input.signal } : {}),
+  const { result: response } = await withModelFallback(candidates, async (candidate) => {
+    const modelConfig =
+      candidate.model === primaryConfig.modelId
+        ? primaryConfig
+        : await getAiAgentModelConfig({
+            modelId: candidate.model,
+            baseUrl: candidate.baseURL,
+            apiKey: candidate.apiKey,
+          })
+    const models = await createPiModels(
+      modelConfig,
+      createAiPrivacySession(`${input.sessionScope}:${randomUUID()}`)
+    )
+    const model = models.getModel(modelConfig.providerId, modelConfig.modelId)
+    if (!model) {
+      throw new Error(`Configured chat model is unavailable: ${modelConfig.modelId}`)
     }
-  )
+
+    return models.completeSimple(
+      model,
+      {
+        ...(input.systemPrompt?.trim() ? { systemPrompt: input.systemPrompt.trim() } : {}),
+        messages: [{ role: 'user', content: input.prompt, timestamp: Date.now() }],
+      },
+      {
+        maxTokens: input.maxTokens ?? (modelConfig.maxTokens || 2048),
+        ...(typeof input.temperature === 'number' &&
+        !Number.isNaN(input.temperature) &&
+        input.temperature >= 0 &&
+        input.temperature <= 2
+          ? { temperature: input.temperature }
+          : {}),
+        ...(input.responseFormat === 'json'
+          ? { samplingParams: { response_format: { type: 'json_object' } } }
+          : {}),
+        ...(input.signal ? { signal: input.signal } : {}),
+      }
+    )
+  })
 
   if (response.stopReason === 'aborted') {
     throw new DOMException('AI request was cancelled', 'AbortError')
@@ -139,41 +186,50 @@ export async function createAiAgentRuntime(
     (input.capabilityMode === undefined || input.capabilityMode === 'full') &&
     input.enabledToolNames?.length !== 0 &&
     (await isSuperAdminUserId(input.userId))
-  const [availableSkills, availableWorkflows, availableMcpServers, model] = await Promise.all([
-    allowSuperAdminTools ? listEnabledAiAgentSkills() : Promise.resolve([]),
-    input.capabilityMode === 'knowledge-only' ||
-    input.capabilityMode === 'automation-readonly' ||
-    input.enabledToolNames?.length === 0
-      ? Promise.resolve([])
-      : AiWorkflow.query()
-          .where('status', 'enabled')
-          .whereNull('deleted_at')
-          .orderBy('updated_at', 'desc')
-          .limit(20)
-          .select('code', 'name', 'description', 'graph', 'published_graph')
-          .then((rows) =>
-            rows.map((wf) => {
-              const rawSchema = (wf.publishedGraph ?? wf.graph)?.nodes?.find(
-                (node) => node.type === 'start'
-              )?.data?.inputSchema
-              return {
-                code: wf.code,
-                name: wf.name,
-                description: wf.description ?? '',
-                inputSchema: Array.isArray(rawSchema) ? rawSchema : [],
-              }
-            })
-          ),
-    allowSuperAdminTools
-      ? listEnabledAiAgentMcpServers().then((servers) =>
-          servers.map((server) => ({
-            name: server.name,
-            description: server.description ?? '',
-          }))
-        )
-      : Promise.resolve([]),
-    getAiAgentModelConfig(),
-  ])
+  const loadUserMemories =
+    input.capabilityMode !== 'knowledge-only' &&
+    input.capabilityMode !== 'automation-readonly' &&
+    input.userId > 0
+  const [availableSkills, availableWorkflows, availableMcpServers, userMemories, model] =
+    await Promise.all([
+      allowSuperAdminTools ? listEnabledAiAgentSkills() : Promise.resolve([]),
+      input.capabilityMode === 'knowledge-only' ||
+      input.capabilityMode === 'automation-readonly' ||
+      input.enabledToolNames?.length === 0
+        ? Promise.resolve([])
+        : AiWorkflow.query()
+            .where('status', 'enabled')
+            .whereNull('deleted_at')
+            .orderBy('updated_at', 'desc')
+            .limit(20)
+            .select('code', 'name', 'description', 'graph', 'published_graph')
+            .then((rows) =>
+              rows.map((wf) => {
+                const rawSchema = (wf.publishedGraph ?? wf.graph)?.nodes?.find(
+                  (node) => node.type === 'start'
+                )?.data?.inputSchema
+                return {
+                  code: wf.code,
+                  name: wf.name,
+                  description: wf.description ?? '',
+                  inputSchema: Array.isArray(rawSchema) ? rawSchema : [],
+                }
+              })
+            ),
+      allowSuperAdminTools
+        ? listEnabledAiAgentMcpServers().then((servers) =>
+            servers.map((server) => ({
+              name: server.name,
+              description: server.description ?? '',
+            }))
+          )
+        : Promise.resolve([]),
+      loadUserMemories
+        ? readEnabledUserMemoriesForPrompt(input.userId).catch(() => [])
+        : Promise.resolve([]),
+      getAiAgentModelConfig(),
+    ])
+  const userMemoriesContext = formatUserMemoriesForPrompt(userMemories)
   const selectedSkills =
     allowSuperAdminTools && lastMessage?.role === 'user'
       ? getAiAgentMentionedSkills(lastMessage.content, availableSkills)
@@ -196,7 +252,8 @@ export async function createAiAgentRuntime(
       selectedSkills,
       selectedWorkflows,
       availableWorkflows,
-      availableMcpServers
+      availableMcpServers,
+      userMemoriesContext
     ),
     tools: async (emit: (event: AgentEvent) => void) =>
       createConfiguredAiAgentTools({

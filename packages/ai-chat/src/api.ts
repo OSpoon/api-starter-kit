@@ -394,3 +394,52 @@ export async function deleteAiChatConversation(token: string | null, id: number)
   )
   return readItem(response as unknown as AiChatDeleteResult)
 }
+
+export type AiUserMemoryCategory = 'preference' | 'context' | 'glossary'
+
+export interface AiUserMemoryItem {
+  id: number
+  category: AiUserMemoryCategory
+  content: string
+  enabled: boolean
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+export async function listAiUserMemories(token: string | null) {
+  const response = await apiRequest<AiUserMemoryItem[]>('/api/v1/ai-chat/memories', { token })
+  return readItem(response)
+}
+
+export async function createAiUserMemory(
+  token: string | null,
+  input: { category?: AiUserMemoryCategory; content: string; enabled?: boolean }
+) {
+  const response = await apiRequest<AiUserMemoryItem>('/api/v1/ai-chat/memories', {
+    token,
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+  return readItem(response)
+}
+
+export async function updateAiUserMemory(
+  token: string | null,
+  id: number,
+  input: { category?: AiUserMemoryCategory; content?: string; enabled?: boolean }
+) {
+  const response = await apiRequest<AiUserMemoryItem>(`/api/v1/ai-chat/memories/${id}`, {
+    token,
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  })
+  return readItem(response)
+}
+
+export async function deleteAiUserMemory(token: string | null, id: number) {
+  const response = await apiRequest<AiChatDeleteResult>(`/api/v1/ai-chat/memories/${id}`, {
+    token,
+    method: 'DELETE',
+  })
+  return readItem(response)
+}

@@ -32,6 +32,8 @@ export interface SystemUser {
   disabledAt?: string | null
   lockedUntil?: string | null
   passwordChangedAt?: string | null
+  monthlyAiTokenLimit?: number | null
+  monthlyAiBudgetUsd?: number | null
 }
 
 export interface AuditLogEntry {
@@ -97,6 +99,8 @@ export type SystemUserPayload = {
   fullName: string
   email: string
   roleIds: number[]
+  monthlyAiTokenLimit?: number | null
+  monthlyAiBudgetUsd?: number | null
 }
 
 export type CreatedSystemUser = { user: SystemUser; initialPassword: string }

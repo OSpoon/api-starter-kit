@@ -34,10 +34,11 @@ const emit = defineEmits<{
 }>()
 
 const { locale } = useI18n()
-const editorLocale = computed(() => (locale.value.startsWith('zh') ? zhHans : undefined))
+const editorLocale = computed(() =>
+  locale.value.startsWith('zh') ? { ...zhHans, words: '词数' } : undefined
+)
 const editorRoot = ref<HTMLDivElement | null>(null)
 let editor: InstanceType<typeof ByteMDEditor> | null = null
-let currentValue = props.modelValue
 
 function buildEditorProps(): EditorProps {
   return {
@@ -52,13 +53,12 @@ function buildEditorProps(): EditorProps {
 
 onMounted(() => {
   if (!editorRoot.value) return
-  currentValue = props.modelValue
   editor = new ByteMDEditor({
     target: editorRoot.value,
     props: buildEditorProps(),
   })
   editor.$on('change', ({ detail }: { detail: { value: string } }) => {
-    currentValue = detail.value
+    editor?.$set({ value: detail.value })
     emit('update:modelValue', detail.value)
   })
 })
@@ -74,14 +74,7 @@ watch(
   ],
   () => {
     if (!editor) return
-    const nextProps = buildEditorProps()
-    if (props.modelValue === currentValue) {
-      const { value: _value, ...rest } = nextProps
-      editor.$set(rest)
-      return
-    }
-    currentValue = props.modelValue
-    editor.$set(nextProps)
+    editor.$set(buildEditorProps())
   }
 )
 

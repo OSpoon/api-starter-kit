@@ -49,6 +49,9 @@ export default class AiAutomation extends BaseModel {
   @column()
   declare encryptedWebhookUrl: string | null
 
+  @column({ serializeAs: null })
+  declare encryptedWebhookSecret: string | null
+
   @column()
   declare webhookType: AiAutomationWebhookType
 

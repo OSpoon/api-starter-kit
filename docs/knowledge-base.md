@@ -21,9 +21,9 @@
 ## 3. 上传、提取与索引流程
 
 ```text
-选择 TXT / MD / MARKDOWN / RST 文件（multipart 请求体 ≤ 20 MB）
+选择 TXT / MD / MARKDOWN / RST / PDF 文件（multipart 请求体 ≤ 20 MB；PDF 需配置 MinerU API Token）
         ↓
-服务端读取 UTF-8 文本并清理 BOM、空白和无效内容
+服务端读取 UTF-8 文本（PDF 通过 MinerU 解析为 Markdown）并清理 BOM、空白和无效内容
         ↓
 metadata-preview 调用 LLM，生成 summary / topics 建议
         ↓
@@ -70,7 +70,7 @@ AI 回答产品、项目、配置、部署、功能或流程问题时，必须�
 
 模型从阶段一结果中选择 1 至 10 个 `documentId`，调用 `search_knowledge` 并提供原始问题或精炼查询。服务端会拒绝不属于本轮目录结果的 ID，再次验证权限，并只在选定文档内检索语义分块。
 
-精检索结果返回 `documentId`、`title`、`chunkId`、`excerpt` 和 `similarity`。最终回答只能使用这些正文片段；目录摘要、模型常识和通用框架推测不能替代正文证据。没有相关片段时，应明确说明知识库无法确认，而不是编造答案。
+精检索结果返回 `documentId`、`title`、`chunkId`、`excerpt` 和 `similarity`。底层采用向量与词法双路候选召回并经 RRF（Reciprocal Rank Fusion）融合去重；服务端预留了兼容 `/rerank` 接口的重排能力（未配置时使用 RRF 顺序）。最终回答只能使用这些正文片段；目录摘要、模型常识和通用框架推测不能替代正文证据。没有相关片段时，应明确说明知识库无法确认，而不是编造答案。
 
 两个工具均为顺序执行。第二阶段不能单独调用，也不能复用其他轮次的目录 ID；每轮 AI 运行都会重新建立本轮目录范围。检索工具是只读能力，不创建、修改或删除知识文档。
 

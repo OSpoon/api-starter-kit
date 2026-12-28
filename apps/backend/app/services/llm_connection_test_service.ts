@@ -11,7 +11,7 @@ import {
   readRuntimeLlmConfiguration,
 } from '#services/llm_configuration_service'
 
-export type LlmServiceName = 'chat' | 'asr' | 'tts' | 'embedding'
+export type LlmServiceName = 'chat' | 'asr' | 'tts' | 'embedding' | 'lightweight' | 'rerank'
 
 export type LlmConnectionTestResult = {
   ok: boolean
@@ -138,6 +138,64 @@ async function testTtsConnection() {
   await synthesizeAiChatSpeech('连接测试')
 }
 
+async function testLightweightConnection(
+  config: Awaited<ReturnType<typeof readRuntimeLlmConfiguration>>
+) {
+  const modelId = config.lightweight.model?.trim()
+  if (!modelId) throw new Error('Lightweight model is not configured')
+  const baseUrl = config.lightweight.baseURL ?? config.chat.baseURL ?? 'https://api.openai.com/v1'
+  const apiKey = config.lightweight.apiKey ?? config.chat.apiKey ?? undefined
+  const modelConfig: AgentModelConfig = {
+    providerId: config.chat.providerId,
+    api: config.chat.api,
+    modelId,
+    baseUrl,
+    apiKey,
+    contextWindow: config.chat.contextWindow,
+    maxTokens: config.chat.maxTokens,
+    reasoning: false,
+    reasoningLevel: 'off',
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  }
+  const models = await createPiModels(
+    modelConfig,
+    createAiPrivacySession(`llm-lightweight-test:${randomUUID()}`)
+  )
+  const model = models.getModel(modelConfig.providerId, modelConfig.modelId)
+  if (!model) throw new Error('Configured lightweight model is unavailable')
+  const response = await models.completeSimple(
+    model,
+    { messages: [{ role: 'user', content: 'Reply with OK.', timestamp: Date.now() }] },
+    { maxTokens: 16, signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS) }
+  )
+  if (response.stopReason === 'error') {
+    throw new Error(response.errorMessage ?? 'Lightweight model request failed')
+  }
+}
+
+async function testRerankConnection(
+  config: Awaited<ReturnType<typeof readRuntimeLlmConfiguration>>
+) {
+  const url = config.rerank.url?.trim()
+  if (!url) throw new Error('Rerank URL is not configured')
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (config.rerank.apiKey) headers.Authorization = `Bearer ${config.rerank.apiKey}`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      ...(config.rerank.model ? { model: config.rerank.model } : {}),
+      query: 'connection test',
+      documents: ['test document'],
+      top_n: 1,
+    }),
+    signal: AbortSignal.timeout(15_000),
+  })
+  if (!response.ok) {
+    throw new Error(`Rerank service returned HTTP ${response.status}`)
+  }
+}
+
 export async function testLlmConnections(
   service?: LlmServiceName
 ): Promise<LlmConnectionTestResult> {
@@ -150,8 +208,10 @@ export async function testLlmConnections(
     embedding: async () => {
       embeddingResult = await testEmbeddingConnection(config)
     },
+    lightweight: () => testLightweightConnection(config),
+    rerank: () => testRerankConnection(config),
   }
-  const services = service ? [service] : (Object.keys(tests) as LlmServiceName[])
+  const services = service ? [service] : (['chat', 'asr', 'tts', 'embedding'] as LlmServiceName[])
   const results = await Promise.allSettled(services.map((name) => tests[name]()))
   const failedServices = results.flatMap((result, index) =>
     result.status === 'rejected' ? [services[index]!] : []

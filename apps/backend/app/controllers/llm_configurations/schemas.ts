@@ -2,7 +2,7 @@ import { type ApiSchema, dataEnvelope } from '../../openapi/response_schemas.js'
 
 export const llmConfigurationResponseSchema: ApiSchema = dataEnvelope({
   type: 'object',
-  required: ['chat', 'asr', 'tts', 'embedding', 'updatedAt'],
+  required: ['chat', 'asr', 'tts', 'embedding', 'lightweight', 'rerank', 'quota', 'updatedAt'],
   properties: {
     chat: {
       type: 'object',
@@ -67,6 +67,32 @@ export const llmConfigurationResponseSchema: ApiSchema = dataEnvelope({
         staleDocumentCount: { type: 'integer', minimum: 0 },
       },
     },
+    lightweight: {
+      type: 'object',
+      required: ['baseUrl', 'model', 'apiKeyConfigured'],
+      properties: {
+        baseUrl: { type: 'string', nullable: true, format: 'uri' },
+        model: { type: 'string' },
+        apiKeyConfigured: { type: 'boolean' },
+      },
+    },
+    rerank: {
+      type: 'object',
+      required: ['baseUrl', 'model', 'apiKeyConfigured'],
+      properties: {
+        baseUrl: { type: 'string', nullable: true, format: 'uri' },
+        model: { type: 'string' },
+        apiKeyConfigured: { type: 'boolean' },
+      },
+    },
+    quota: {
+      type: 'object',
+      required: ['monthlyUserTokenLimit', 'monthlyUserBudgetUsd'],
+      properties: {
+        monthlyUserTokenLimit: { type: 'integer', nullable: true, minimum: 1 },
+        monthlyUserBudgetUsd: { type: 'number', nullable: true, minimum: 0.01 },
+      },
+    },
     updatedAt: { type: 'string', nullable: true, format: 'date-time' },
   },
 })
@@ -110,7 +136,10 @@ export const llmConfigurationsSchemas: { test: ApiSchema } = {
       ok: { type: 'boolean' },
       failedServices: {
         type: 'array',
-        items: { type: 'string', enum: ['chat', 'asr', 'tts', 'embedding'] },
+        items: {
+          type: 'string',
+          enum: ['chat', 'asr', 'tts', 'embedding', 'lightweight', 'rerank'],
+        },
       },
       embedding: {
         type: 'object',
