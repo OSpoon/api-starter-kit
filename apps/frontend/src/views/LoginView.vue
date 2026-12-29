@@ -349,6 +349,14 @@ function backToLogin() {
                 <Eye v-else class="size-4" />
               </Button>
             </div>
+            <div class="flex justify-end">
+              <router-link
+                to="/forgot-password"
+                class="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                忘记密码？
+              </router-link>
+            </div>
           </Field>
           <Field v-if="turnstileSiteKey" class="w-full min-w-0">
             <TurnstileWidget

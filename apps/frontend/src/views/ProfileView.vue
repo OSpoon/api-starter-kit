@@ -47,6 +47,7 @@ import SettingsSectionNavigation from '@/components/common/SettingsSectionNaviga
 import WecomIcon from '@/components/common/WecomIcon.vue'
 import AiUserMemoriesCard from '@/components/profile/AiUserMemoriesCard.vue'
 import SettingsPageTemplate from '@/components/templates/SettingsPageTemplate.vue'
+import { sendEmailVerification } from '@/features/mail/api'
 
 const auth = useAuthStore()
 const { copy: copyText } = useCopyText()
@@ -83,6 +84,22 @@ const recoveryCodes = ref<string[]>([])
 const showRecoveryCodes = ref(false)
 const isLinkingGithub = ref(false)
 const isGithubLinked = ref(false)
+const isSendingVerification = ref(false)
+const isEmailVerified = computed(() =>
+  Boolean((auth.user as { emailVerifiedAt?: string | null } | null)?.emailVerifiedAt)
+)
+
+async function handleSendVerification() {
+  isSendingVerification.value = true
+  try {
+    await sendEmailVerification(auth.token)
+    toast.success('验证邮件已发送，请前往邮箱查收')
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '发送验证邮件失败')
+  } finally {
+    isSendingVerification.value = false
+  }
+}
 const showUnlinkGithubDialog = ref(false)
 const unlinkGithubPassword = ref('')
 const isBindingChannel = ref(false)
@@ -568,6 +585,35 @@ onMounted(async () => {
                 @click="handleUnlinkGithubClick"
               >
                 {{ t('profile.github_unlink') }}
+              </Button>
+            </template>
+          </DescriptionActionRow>
+
+          <Separator />
+
+          <DescriptionActionRow
+            title="邮箱验证"
+            :description="
+              isEmailVerified
+                ? '您的邮箱已完成验证。'
+                : '验证您的邮箱地址，以便用于安全通知和账号恢复。'
+            "
+          >
+            <template #action>
+              <Badge
+                v-if="isEmailVerified"
+                variant="secondary"
+                class="text-emerald-700 dark:text-emerald-400"
+              >
+                已验证
+              </Badge>
+              <Button
+                v-else
+                variant="outline"
+                :disabled="isSendingVerification"
+                @click="handleSendVerification"
+              >
+                {{ isSendingVerification ? '发送中...' : '发送验证邮件' }}
               </Button>
             </template>
           </DescriptionActionRow>

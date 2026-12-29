@@ -32,6 +32,8 @@ export const permissionCatalog = [
   { code: 'nl2sql:read', name: '查看外部数据源', groupName: 'Agent管理' },
   { code: 'nl2sql:manage', name: '管理外部数据源', groupName: 'Agent管理' },
   { code: 'nl2sql:query', name: 'AI 外部数据问数', groupName: 'Agent管理' },
+  { code: 'mail-config:read', name: '查看邮件配置', groupName: '系统管理' },
+  { code: 'mail-config:update', name: '管理邮件配置与模板', groupName: '系统管理' },
 ] as const
 
 export const permissionGroupOrder = ['工作台', 'Agent管理', '权限管理', '系统管理'] as const

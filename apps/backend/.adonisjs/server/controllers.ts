@@ -75,6 +75,11 @@ export const controllers = {
     LlmConfigurations: () => import('#controllers/llm_configurations/llm_configurations_controller'),
     Schemas: () => import('#controllers/llm_configurations/schemas'),
   },
+  mail: {
+    EmailAuth: () => import('#controllers/mail/email_auth_controller'),
+    MailConfigurations: () => import('#controllers/mail/mail_configurations_controller'),
+    MailTemplates: () => import('#controllers/mail/mail_templates_controller'),
+  },
   mediaImages: {
     MediaImages: () => import('#controllers/media_images/media_images_controller'),
     Schemas: () => import('#controllers/media_images/schemas'),

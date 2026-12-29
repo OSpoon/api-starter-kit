@@ -150,6 +150,7 @@
     "im_config": "Bot channels",
     "system_management": "System management",
     "api_keys": "API Keys",
+    "mail_config": "Mail Service",
     "users": "Users",
     "roles": "Roles",
     "permissions": "Permission catalog",
@@ -872,6 +873,8 @@
       "permission": "permission",
       "im_bot": "IM bot",
       "wecom_message_template": "WeCom message template",
+      "mail_configuration": "Mail configuration",
+      "mail_template": "Mail template",
       "generic": "target"
     },
     "knowledge_status": {
@@ -1425,7 +1428,9 @@
         "two_factor_rejected": "2FA verification rejected",
         "login_challenged": "2FA verification pending",
         "login_succeeded": "Login succeeded",
-        "logout_succeeded": "Logged out"
+        "logout_succeeded": "Logged out",
+        "password_reset_requested": "Password reset requested",
+        "password_reset_completed": "Password reset completed"
       },
       "authorization": {
         "permission_denied": "Permission check denied"
@@ -1450,6 +1455,8 @@
       },
       "account": {
         "password_changed": "Password changed",
+        "email_verification_sent": "Verification email sent",
+        "email_verified": "Email verified",
         "two_factor_enabled": "2FA enabled",
         "two_factor_enable_rejected": "2FA setup rejected",
         "two_factor_disabled": "2FA disabled",
@@ -1481,6 +1488,16 @@
         "created": "Message template created",
         "updated": "Message template updated",
         "deleted": "Message template deleted"
+      },
+      "mail_configuration": {
+        "updated": "Mail configuration updated",
+        "tested": "Mail configuration tested"
+      },
+      "mail_template": {
+        "created": "Mail template created",
+        "updated": "Mail template updated",
+        "deleted": "Mail template deleted",
+        "tested": "Mail template test sent"
       },
       "knowledge_document": {
         "created": "Knowledge document created",
@@ -1586,6 +1603,8 @@
       "im_configuration": "IM configuration",
       "channel_identity": "Channel identity",
       "wecom_message_template": "WeCom message template",
+      "mail_configuration": "Mail configuration",
+      "mail_template": "Mail template",
       "ai_query_template": "AI query template",
       "knowledge_document": "Knowledge document",
       "knowledge_catalog": "Knowledge catalog",

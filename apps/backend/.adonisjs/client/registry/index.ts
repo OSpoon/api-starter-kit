@@ -84,6 +84,24 @@ const routes = {
     tokens: [{"old":"/api/v1/auth/2fa/verify","type":0,"val":"api","end":""},{"old":"/api/v1/auth/2fa/verify","type":0,"val":"v1","end":""},{"old":"/api/v1/auth/2fa/verify","type":0,"val":"auth","end":""},{"old":"/api/v1/auth/2fa/verify","type":0,"val":"2fa","end":""},{"old":"/api/v1/auth/2fa/verify","type":0,"val":"verify","end":""}],
     types: placeholder as Registry['auth.two_factor.verify']['types'],
   },
+  'auth.password.forgot': {
+    methods: ["POST"],
+    pattern: '/api/v1/auth/password/forgot',
+    tokens: [{"old":"/api/v1/auth/password/forgot","type":0,"val":"api","end":""},{"old":"/api/v1/auth/password/forgot","type":0,"val":"v1","end":""},{"old":"/api/v1/auth/password/forgot","type":0,"val":"auth","end":""},{"old":"/api/v1/auth/password/forgot","type":0,"val":"password","end":""},{"old":"/api/v1/auth/password/forgot","type":0,"val":"forgot","end":""}],
+    types: placeholder as Registry['auth.password.forgot']['types'],
+  },
+  'auth.password.reset': {
+    methods: ["POST"],
+    pattern: '/api/v1/auth/password/reset',
+    tokens: [{"old":"/api/v1/auth/password/reset","type":0,"val":"api","end":""},{"old":"/api/v1/auth/password/reset","type":0,"val":"v1","end":""},{"old":"/api/v1/auth/password/reset","type":0,"val":"auth","end":""},{"old":"/api/v1/auth/password/reset","type":0,"val":"password","end":""},{"old":"/api/v1/auth/password/reset","type":0,"val":"reset","end":""}],
+    types: placeholder as Registry['auth.password.reset']['types'],
+  },
+  'auth.email.verify': {
+    methods: ["POST"],
+    pattern: '/api/v1/auth/email/verify',
+    tokens: [{"old":"/api/v1/auth/email/verify","type":0,"val":"api","end":""},{"old":"/api/v1/auth/email/verify","type":0,"val":"v1","end":""},{"old":"/api/v1/auth/email/verify","type":0,"val":"auth","end":""},{"old":"/api/v1/auth/email/verify","type":0,"val":"email","end":""},{"old":"/api/v1/auth/email/verify","type":0,"val":"verify","end":""}],
+    types: placeholder as Registry['auth.email.verify']['types'],
+  },
   'profile.profile.show': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/account/profile',
@@ -119,6 +137,12 @@ const routes = {
     pattern: '/api/v1/account/2fa/disable',
     tokens: [{"old":"/api/v1/account/2fa/disable","type":0,"val":"api","end":""},{"old":"/api/v1/account/2fa/disable","type":0,"val":"v1","end":""},{"old":"/api/v1/account/2fa/disable","type":0,"val":"account","end":""},{"old":"/api/v1/account/2fa/disable","type":0,"val":"2fa","end":""},{"old":"/api/v1/account/2fa/disable","type":0,"val":"disable","end":""}],
     types: placeholder as Registry['profile.profile.disable_two_factor']['types'],
+  },
+  'profile.email.verification': {
+    methods: ["POST"],
+    pattern: '/api/v1/account/email/verification',
+    tokens: [{"old":"/api/v1/account/email/verification","type":0,"val":"api","end":""},{"old":"/api/v1/account/email/verification","type":0,"val":"v1","end":""},{"old":"/api/v1/account/email/verification","type":0,"val":"account","end":""},{"old":"/api/v1/account/email/verification","type":0,"val":"email","end":""},{"old":"/api/v1/account/email/verification","type":0,"val":"verification","end":""}],
+    types: placeholder as Registry['profile.email.verification']['types'],
   },
   'profile.access_tokens.destroy': {
     methods: ["POST"],
@@ -275,6 +299,54 @@ const routes = {
     pattern: '/api/v1/system/audit-logs',
     tokens: [{"old":"/api/v1/system/audit-logs","type":0,"val":"api","end":""},{"old":"/api/v1/system/audit-logs","type":0,"val":"v1","end":""},{"old":"/api/v1/system/audit-logs","type":0,"val":"system","end":""},{"old":"/api/v1/system/audit-logs","type":0,"val":"audit-logs","end":""}],
     types: placeholder as Registry['audit_logs.index']['types'],
+  },
+  'mail_configurations.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/system/mail-config',
+    tokens: [{"old":"/api/v1/system/mail-config","type":0,"val":"api","end":""},{"old":"/api/v1/system/mail-config","type":0,"val":"v1","end":""},{"old":"/api/v1/system/mail-config","type":0,"val":"system","end":""},{"old":"/api/v1/system/mail-config","type":0,"val":"mail-config","end":""}],
+    types: placeholder as Registry['mail_configurations.show']['types'],
+  },
+  'mail_configurations.update': {
+    methods: ["PUT"],
+    pattern: '/api/v1/system/mail-config',
+    tokens: [{"old":"/api/v1/system/mail-config","type":0,"val":"api","end":""},{"old":"/api/v1/system/mail-config","type":0,"val":"v1","end":""},{"old":"/api/v1/system/mail-config","type":0,"val":"system","end":""},{"old":"/api/v1/system/mail-config","type":0,"val":"mail-config","end":""}],
+    types: placeholder as Registry['mail_configurations.update']['types'],
+  },
+  'mail_configurations.test': {
+    methods: ["POST"],
+    pattern: '/api/v1/system/mail-config/test',
+    tokens: [{"old":"/api/v1/system/mail-config/test","type":0,"val":"api","end":""},{"old":"/api/v1/system/mail-config/test","type":0,"val":"v1","end":""},{"old":"/api/v1/system/mail-config/test","type":0,"val":"system","end":""},{"old":"/api/v1/system/mail-config/test","type":0,"val":"mail-config","end":""},{"old":"/api/v1/system/mail-config/test","type":0,"val":"test","end":""}],
+    types: placeholder as Registry['mail_configurations.test']['types'],
+  },
+  'mail_templates.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/system/mail-templates',
+    tokens: [{"old":"/api/v1/system/mail-templates","type":0,"val":"api","end":""},{"old":"/api/v1/system/mail-templates","type":0,"val":"v1","end":""},{"old":"/api/v1/system/mail-templates","type":0,"val":"system","end":""},{"old":"/api/v1/system/mail-templates","type":0,"val":"mail-templates","end":""}],
+    types: placeholder as Registry['mail_templates.index']['types'],
+  },
+  'mail_templates.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/system/mail-templates',
+    tokens: [{"old":"/api/v1/system/mail-templates","type":0,"val":"api","end":""},{"old":"/api/v1/system/mail-templates","type":0,"val":"v1","end":""},{"old":"/api/v1/system/mail-templates","type":0,"val":"system","end":""},{"old":"/api/v1/system/mail-templates","type":0,"val":"mail-templates","end":""}],
+    types: placeholder as Registry['mail_templates.store']['types'],
+  },
+  'mail_templates.update': {
+    methods: ["PUT"],
+    pattern: '/api/v1/system/mail-templates/:id',
+    tokens: [{"old":"/api/v1/system/mail-templates/:id","type":0,"val":"api","end":""},{"old":"/api/v1/system/mail-templates/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/system/mail-templates/:id","type":0,"val":"system","end":""},{"old":"/api/v1/system/mail-templates/:id","type":0,"val":"mail-templates","end":""},{"old":"/api/v1/system/mail-templates/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['mail_templates.update']['types'],
+  },
+  'mail_templates.test': {
+    methods: ["POST"],
+    pattern: '/api/v1/system/mail-templates/:id/test',
+    tokens: [{"old":"/api/v1/system/mail-templates/:id/test","type":0,"val":"api","end":""},{"old":"/api/v1/system/mail-templates/:id/test","type":0,"val":"v1","end":""},{"old":"/api/v1/system/mail-templates/:id/test","type":0,"val":"system","end":""},{"old":"/api/v1/system/mail-templates/:id/test","type":0,"val":"mail-templates","end":""},{"old":"/api/v1/system/mail-templates/:id/test","type":1,"val":"id","end":""},{"old":"/api/v1/system/mail-templates/:id/test","type":0,"val":"test","end":""}],
+    types: placeholder as Registry['mail_templates.test']['types'],
+  },
+  'mail_templates.destroy': {
+    methods: ["DELETE"],
+    pattern: '/api/v1/system/mail-templates/:id',
+    tokens: [{"old":"/api/v1/system/mail-templates/:id","type":0,"val":"api","end":""},{"old":"/api/v1/system/mail-templates/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/system/mail-templates/:id","type":0,"val":"system","end":""},{"old":"/api/v1/system/mail-templates/:id","type":0,"val":"mail-templates","end":""},{"old":"/api/v1/system/mail-templates/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['mail_templates.destroy']['types'],
   },
   'media_images.upload': {
     methods: ["POST"],

@@ -93,7 +93,7 @@ const breadcrumbs = computed(() => {
 </script>
 
 <template>
-  <SidebarProvider class="h-svh overflow-hidden">
+  <SidebarProvider class="h-svh overflow-hidden" style="--sidebar-width: 13.5rem">
     <AppSidebar />
     <SidebarInset class="flex min-h-0 flex-col overflow-hidden">
       <SiteHeader :breadcrumbs="breadcrumbs" />

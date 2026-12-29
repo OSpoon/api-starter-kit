@@ -86,6 +86,7 @@
     "@adonisjs/cors": "^3.0.0",
     "@adonisjs/limiter": "^3.0.1",
     "@adonisjs/lucid": "^22.4.2",
+    "@adonisjs/mail": "^10.4.1",
     "@adonisjs/session": "^8.1.0",
     "@adonisjs/shield": "^9.0.0",
     "@anthropic-ai/sandbox-runtime": "0.0.81",

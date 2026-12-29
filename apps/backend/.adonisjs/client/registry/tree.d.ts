@@ -24,6 +24,13 @@ export interface ApiDefinition {
     twoFactor: {
       verify: typeof routes['auth.two_factor.verify']
     }
+    password: {
+      forgot: typeof routes['auth.password.forgot']
+      reset: typeof routes['auth.password.reset']
+    }
+    email: {
+      verify: typeof routes['auth.email.verify']
+    }
   }
   profile: {
     profile: {
@@ -38,6 +45,9 @@ export interface ApiDefinition {
     twoFactor: {
       generate: typeof routes['profile.two_factor.generate']
       enable: typeof routes['profile.two_factor.enable']
+    }
+    email: {
+      verification: typeof routes['profile.email.verification']
     }
     accessTokens: {
       destroy: typeof routes['profile.access_tokens.destroy']
@@ -90,6 +100,18 @@ export interface ApiDefinition {
   }
   auditLogs: {
     index: typeof routes['audit_logs.index']
+  }
+  mailConfigurations: {
+    show: typeof routes['mail_configurations.show']
+    update: typeof routes['mail_configurations.update']
+    test: typeof routes['mail_configurations.test']
+  }
+  mailTemplates: {
+    index: typeof routes['mail_templates.index']
+    store: typeof routes['mail_templates.store']
+    update: typeof routes['mail_templates.update']
+    test: typeof routes['mail_templates.test']
+    destroy: typeof routes['mail_templates.destroy']
   }
   mediaImages: {
     upload: typeof routes['media_images.upload']

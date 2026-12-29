@@ -870,6 +870,36 @@ export class DataSourceSchema extends BaseModel {
   declare username: string | null
 }
 
+export class EmailActionTokenSchema extends BaseModel {
+  static $columns = [
+    'consumedAt',
+    'createdAt',
+    'email',
+    'expiresAt',
+    'id',
+    'purpose',
+    'tokenHash',
+    'userId',
+  ] as const
+  $columns = EmailActionTokenSchema.$columns
+  @column.dateTime()
+  declare consumedAt: DateTime | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare email: string
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare purpose: string
+  @column()
+  declare tokenHash: string
+  @column()
+  declare userId: number
+}
+
 export class GithubIdentitySchema extends BaseModel {
   static $columns = ['createdAt', 'githubId', 'githubLogin', 'id', 'updatedAt', 'userId'] as const
   $columns = GithubIdentitySchema.$columns
@@ -1190,6 +1220,81 @@ export class LlmConfigurationSchema extends BaseModel {
   declare updatedAt: DateTime
 }
 
+export class MailConfigurationSchema extends BaseModel {
+  static $columns = [
+    'createdAt',
+    'enabled',
+    'encryptedPassword',
+    'fromAddress',
+    'fromName',
+    'host',
+    'id',
+    'port',
+    'secure',
+    'updatedAt',
+    'username',
+  ] as const
+  $columns = MailConfigurationSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column()
+  declare encryptedPassword: string | null
+  @column()
+  declare fromAddress: string | null
+  @column()
+  declare fromName: string | null
+  @column()
+  declare host: string | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare port: number
+  @column()
+  declare secure: boolean
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare username: string | null
+}
+
+export class MailTemplateSchema extends BaseModel {
+  static $columns = [
+    'bodyMarkdown',
+    'code',
+    'createdAt',
+    'description',
+    'id',
+    'isSystem',
+    'name',
+    'subject',
+    'updatedAt',
+    'variables',
+  ] as const
+  $columns = MailTemplateSchema.$columns
+  @column()
+  declare bodyMarkdown: string
+  @column()
+  declare code: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare description: string | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isSystem: boolean
+  @column()
+  declare name: string
+  @column()
+  declare subject: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare variables: any
+}
+
 export class PermissionSchema extends BaseModel {
   static $columns = [
     'code',
@@ -1294,6 +1399,7 @@ export class UserSchema extends BaseModel {
     'createdAt',
     'disabledAt',
     'email',
+    'emailVerifiedAt',
     'failedLoginAttempts',
     'fullName',
     'id',
@@ -1314,6 +1420,8 @@ export class UserSchema extends BaseModel {
   declare disabledAt: DateTime | null
   @column()
   declare email: string
+  @column.dateTime()
+  declare emailVerifiedAt: DateTime | null
   @column()
   declare failedLoginAttempts: number
   @column()

@@ -17,12 +17,16 @@ export type ScannedRoutes = {
     'auth.github.exchange': { paramsTuple?: []; params?: {} }
     'auth.github.complete': { paramsTuple?: []; params?: {} }
     'auth.two_factor.verify': { paramsTuple?: []; params?: {} }
+    'auth.password.forgot': { paramsTuple?: []; params?: {} }
+    'auth.password.reset': { paramsTuple?: []; params?: {} }
+    'auth.email.verify': { paramsTuple?: []; params?: {} }
     'profile.profile.show': { paramsTuple?: []; params?: {} }
     'profile.profile.change_password': { paramsTuple?: []; params?: {} }
     'profile.github.unlink': { paramsTuple?: []; params?: {} }
     'profile.two_factor.generate': { paramsTuple?: []; params?: {} }
     'profile.two_factor.enable': { paramsTuple?: []; params?: {} }
     'profile.profile.disable_two_factor': { paramsTuple?: []; params?: {} }
+    'profile.email.verification': { paramsTuple?: []; params?: {} }
     'profile.access_tokens.destroy': { paramsTuple?: []; params?: {} }
     'profile.github.link': { paramsTuple?: []; params?: {} }
     'dashboard.overview': { paramsTuple?: []; params?: {} }
@@ -49,6 +53,14 @@ export type ScannedRoutes = {
     'permissions.catalog': { paramsTuple?: []; params?: {} }
     'permissions.index': { paramsTuple?: []; params?: {} }
     'audit_logs.index': { paramsTuple?: []; params?: {} }
+    'mail_configurations.show': { paramsTuple?: []; params?: {} }
+    'mail_configurations.update': { paramsTuple?: []; params?: {} }
+    'mail_configurations.test': { paramsTuple?: []; params?: {} }
+    'mail_templates.index': { paramsTuple?: []; params?: {} }
+    'mail_templates.store': { paramsTuple?: []; params?: {} }
+    'mail_templates.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'mail_templates.test': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'mail_templates.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'media_images.upload': { paramsTuple?: []; params?: {} }
     'media_images.show': { paramsTuple: [ParamValue]; params: {'fileName': ParamValue} }
     'profile.channel_identities.bind': { paramsTuple?: []; params?: {} }
@@ -190,6 +202,8 @@ export type ScannedRoutes = {
     'permissions.catalog': { paramsTuple?: []; params?: {} }
     'permissions.index': { paramsTuple?: []; params?: {} }
     'audit_logs.index': { paramsTuple?: []; params?: {} }
+    'mail_configurations.show': { paramsTuple?: []; params?: {} }
+    'mail_templates.index': { paramsTuple?: []; params?: {} }
     'media_images.show': { paramsTuple: [ParamValue]; params: {'fileName': ParamValue} }
     'im_configurations.index': { paramsTuple?: []; params?: {} }
     'ai_chat_support.skills': { paramsTuple?: []; params?: {} }
@@ -248,6 +262,8 @@ export type ScannedRoutes = {
     'permissions.catalog': { paramsTuple?: []; params?: {} }
     'permissions.index': { paramsTuple?: []; params?: {} }
     'audit_logs.index': { paramsTuple?: []; params?: {} }
+    'mail_configurations.show': { paramsTuple?: []; params?: {} }
+    'mail_templates.index': { paramsTuple?: []; params?: {} }
     'media_images.show': { paramsTuple: [ParamValue]; params: {'fileName': ParamValue} }
     'im_configurations.index': { paramsTuple?: []; params?: {} }
     'ai_chat_support.skills': { paramsTuple?: []; params?: {} }
@@ -290,10 +306,14 @@ export type ScannedRoutes = {
     'auth.github.exchange': { paramsTuple?: []; params?: {} }
     'auth.github.complete': { paramsTuple?: []; params?: {} }
     'auth.two_factor.verify': { paramsTuple?: []; params?: {} }
+    'auth.password.forgot': { paramsTuple?: []; params?: {} }
+    'auth.password.reset': { paramsTuple?: []; params?: {} }
+    'auth.email.verify': { paramsTuple?: []; params?: {} }
     'profile.github.unlink': { paramsTuple?: []; params?: {} }
     'profile.two_factor.generate': { paramsTuple?: []; params?: {} }
     'profile.two_factor.enable': { paramsTuple?: []; params?: {} }
     'profile.profile.disable_two_factor': { paramsTuple?: []; params?: {} }
+    'profile.email.verification': { paramsTuple?: []; params?: {} }
     'profile.access_tokens.destroy': { paramsTuple?: []; params?: {} }
     'profile.github.link': { paramsTuple?: []; params?: {} }
     'api_keys.store': { paramsTuple?: []; params?: {} }
@@ -301,6 +321,9 @@ export type ScannedRoutes = {
     'users.store': { paramsTuple?: []; params?: {} }
     'user_security.reset_password': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'roles.store': { paramsTuple?: []; params?: {} }
+    'mail_configurations.test': { paramsTuple?: []; params?: {} }
+    'mail_templates.store': { paramsTuple?: []; params?: {} }
+    'mail_templates.test': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'media_images.upload': { paramsTuple?: []; params?: {} }
     'profile.channel_identities.bind': { paramsTuple?: []; params?: {} }
     'profile.channel_identities.unbind_wecom': { paramsTuple?: []; params?: {} }
@@ -365,6 +388,8 @@ export type ScannedRoutes = {
     'api_keys.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'users.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'roles.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'mail_configurations.update': { paramsTuple?: []; params?: {} }
+    'mail_templates.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'im_configurations.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'llm-config.legacy.update': { paramsTuple?: []; params?: {} }
     'agent_configurations.update_configuration': { paramsTuple?: []; params?: {} }
@@ -383,6 +408,7 @@ export type ScannedRoutes = {
     'api_keys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'user_security.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'roles.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'mail_templates.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat_memories.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'integrations.ai_chat.ai_chat.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

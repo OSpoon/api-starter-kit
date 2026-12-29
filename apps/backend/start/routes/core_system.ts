@@ -7,9 +7,13 @@ const ApiKeysController = () => import('#controllers/api_keys/api_keys_controlle
 const AuditLogsController = () => import('#controllers/audit_logs/audit_logs_controller')
 const BackendLogsController = () => import('#controllers/backend_logs/backend_logs_controller')
 const DashboardController = () => import('#controllers/dashboard/dashboard_controller')
+const EmailAuthController = () => import('#controllers/mail/email_auth_controller')
 const GithubOauthController = () => import('#controllers/github_oauth/github_oauth_controller')
 const GithubOauthLoginController = () => import('#controllers/github_oauth/login_controller')
 const HealthController = () => import('#controllers/health/health_controller')
+const MailConfigurationsController = () =>
+  import('#controllers/mail/mail_configurations_controller')
+const MailTemplatesController = () => import('#controllers/mail/mail_templates_controller')
 const MediaImagesController = () => import('#controllers/media_images/media_images_controller')
 const PermissionsController = () => import('#controllers/permissions/permissions_controller')
 const RolesController = () => import('#controllers/roles/roles_controller')
@@ -35,6 +39,9 @@ export function registerCoreSystemRoutes() {
       router.post('github/exchange', [GithubOauthLoginController, 'exchange']).as('github.exchange')
       router.post('github/complete', [GithubOauthLoginController, 'complete']).as('github.complete')
       router.post('2fa/verify', [TwoFactorAuthController, 'verify']).as('two_factor.verify')
+      router.post('password/forgot', [EmailAuthController, 'forgotPassword']).as('password.forgot')
+      router.post('password/reset', [EmailAuthController, 'resetPassword']).as('password.reset')
+      router.post('email/verify', [EmailAuthController, 'verifyEmail']).as('email.verify')
     })
     .prefix('auth')
     .as('auth')
@@ -50,6 +57,9 @@ export function registerCoreSystemRoutes() {
       router.post('2fa/generate', [TwoFactorAuthController, 'generate']).as('two_factor.generate')
       router.post('2fa/enable', [TwoFactorAuthController, 'enable']).as('two_factor.enable')
       router.post('2fa/disable', [controllers.profile.Profile, 'disableTwoFactor'])
+      router
+        .post('email/verification', [EmailAuthController, 'sendVerification'])
+        .as('email.verification')
       router.post('logout', [controllers.accessTokens.AccessTokens, 'destroy'])
       router.post('github/link', [GithubOauthController, 'beginLink']).as('github.link')
     })
@@ -131,6 +141,30 @@ export function registerCoreSystemRoutes() {
       router
         .get('audit-logs', [AuditLogsController, 'index'])
         .use(middleware.permission(['audit-logs:read']))
+      router
+        .get('mail-config', [MailConfigurationsController, 'show'])
+        .use(middleware.permission(['mail-config:read']))
+      router
+        .put('mail-config', [MailConfigurationsController, 'update'])
+        .use(middleware.permission(['mail-config:update']))
+      router
+        .post('mail-config/test', [MailConfigurationsController, 'test'])
+        .use(middleware.permission(['mail-config:update']))
+      router
+        .get('mail-templates', [MailTemplatesController, 'index'])
+        .use(middleware.permission(['mail-config:read']))
+      router
+        .post('mail-templates', [MailTemplatesController, 'store'])
+        .use(middleware.permission(['mail-config:update']))
+      router
+        .put('mail-templates/:id', [MailTemplatesController, 'update'])
+        .use(middleware.permission(['mail-config:update']))
+      router
+        .post('mail-templates/:id/test', [MailTemplatesController, 'test'])
+        .use(middleware.permission(['mail-config:update']))
+      router
+        .delete('mail-templates/:id', [MailTemplatesController, 'destroy'])
+        .use(middleware.permission(['mail-config:update']))
     })
     .prefix('system')
     .use(middleware.auth())
