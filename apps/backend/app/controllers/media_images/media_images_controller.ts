@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readFile } from 'node:fs/promises'
 
 import type { HttpContext } from '@adonisjs/core/http'
-import app from '@adonisjs/core/services/app'
 import { ApiBody, ApiOperation, ApiResponse, ApiSecurity } from '@foadonis/openapi/decorators'
 
 import { mediaImagesSchemas } from '#controllers/media_images/schemas'
@@ -11,6 +9,7 @@ import {
   getAiChatImageValidationMessage,
   validateAiChatImage,
 } from '#services/ai_chat_image_service'
+import { getMediaDisk, isStorageNotFoundError } from '#services/storage_service'
 import { mediaImageFileNameValidator, uploadMediaImageValidator } from '#validators/media_image'
 
 import { dataEnvelope, errorResponseSchema } from '../../openapi/response_schemas.js'
@@ -27,8 +26,10 @@ const mimeTypeByExtension = {
   webp: 'image/webp',
 } as const
 
-function getImageDirectory() {
-  return app.makePath('storage', 'media', 'images')
+const MEDIA_IMAGES_PREFIX = 'images'
+
+function getImageStorageKey(fileName: string) {
+  return `${MEDIA_IMAGES_PREFIX}/${fileName}`
 }
 
 export default class MediaImagesController {
@@ -66,9 +67,9 @@ export default class MediaImagesController {
     }
 
     const fileName = `${randomUUID()}.${extensionByMimeType[mimeType]}`
-    await mkdir(getImageDirectory(), { recursive: true, mode: 0o700 })
+    const disk = getMediaDisk()
     // shortcut: images have no quota or cleanup; add managed records when they need lifecycle controls.
-    await writeFile(join(getImageDirectory(), fileName), data, { flag: 'wx', mode: 0o600 })
+    await disk.put(getImageStorageKey(fileName), data, { contentType: mimeType })
 
     return serialize({ url: `/api/v1/media/images/${fileName}` })
   }
@@ -88,14 +89,14 @@ export default class MediaImagesController {
     const extension = fileName.split('.').at(-1) as keyof typeof mimeTypeByExtension
 
     try {
-      const data = await readFile(join(getImageDirectory(), fileName))
+      const data = await getMediaDisk().getBytes(getImageStorageKey(fileName))
       response.header('Content-Type', mimeTypeByExtension[extension])
       response.header('Content-Disposition', 'inline')
       response.header('Cache-Control', 'public, max-age=31536000, immutable')
       response.header('X-Content-Type-Options', 'nosniff')
-      return response.send(data)
+      return response.send(Buffer.from(data))
     } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      if (isStorageNotFoundError(error)) {
         return response.notFound({ message: '图片不存在' })
       }
       throw error
