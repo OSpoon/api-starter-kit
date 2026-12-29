@@ -41,7 +41,7 @@
     "dt-sql-parser": "^4.5.0",
     "jszip": "^3.10.1",
     "monaco-editor": "^0.56.0",
-    "sql-formatter": "^15.8.2",
+    "sql-formatter": "^15.10.1",
     "vue-sonner": "^2.0.9",
     "vuedraggable": "4.1.0"
   },
