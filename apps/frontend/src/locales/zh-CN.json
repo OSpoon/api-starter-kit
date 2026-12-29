@@ -150,6 +150,7 @@
     "im_config": "Bot 渠道",
     "system_management": "系统管理",
     "api_keys": "API 密钥",
+    "mail_config": "邮件服务",
     "users": "用户管理",
     "roles": "角色管理",
     "permissions": "权限目录",
@@ -872,6 +873,8 @@
       "permission": "权限",
       "im_bot": "IM Bot",
       "wecom_message_template": "企业微信消息模板",
+      "mail_configuration": "邮件配置",
+      "mail_template": "邮件模板",
       "generic": "目标对象"
     },
     "knowledge_status": {
@@ -1425,7 +1428,9 @@
         "two_factor_rejected": "双因素验证被拒绝",
         "login_challenged": "等待 2FA 验证",
         "login_succeeded": "登录成功",
-        "logout_succeeded": "退出登录"
+        "logout_succeeded": "退出登录",
+        "password_reset_requested": "申请重置密码",
+        "password_reset_completed": "完成重置密码"
       },
       "authorization": {
         "permission_denied": "权限检查拒绝"
@@ -1450,6 +1455,8 @@
       },
       "account": {
         "password_changed": "修改登录密码",
+        "email_verification_sent": "发送邮箱验证邮件",
+        "email_verified": "完成邮箱验证",
         "two_factor_enabled": "启用 2FA",
         "two_factor_enable_rejected": "启用 2FA 被拒绝",
         "two_factor_disabled": "停用 2FA",
@@ -1481,6 +1488,16 @@
         "created": "创建消息模板",
         "updated": "更新消息模板",
         "deleted": "删除消息模板"
+      },
+      "mail_configuration": {
+        "updated": "更新邮件配置",
+        "tested": "测试邮件配置"
+      },
+      "mail_template": {
+        "created": "创建邮件模板",
+        "updated": "更新邮件模板",
+        "deleted": "删除邮件模板",
+        "tested": "测试发送邮件模板"
       },
       "knowledge_document": {
         "created": "创建知识文档",
@@ -1586,6 +1603,8 @@
       "im_configuration": "IM 配置",
       "channel_identity": "渠道身份",
       "wecom_message_template": "企业微信消息模板",
+      "mail_configuration": "邮件配置",
+      "mail_template": "邮件模板",
       "ai_query_template": "AI 查询模板",
       "knowledge_document": "知识文档",
       "knowledge_catalog": "知识目录",

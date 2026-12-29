@@ -100,6 +100,8 @@ test.group('permission catalog', (group) => {
           'api-keys:update',
           'audit-logs:read',
           'backend-logs:read',
+          'mail-config:read',
+          'mail-config:update',
           'system-status:read',
         ],
         权限管理: [

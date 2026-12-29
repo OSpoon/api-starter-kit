@@ -24,6 +24,7 @@ export default class UserTransformer extends BaseTransformer<User> {
         'initials',
         'twoFactorEnabled',
         'passwordChangedAt',
+        'emailVerifiedAt',
       ]),
       roles: roles.map((role) => ({ id: role.id, code: role.code, name: role.name })),
       permissions: roles.some((role) => role.code === 'super-admin')

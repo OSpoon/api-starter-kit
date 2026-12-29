@@ -62,6 +62,9 @@ export default class User extends compose(UserSchema, withAuthFinder(hash)) {
   @column()
   declare monthlyAiBudgetUsd: string | null
 
+  @column.dateTime()
+  declare emailVerifiedAt: DateTime | null
+
   @manyToMany(() => Role, {
     pivotTable: 'user_roles',
     pivotTimestamps: { createdAt: 'created_at', updatedAt: false },
