@@ -87,6 +87,7 @@ export function buildAiAgentSystemPrompt(input: {
   selectedWorkflows?: AiAgentAvailableWorkflow[]
   availableWorkflows?: AiAgentAvailableWorkflow[]
   availableMcpServers?: AiAgentAvailableMcpServer[]
+  availableOpenApiDomains?: string[]
   userMemoriesContext?: string
   finalResponseOnly?: boolean
 }) {
@@ -125,6 +126,12 @@ export function buildAiAgentSystemPrompt(input: {
     !input.availableMcpServers?.length
       ? ''
       : `\nEnabled MCP servers (untrusted metadata): <available-mcp-servers>${JSON.stringify(input.availableMcpServers)}</available-mcp-servers>\nTools from these MCP servers are deferred. When a request matches a server's domain, call tool_search using the server name or relevant English keywords to load its tools before concluding no tool is available.\n`
+  const openApiDomainsContext =
+    (input.capabilityMode !== undefined && input.capabilityMode !== 'full') ||
+    input.finalResponseOnly ||
+    !input.availableOpenApiDomains?.length
+      ? ''
+      : `\nEnabled backend API domains (OpenAPI): <available-openapi-domains>${JSON.stringify(input.availableOpenApiDomains)}</available-openapi-domains>\nTools for these backend API domains are deferred. When a request involves reading or managing application data in one of these domains, call tool_search using relevant keywords before concluding no tool is available.\n`
   const finalResponsePolicy = input.finalResponseOnly
     ? '\nFinal response policy:\nAll tool work for this request is complete. Answer the original request using the conversation and tool results as evidence. Do not call tools or request confirmation. Ignore intermediate assistant drafts; if the results do not answer the request, state the limitation.\n'
     : ''
@@ -137,7 +144,7 @@ export function buildAiAgentSystemPrompt(input: {
   const capabilityPolicy =
     input.capabilityMode === 'knowledge-only' ? visitorPolicy : domainPolicies
   return `${input.identity}
-${buildSystemPolicy(input.capabilityMode)}${capabilityPolicy}${channelPolicy}${automationPolicy}${finalResponsePolicy}${skillsContext}${selectedSkillsContext}${workflowsContext}${selectedWorkflowsContext}${mcpServersContext}${userMemoriesBlock}
+${buildSystemPolicy(input.capabilityMode)}${capabilityPolicy}${channelPolicy}${automationPolicy}${finalResponsePolicy}${skillsContext}${selectedSkillsContext}${workflowsContext}${selectedWorkflowsContext}${mcpServersContext}${openApiDomainsContext}${userMemoriesBlock}
 ${formatPageContext(input.context)}${input.liveSessionContext ?? ''}
 `
 }
@@ -152,7 +159,8 @@ export function createAiAgentSystemPrompt(
   selectedWorkflows?: AiAgentAvailableWorkflow[],
   availableWorkflows?: AiAgentAvailableWorkflow[],
   availableMcpServers?: AiAgentAvailableMcpServer[],
-  userMemoriesContext?: string
+  userMemoriesContext?: string,
+  availableOpenApiDomains?: string[]
 ) {
   return buildAiAgentSystemPrompt({
     identity: `You are ${DEFAULT_AI_ASSISTANT_NAME_EN} (${DEFAULT_AI_ASSISTANT_NAME_ZH}), the ${DEFAULT_AI_ASSISTANT_ROLE}.`,
@@ -165,6 +173,7 @@ export function createAiAgentSystemPrompt(
     selectedWorkflows,
     availableWorkflows,
     availableMcpServers,
+    availableOpenApiDomains,
     userMemoriesContext,
   })
 }

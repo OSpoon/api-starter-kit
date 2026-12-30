@@ -375,6 +375,7 @@ test.group('Agent configuration', (group) => {
     })
     const usersTool = tools.find((tool) => tool.name === 'openapi_get_get_api_v1_system_users')
     if (!usersTool) throw new Error('Expected the managed users OpenAPI tool')
+    assert.equal(usersTool.exposure, 'deferred')
     const properties = usersTool.parameters.properties ?? {}
     assert.equal((properties.limit as { type?: string }).type, 'integer')
     assert.notProperty(properties, 'query')
