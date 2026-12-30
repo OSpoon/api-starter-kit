@@ -25,6 +25,7 @@ export function createAiAgentTool<TZodSchema extends z.ZodTypeAny, TResult>(
     schema: TZodSchema
     parameters?: AgentToolParameters
     executionMode?: 'parallel' | 'sequential'
+    exposure?: AgentTool['exposure']
     prepareConfirmation?: (input: z.infer<TZodSchema>) => Promise<AiAgentConfirmationSummary>
   }
 ): AiAgentToolWithConfirmation {
@@ -40,6 +41,7 @@ export function createAiAgentTool<TZodSchema extends z.ZodTypeAny, TResult>(
     description: options.description,
     parameters: options.parameters ?? (parameters as AgentToolParameters),
     executionMode: options.executionMode ?? 'sequential',
+    ...(options.exposure ? { exposure: options.exposure } : {}),
     ...(options.prepareConfirmation
       ? {
           prepareConfirmation: (input: unknown) =>

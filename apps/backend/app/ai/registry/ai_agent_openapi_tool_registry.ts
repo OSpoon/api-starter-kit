@@ -895,6 +895,34 @@ export function describeOpenApiTool(
   }
 }
 
+export async function listEnabledOpenApiToolDomains(
+  input: Pick<AiAgentToolContext, 'auditContext' | 'capabilityMode' | 'enabledToolNames'>
+): Promise<string[]> {
+  if (
+    input.enabledToolNames?.length === 0 ||
+    !input.auditContext ||
+    (input.capabilityMode !== undefined && input.capabilityMode !== 'full') ||
+    !/^Bearer\s+\S+$/i.test(input.auditContext.request.header('authorization') ?? '')
+  ) {
+    return []
+  }
+  const settings = await getAiAgentOpenApiToolSettings()
+  if (!settings.enabled) return []
+  const operations = await getOpenApiAgentOperations()
+  const domains = new Set<string>()
+  for (const operation of operations) {
+    if (getOperationMode(operation, settings) === 'disabled') continue
+    const segments = operation.path
+      .replace(/^\/api\/v1\//, '')
+      .split('/')
+      .filter((segment) => segment && !segment.startsWith('{') && !segment.startsWith(':'))
+    if (segments.length) {
+      domains.add(segments.slice(0, 2).join('/'))
+    }
+  }
+  return [...domains].sort()
+}
+
 export async function createOpenApiAgentTools(input: AiAgentToolContext): Promise<AgentTool[]> {
   if (
     !input.auditContext ||
@@ -953,6 +981,7 @@ export async function createOpenApiAgentTools(input: AiAgentToolContext): Promis
       {
         ...describeOpenApiTool(operation, mode),
         schema,
+        exposure: 'deferred',
         ...(prepareConfirmation ? { prepareConfirmation } : {}),
       }
     )

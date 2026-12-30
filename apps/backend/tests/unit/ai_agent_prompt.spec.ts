@@ -206,4 +206,39 @@ test.group('AI agent prompt', () => {
     assert.include(prompt, '"inputSchema":[{"key":"question"')
     assert.include(prompt, 'do not assume field names')
   })
+
+  test('advertises deferred OpenAPI domains with tool_search guidance only in full mode', ({
+    assert,
+  }) => {
+    const fullPrompt = createAiAgentSystemPrompt(
+      undefined,
+      '',
+      'full',
+      [],
+      false,
+      [],
+      [],
+      [],
+      [],
+      '',
+      ['account/profile', 'system/users']
+    )
+    assert.include(fullPrompt, '<available-openapi-domains>["account/profile","system/users"]')
+    assert.include(fullPrompt, 'call tool_search')
+
+    const restrictedPrompt = createAiAgentSystemPrompt(
+      undefined,
+      '',
+      'knowledge-only',
+      [],
+      false,
+      [],
+      [],
+      [],
+      [],
+      '',
+      ['system/users']
+    )
+    assert.notInclude(restrictedPrompt, '<available-openapi-domains>')
+  })
 })
