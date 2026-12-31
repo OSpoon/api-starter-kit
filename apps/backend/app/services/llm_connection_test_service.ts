@@ -3,13 +3,14 @@ import { randomUUID } from 'node:crypto'
 import OpenAI from 'openai'
 
 import type { AgentModelConfig } from '#ai/agent'
-import { createAiPrivacySession } from '#ai/agent/pi/privacy_boundary'
+import { AiPrivacySession } from '#ai/agent/pi/privacy_boundary'
 import { createPiModels } from '#ai/agent/pi/provider'
 import { synthesizeAiChatSpeech, transcribeAudioFile } from '#services/ai_speech_service'
 import {
   LLM_REQUEST_TIMEOUT_MS,
   readRuntimeLlmConfiguration,
 } from '#services/llm_configuration_service'
+import env from '#start/env'
 
 export type LlmServiceName = 'chat' | 'asr' | 'tts' | 'embedding' | 'lightweight' | 'rerank'
 
@@ -72,7 +73,7 @@ async function testChatConnection(config: Awaited<ReturnType<typeof readRuntimeL
   }
   const models = await createPiModels(
     modelConfig,
-    createAiPrivacySession(`llm-test:${randomUUID()}`)
+    new AiPrivacySession(`llm-test:${randomUUID()}`, env.get('APP_KEY').release())
   )
   const model = models.getModel(modelConfig.providerId, modelConfig.modelId)
   if (!model) throw new Error('Configured chat model is unavailable')
@@ -159,7 +160,7 @@ async function testLightweightConnection(
   }
   const models = await createPiModels(
     modelConfig,
-    createAiPrivacySession(`llm-lightweight-test:${randomUUID()}`)
+    new AiPrivacySession(`llm-lightweight-test:${randomUUID()}`, env.get('APP_KEY').release())
   )
   const model = models.getModel(modelConfig.providerId, modelConfig.modelId)
   if (!model) throw new Error('Configured lightweight model is unavailable')

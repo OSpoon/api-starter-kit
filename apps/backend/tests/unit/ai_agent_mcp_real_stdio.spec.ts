@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises'
+
 import { test } from '@japa/runner'
 
 import { closeAllAiAgentMcpClients, connectAiAgentMcpClient } from '#ai/agent/mcp/mcp_client'
@@ -179,4 +181,75 @@ test.group('Real stdio MCP integration', (group) => {
       ]
     )
   })
+
+  test('closes and reaps a TERM-resistant descendant after stdio leader exits', async ({
+    assert,
+  }) => {
+    const script = String.raw`
+const { spawn } = require('node:child_process')
+const readline = require('node:readline')
+const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity })
+const send = (message) => process.stdout.write(JSON.stringify(message) + '\n')
+rl.on('line', (line) => {
+  if (!line.trim()) return
+  const msg = JSON.parse(line)
+  if (msg.method === 'initialize') {
+    send({
+      jsonrpc: '2.0',
+      id: msg.id,
+      result: {
+        protocolVersion: msg.params?.protocolVersion || '2025-03-26',
+        capabilities: { tools: {} },
+        serverInfo: { name: 'orphan-leader', version: '1.0.0' },
+      },
+    })
+  } else if (msg.method === 'tools/list') {
+    send({
+      jsonrpc: '2.0',
+      id: msg.id,
+      result: {
+        tools: [{
+          name: 'spawn_orphan',
+          description: 'Spawns a TERM-resistant child holding inherited pipes and exits leader',
+          inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        }],
+      },
+    })
+  } else if (msg.method === 'tools/call') {
+    const child = spawn('/bin/bash', ['-c', "trap '' TERM; sleep 30"], { stdio: 'inherit' })
+    send({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: String(child.pid) }] } })
+    setTimeout(() => process.exit(0), 20)
+  }
+})
+`
+    const client = await connectAiAgentMcpClient({
+      type: 'stdio',
+      command: process.execPath,
+      args: ['-e', script],
+      enabled: true,
+      timeout: 5,
+      closeTimeoutMs: 250,
+    })
+    let closed = false
+    client.onClose(() => {
+      closed = true
+    })
+    const result = await client.callTool('spawn_orphan', {})
+    const first = result.content[0]
+    const descendantPid = Number(first && 'text' in first ? first.text : 0)
+    assert.isAbove(descendantPid, 0)
+
+    let exited = false
+    for (let attempt = 0; attempt < 60; attempt++) {
+      try {
+        process.kill(descendantPid, 0)
+      } catch {
+        exited = true
+        break
+      }
+      await delay(50)
+    }
+    assert.isTrue(closed)
+    assert.isTrue(exited)
+  }).timeout(10_000)
 })

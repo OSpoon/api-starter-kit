@@ -5,6 +5,8 @@ import db from '@adonisjs/lucid/services/db'
 import openapi from '@foadonis/openapi/services/main'
 import { test } from '@japa/runner'
 
+import { createAiPrivacySession, releaseAiPrivacySession } from '#ai/agent/pi/privacy_boundary'
+import { registerAiAgentRun, releaseAiAgentRun } from '#ai/runtime/ai_agent_run_registry'
 import AiChatConversation from '#models/ai_chat_conversation'
 import AiChatMessage from '#models/ai_chat_message'
 import User from '#models/user'
@@ -21,6 +23,58 @@ import { serializeAiChatMessage } from '#transformers/ai_chat_transformer'
 
 test.group('AI chat messages', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+
+  test('only the owner can delete a conversation, stopping its run and releasing privacy state', async ({
+    client,
+    assert,
+  }) => {
+    const owner = await User.create({
+      fullName: 'Conversation owner',
+      email: `owner-${crypto.randomUUID()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    const other = await User.create({
+      fullName: 'Other',
+      email: `other-${crypto.randomUUID()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    const conversation = await AiChatConversation.create({ userId: owner.id, title: 'Lifecycle' })
+    const scope = `ai-chat:${conversation.id}`
+    const privacy = createAiPrivacySession(scope)
+    const path = `/api/v1/ai-chat/conversations/${conversation.id}`
+    let stopped = false
+    const agentRunId = crypto.randomUUID()
+    registerAiAgentRun({
+      conversationId: conversation.id,
+      userId: owner.id,
+      agentRunId,
+      control: {
+        steer: async () => {},
+        followUp: async () => {},
+        abort: () => {
+          stopped = true
+          releaseAiAgentRun(conversation.id, owner.id, agentRunId)
+        },
+      },
+    })
+    try {
+      const otherToken = await User.accessTokens.create(other)
+      const denied = await client.delete(path).bearerToken(otherToken.value!.release())
+      denied.assertStatus(404)
+      assert.isFalse(stopped)
+      assert.strictEqual(createAiPrivacySession(scope), privacy)
+      const ownerToken = await User.accessTokens.create(owner)
+      const deleted = await client.delete(path).bearerToken(ownerToken.value!.release())
+      deleted.assertStatus(200)
+      deleted.assertBodyContains({ data: { id: conversation.id, deleted: true } })
+      assert.isTrue(stopped)
+      assert.isNull(await AiChatConversation.find(conversation.id))
+      assert.notStrictEqual(createAiPrivacySession(scope), privacy)
+    } finally {
+      releaseAiAgentRun(conversation.id, owner.id, agentRunId)
+      releaseAiPrivacySession(scope)
+    }
+  })
 
   test('validates speech requests and documents the binary TTS response', async ({
     client,

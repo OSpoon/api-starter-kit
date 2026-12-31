@@ -1,3 +1,5 @@
+import { getEventListeners } from 'node:events'
+
 import type { McpClient, Tool as McpTool } from '@earendil-works/pi-mcp'
 import { test } from '@japa/runner'
 
@@ -169,5 +171,68 @@ test.group('AI agent MCP client pool', (group) => {
 
     await acquireAiAgentMcpClient(server, undefined, connector)
     assert.equal(index, 3)
+  })
+
+  test('cancels one waiter without closing a shared connection', async ({ assert }) => {
+    const fake = createFakeMcpClient([])
+    const connecting = Promise.withResolvers<McpClient>()
+    const connector = async () => connecting.promise
+    const controller = new AbortController()
+    const cancelled = acquireAiAgentMcpClient(makeServer(), controller.signal, connector)
+    const other = acquireAiAgentMcpClient(makeServer(), undefined, connector)
+    const rejection = assert.rejects(() => cancelled, /cancelled/)
+    controller.abort(new Error('cancelled'))
+    await rejection
+    assert.isEmpty(getEventListeners(controller.signal, 'abort'))
+    connecting.resolve(fake.client)
+    const acquired = await other
+    assert.strictEqual(acquired.client, fake.client)
+    assert.isFalse(fake.isClosed())
+  })
+
+  test('aborts initialization when its last waiter cancels and permits retry', async ({
+    assert,
+  }) => {
+    let connectionSignal: AbortSignal | undefined
+    const connector = async (_configuration: unknown, signal?: AbortSignal) => {
+      connectionSignal = signal
+      return new Promise<McpClient>((_resolve, reject) => {
+        signal!.addEventListener('abort', () => reject(signal!.reason), { once: true })
+      })
+    }
+    const controller = new AbortController()
+    const cancelled = acquireAiAgentMcpClient(makeServer(), controller.signal, connector)
+    const rejection = assert.rejects(() => cancelled, /cancelled/)
+    controller.abort(new Error('cancelled'))
+    await rejection
+    assert.isTrue(connectionSignal?.aborted)
+    assert.isEmpty(getEventListeners(controller.signal, 'abort'))
+    const fake = createFakeMcpClient([])
+    const acquired = await acquireAiAgentMcpClient(makeServer(), undefined, async () => fake.client)
+    assert.strictEqual(acquired.client, fake.client)
+  })
+
+  test('closes a late connection invalidated during initialization', async ({ assert }) => {
+    const fake = createFakeMcpClient([])
+    const connecting = Promise.withResolvers<McpClient>()
+    const pending = acquireAiAgentMcpClient(makeServer(), undefined, async () => connecting.promise)
+    const rejection = assert.rejects(() => pending, /invalidated/)
+    const closing = closeAllAiAgentMcpClients()
+    connecting.resolve(fake.client)
+    await Promise.all([rejection, closing])
+    assert.isTrue(fake.isClosed())
+  })
+
+  test('removes failed initializations so the next request can reconnect', async ({ assert }) => {
+    await assert.rejects(
+      () =>
+        acquireAiAgentMcpClient(makeServer(), undefined, async () => {
+          throw new Error('failed')
+        }),
+      /failed/
+    )
+    const fake = createFakeMcpClient([])
+    const acquired = await acquireAiAgentMcpClient(makeServer(), undefined, async () => fake.client)
+    assert.strictEqual(acquired.client, fake.client)
   })
 })

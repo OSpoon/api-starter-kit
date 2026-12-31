@@ -22,6 +22,7 @@ const seccompHelperPath =
       )
     : undefined
 let sandboxInitialization: Promise<void> | undefined
+const activeProcesses = new Set<{ stop: () => void; finished: Promise<void> }>()
 
 function getSandboxInitialization() {
   sandboxInitialization ??= SandboxManager.initialize({
@@ -37,6 +38,9 @@ function getSandboxInitialization() {
 
 export async function resetAiAgentSkillSandbox() {
   try {
+    const running = [...activeProcesses]
+    for (const entry of running) entry.stop()
+    await Promise.all(running.map((entry) => entry.finished))
     await SandboxManager.reset()
   } finally {
     sandboxInitialization = undefined
@@ -183,6 +187,10 @@ export function runSandboxedChildProcess(input: {
     aborted: boolean
     timedOut: boolean
   }>((resolveResult, reject) => {
+    if (input.signal?.aborted) {
+      resolveResult({ exitCode: 143, errorMessage: '', aborted: true, timedOut: false })
+      return
+    }
     const child = spawn(input.argv[0]!, input.argv.slice(1), {
       cwd: input.cwd,
       detached: true,
@@ -193,51 +201,79 @@ export function runSandboxedChildProcess(input: {
     let settled = false
     let aborted = false
     let timedOut = false
+    let termination: Promise<void> | undefined
+    let resolveFinished!: () => void
+    const finished = new Promise<void>((resolveCompletion) => {
+      resolveFinished = resolveCompletion
+    })
 
-    const signalProcessGroup = (signal: NodeJS.Signals) => {
+    const signalProcessGroup = (signal: NodeJS.Signals | 0) => {
       // shortcut: process groups miss scripts that deliberately start a new session; use cgroups if that threat becomes in scope.
-      if (child.pid === undefined) return
+      if (child.pid === undefined) return false
       try {
         process.kill(-child.pid, signal)
+        return true
       } catch {
         // The process group may already have exited.
+        return false
       }
     }
     const terminateProcessGroup = () => {
-      signalProcessGroup('SIGTERM')
-      const forceKill = setTimeout(() => signalProcessGroup('SIGKILL'), 500)
-      forceKill.unref()
+      termination ??= new Promise<void>((resolveTermination) => {
+        if (!signalProcessGroup('SIGTERM')) {
+          resolveTermination()
+          return
+        }
+        const poll = setInterval(() => {
+          if (!signalProcessGroup(0)) {
+            clearInterval(poll)
+            clearTimeout(forceKill)
+            child.stdout.destroy()
+            child.stderr.destroy()
+            resolveTermination()
+          }
+        }, 25)
+        const forceKill = setTimeout(() => {
+          clearInterval(poll)
+          signalProcessGroup('SIGKILL')
+          child.stdout.destroy()
+          child.stderr.destroy()
+          resolveTermination()
+        }, 500)
+        poll.unref()
+        forceKill.unref()
+      })
+      return termination
     }
     const cleanup = () => {
       if (timer) clearTimeout(timer)
       input.signal?.removeEventListener('abort', onAbort)
-      terminateProcessGroup()
       SandboxManager.cleanupAfterCommand()
+      activeProcesses.delete(activeProcess)
+      resolveFinished()
     }
-    const finish = (exitCode: number | null) => {
+    const finish = async (exitCode: number | null) => {
       if (settled) return
       settled = true
+      await terminateProcessGroup()
       cleanup()
       resolveResult({ exitCode, errorMessage, aborted, timedOut })
     }
     const onAbort = () => {
       aborted = true
-      terminateProcessGroup()
+      void terminateProcessGroup()
     }
+    const activeProcess = { stop: onAbort, finished }
+    activeProcesses.add(activeProcess)
 
     const timer =
       input.timeoutMs && input.timeoutMs > 0
         ? setTimeout(() => {
             timedOut = true
-            terminateProcessGroup()
+            void terminateProcessGroup()
           }, input.timeoutMs)
         : undefined
 
-    if (input.signal?.aborted) {
-      aborted = true
-      finish(143)
-      return
-    }
     input.signal?.addEventListener('abort', onAbort, { once: true })
 
     child.stdout.on('data', (chunk: Buffer) => input.onStdout?.(chunk))
@@ -251,16 +287,18 @@ export function runSandboxedChildProcess(input: {
         reject(error)
       }
     })
+    // Descendants can keep inherited pipes open after the parent exits.
+    child.once('exit', () => void terminateProcessGroup())
     child.once('close', (code, signal) => {
       if (aborted) {
-        finish(143)
+        void finish(143)
         return
       }
       if (timedOut) {
-        finish(124)
+        void finish(124)
         return
       }
-      finish(code !== null ? code : signal ? 128 : null)
+      void finish(code !== null ? code : signal ? 128 : null)
     })
   })
 }
