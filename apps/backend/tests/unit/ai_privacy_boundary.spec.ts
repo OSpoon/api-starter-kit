@@ -1,3 +1,5 @@
+import { mock } from 'node:test'
+
 import {
   type AssistantMessage,
   createAssistantMessageEventStream,
@@ -9,7 +11,9 @@ import { test } from '@japa/runner'
 
 import {
   AiPrivacySession,
+  clearAiPrivacySessions,
   createAiPrivacySession,
+  releaseAiPrivacySession,
   withAiPrivacyBoundary,
 } from '#ai/agent/pi/privacy_boundary'
 
@@ -128,6 +132,79 @@ test.group('AI privacy boundary', () => {
 
     const nextRun = createAiPrivacySession(scope)
     assert.equal(nextRun.restoreText(placeholder), 'person@example.com')
+    releaseAiPrivacySession(scope)
+    assert.notStrictEqual(createAiPrivacySession(scope), first)
+    releaseAiPrivacySession(scope)
+  })
+
+  test('direct AiPrivacySession instances do not evict cached conversation sessions', ({
+    assert,
+  }) => {
+    clearAiPrivacySessions()
+    try {
+      const oldest = createAiPrivacySession('cached-0')
+      for (let index = 1; index < 256; index++) createAiPrivacySession(`cached-${index}`)
+      for (let index = 0; index < 300; index++) {
+        new AiPrivacySession(`one-off-${index}`, 'test-key').prepareContext({
+          messages: [{ email: `one-off-${index}@example.com` }],
+        })
+      }
+      assert.strictEqual(createAiPrivacySession('cached-0'), oldest)
+    } finally {
+      clearAiPrivacySessions()
+    }
+  })
+
+  test('evicts least-recently-used mappings without failing or leaking raw values', ({
+    assert,
+  }) => {
+    const privacy = new AiPrivacySession('bounded', 'test-key')
+    const first = privacy.prepareContext({ messages: [{ email: 'first@example.com' }] })
+      .messages[0]!.email
+    const second = privacy.prepareContext({ messages: [{ email: 'second@example.com' }] })
+      .messages[0]!.email
+    for (let index = 0; index < 4_095; index++) {
+      if (index === 2_000) {
+        // Touch first so it stays warm while second becomes the oldest entry.
+        privacy.prepareContext({ messages: [{ email: 'first@example.com' }] })
+      }
+      privacy.prepareContext({ messages: [{ email: `person-${index}@example.com` }] })
+    }
+    // Session continues without throwing, keeps warm mappings, and drops the LRU entry.
+    assert.equal(privacy.restoreText(first), 'first@example.com')
+    assert.equal(privacy.restoreText(second), second)
+    // Structured-only PERSON entries survive eviction by regex-reidentifiable EMAIL floods.
+    const priority = new AiPrivacySession('priority', 'test-key')
+    const person = priority.prepareContext({ messages: [{ fullName: 'Alice Example' }] })
+      .messages[0]!.fullName
+    for (let index = 0; index < 4_200; index++) {
+      priority.prepareContext({ messages: [{ email: `flood-${index}@example.com` }] })
+    }
+    assert.equal(priority.restoreText(person), 'Alice Example')
+    // Oversized single values remain masked deterministically without throwing.
+    const oversized = new AiPrivacySession('oversized', 'test-key')
+    const oversizedValue = 'x'.repeat(256 * 1024)
+    const masked = oversized.prepareContext({ messages: [{ fullName: oversizedValue }] })
+      .messages[0]!.fullName
+    assert.match(masked, /^\{\{PERSON_[a-f0-9]{16}\}\}$/)
+    assert.notInclude(masked, oversizedValue)
+  })
+
+  test('expires idle mappings with a timer and refreshes active cache entries', ({ assert }) => {
+    clearAiPrivacySessions()
+    mock.timers.enable({ apis: ['Date', 'setTimeout'] })
+    try {
+      const first = createAiPrivacySession('expiring')
+      mock.timers.tick(23 * 60 * 60 * 1000)
+      assert.strictEqual(createAiPrivacySession('expiring'), first)
+      mock.timers.tick(23 * 60 * 60 * 1000)
+      assert.strictEqual(createAiPrivacySession('expiring'), first)
+      mock.timers.tick(25 * 60 * 60 * 1000)
+      assert.notStrictEqual(createAiPrivacySession('expiring'), first)
+    } finally {
+      clearAiPrivacySessions()
+      mock.timers.reset()
+    }
   })
 
   test('sanitizes provider input and restores streamed text and tool arguments', async ({

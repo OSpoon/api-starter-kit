@@ -8,11 +8,13 @@ import {
   ApiSecurity,
 } from '@foadonis/openapi/decorators'
 
+import { releaseAiPrivacySession } from '#ai/agent/pi/privacy_boundary'
 import { resetAiConversationState } from '#ai/chat/ai_conversation_state'
 import { listConversationConfirmations } from '#ai/core/ai_agent_confirmation'
 import {
   claimAiAgentConversation,
   releaseAiAgentConversation,
+  stopAiAgentConversation,
 } from '#ai/runtime/ai_agent_run_registry'
 import { conversationsFor, currentUser } from '#controllers/ai_chat/helpers'
 import {
@@ -242,7 +244,7 @@ export default class AiChatController {
 
   @ApiOperation({
     summary: '删除 AI 会话',
-    description: '删除指定 AI 会话及其历史消息。',
+    description: '停止当前运行，删除指定 AI 会话及其历史消息，并释放内存中的隐私映射。',
   })
   @ApiResponse({
     status: 200,
@@ -254,8 +256,12 @@ export default class AiChatController {
     const user = currentUser(ctx)
     const conversation = await conversationsFor(ctx, user.id).where('id', params.id).firstOrFail()
 
+    await stopAiAgentConversation(conversation.id, user.id)
     await resetAiConversationState({ conversationId: conversation.id, userId: user.id })
     await conversation.delete()
+    // Re-stop after delete to close the await window for concurrent requests.
+    await stopAiAgentConversation(conversation.id, user.id)
+    releaseAiPrivacySession(`ai-chat:${conversation.id}`)
     return serialize({ id: Number(params.id), deleted: true })
   }
 }

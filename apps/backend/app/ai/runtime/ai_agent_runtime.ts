@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { AgentEvent, AgentModelConfig, AgentModelUsage, AgentSession } from '#ai/agent'
 import { createPiAgentSession } from '#ai/agent/pi'
 import { getPiAgentPath } from '#ai/agent/pi/paths'
-import { createAiPrivacySession } from '#ai/agent/pi/privacy_boundary'
+import { AiPrivacySession } from '#ai/agent/pi/privacy_boundary'
 import { createPiModels } from '#ai/agent/pi/provider'
 import { getAiAgentSummarizationOptions } from '#ai/core/ai_agent_config'
 import type { AiAgentToolRequestContext } from '#ai/core/ai_agent_tool_context'
@@ -32,6 +32,7 @@ import {
 import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
 import { resolveModelsDevPricing } from '#services/models_dev_pricing_service'
 import { isSuperAdminUserId } from '#services/super_admin_access'
+import env from '#start/env'
 
 export function getAiAgentMentionedSkills(
   content: string,
@@ -117,7 +118,7 @@ export async function completeConfiguredAiChat(input: {
           })
     const models = await createPiModels(
       modelConfig,
-      createAiPrivacySession(`${input.sessionScope}:${randomUUID()}`)
+      new AiPrivacySession(`${input.sessionScope}:${randomUUID()}`, env.get('APP_KEY').release())
     )
     const model = models.getModel(modelConfig.providerId, modelConfig.modelId)
     if (!model) {

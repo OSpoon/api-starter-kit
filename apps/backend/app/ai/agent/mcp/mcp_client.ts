@@ -29,6 +29,8 @@ type PoolEntry = {
   toolsPromise?: Promise<McpTool[]>
   toolsVersion: number
   closed: boolean
+  connectionAbort: AbortController
+  waiters: number
 }
 
 const mcpClientPool = new Map<string, PoolEntry>()
@@ -89,6 +91,10 @@ export async function connectAiAgentMcpClient(
     throw signal.reason ?? new DOMException('MCP request was cancelled', 'AbortError')
   }
   const configuration = assertAiAgentMcpConfiguration(input)
+  const connectionAbort = new AbortController()
+  const connectionSignal = signal
+    ? AbortSignal.any([signal, connectionAbort.signal])
+    : connectionAbort.signal
   const client = new McpClient({
     name: 'api-starter-agent',
     version: '1.0.0',
@@ -115,20 +121,68 @@ export async function connectAiAgentMcpClient(
           maxStderrBytes: configuration.maxStderrBytes,
           closeTimeoutMs: configuration.closeTimeoutMs,
         })
-  const closeOnAbort = () => void client.close().catch(() => undefined)
-  signal?.addEventListener('abort', closeOnAbort, { once: true })
+  let closing: Promise<void> | undefined
+  const closeClient = () => (closing ??= client.close())
+  const closeOnAbort = () => void closeClient().catch(() => undefined)
+  const timeout = setTimeout(
+    () => connectionAbort.abort(new DOMException('MCP connection timed out', 'TimeoutError')),
+    (configuration.timeout ?? 60) * 1_000
+  )
+  timeout.unref()
+  connectionSignal.addEventListener('abort', closeOnAbort, { once: true })
   try {
     await client.connect(transport)
-    if (signal?.aborted) {
-      throw signal.reason ?? new DOMException('MCP request was cancelled', 'AbortError')
+    connectionSignal.throwIfAborted()
+    if (transport instanceof StdioTransport && transport.pid !== undefined) {
+      const pid = transport.pid
+      // A dead group leader may leave descendants holding pipes, preventing transport close events.
+      const monitor = setInterval(() => {
+        try {
+          process.kill(pid, 0)
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === 'ESRCH') {
+            void closeClient().catch(() => undefined)
+          }
+        }
+      }, 1_000)
+      monitor.unref()
+      client.onClose(() => {
+        clearInterval(monitor)
+        if (process.platform === 'win32') return
+        // Pipes may close before TERM-resistant descendants exit; preserve a bounded grace period.
+        const closeTimeoutMs = Math.min(
+          configuration.type === 'stdio' ? (configuration.closeTimeoutMs ?? 2_000) : 2_000,
+          5_000
+        )
+        const deadline = Date.now() + Math.min(500, closeTimeoutMs) + closeTimeoutMs
+        const poll = setInterval(() => {
+          try {
+            process.kill(-pid, 0)
+          } catch {
+            clearInterval(poll)
+            return
+          }
+          if (Date.now() >= deadline) {
+            clearInterval(poll)
+            try {
+              process.kill(-pid, 'SIGKILL')
+            } catch {
+              // The process group has already exited.
+            }
+          }
+        }, 50)
+        poll.unref()
+      })
     }
     return client
   } catch (error) {
-    await client.close()
+    await closeClient().catch(() => undefined)
+    connectionSignal.throwIfAborted()
     throw error
   } finally {
     // Once connected, individual MCP requests receive the signal themselves.
-    signal?.removeEventListener('abort', closeOnAbort)
+    clearTimeout(timeout)
+    connectionSignal.removeEventListener('abort', closeOnAbort)
   }
 }
 
@@ -138,14 +192,21 @@ function invalidateEntryTools(entry: PoolEntry) {
   entry.toolsPromise = undefined
 }
 
+async function invalidatePoolEntry(serverId: string, entry: PoolEntry) {
+  if (mcpClientPool.get(serverId) === entry) {
+    mcpClientPool.delete(serverId)
+  }
+  entry.closed = true
+  invalidateEntryTools(entry)
+  entry.connectionAbort.abort()
+  const client = entry.client ?? (await entry.promise.catch(() => undefined))
+  await client?.close().catch(() => undefined)
+}
+
 export async function invalidateAiAgentMcpClient(serverId: string) {
   const entry = mcpClientPool.get(serverId)
   if (!entry) return
-  mcpClientPool.delete(serverId)
-  entry.closed = true
-  invalidateEntryTools(entry)
-  const client = entry.client ?? (await entry.promise.catch(() => undefined))
-  await client?.close().catch(() => undefined)
+  await invalidatePoolEntry(serverId, entry)
 }
 
 export async function closeAllAiAgentMcpClients() {
@@ -184,15 +245,17 @@ export async function acquireAiAgentMcpClient(
       promise: Promise.resolve(undefined as unknown as McpClient),
       toolsVersion: 0,
       closed: false,
+      connectionAbort: new AbortController(),
+      waiters: 0,
     }
-    newEntry.promise = connector(configuration)
-      .then((connected) => {
+    ensureShutdownHook()
+    newEntry.promise = connector(configuration, newEntry.connectionAbort.signal)
+      .then(async (connected) => {
         if (newEntry.closed) {
-          void connected.close().catch(() => undefined)
+          await connected.close().catch(() => undefined)
           throw new DOMException('MCP client was invalidated while connecting', 'AbortError')
         }
         newEntry.client = connected
-        ensureShutdownHook()
         connected.onNotification('notifications/tools/list_changed', () => {
           invalidateEntryTools(newEntry)
         })
@@ -228,12 +291,26 @@ export async function acquireAiAgentMcpClient(
     entry = newEntry
   }
 
-  const client = await entry.promise
-  if (signal?.aborted) {
-    throw signal.reason ?? new DOMException('MCP request was cancelled', 'AbortError')
-  }
-
   const activeEntry = entry
+  activeEntry.waiters += 1
+  let abortWait: (() => void) | undefined
+  let client: McpClient
+  try {
+    client = await new Promise<McpClient>((resolve, reject) => {
+      abortWait = () =>
+        reject(signal?.reason ?? new DOMException('MCP request was cancelled', 'AbortError'))
+      signal?.addEventListener('abort', abortWait, { once: true })
+      activeEntry.promise.then(resolve, reject)
+      if (signal?.aborted) abortWait()
+    })
+    signal?.throwIfAborted()
+  } finally {
+    if (abortWait) signal?.removeEventListener('abort', abortWait)
+    activeEntry.waiters -= 1
+    if (!activeEntry.client && !activeEntry.closed && activeEntry.waiters === 0) {
+      await invalidatePoolEntry(server.id, activeEntry)
+    }
+  }
   return {
     client,
     invalidateTools: () => invalidateEntryTools(activeEntry),

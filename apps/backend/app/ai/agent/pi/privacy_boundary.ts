@@ -31,7 +31,12 @@ type PrivacyKind = 'EMAIL' | 'PERSON' | 'PHONE' | 'ADDRESS' | 'IP_ADDRESS' | 'ID
 type ContextWithMessages = { messages: unknown[] }
 const privacySessionTtlMs = 24 * 60 * 60 * 1000
 const maxPrivacySessions = 256
-const privacySessions = new Map<string, { session: AiPrivacySession; lastUsedAt: number }>()
+const maxPrivacyMappings = 4096
+const maxPrivacyMappingBytes = 256 * 1024
+const privacySessions = new Map<
+  string,
+  { session: AiPrivacySession; expiresAt: number; timer: NodeJS.Timeout }
+>()
 
 function normalizedKey(key: string) {
   return key.replace(/[^a-z0-9]/gi, '').toLowerCase()
@@ -117,6 +122,7 @@ function mapPiiValue(
 export class AiPrivacySession {
   private readonly valuesByPlaceholder = new Map<string, string>()
   private readonly placeholdersByValue = new Map<string, string>()
+  private mappingBytes = 0
 
   constructor(
     private readonly scope: string,
@@ -133,11 +139,11 @@ export class AiPrivacySession {
   }
 
   restoreText(value: string) {
-    let result = value
-    for (const [placeholder, original] of this.valuesByPlaceholder) {
-      result = result.split(placeholder).join(original)
-    }
-    return result
+    if (!this.valuesByPlaceholder.size) return value
+    return value.replace(
+      placeholderPattern,
+      (placeholder) => this.valuesByPlaceholder.get(placeholder) ?? placeholder
+    )
   }
 
   restoreValue(value: unknown): unknown {
@@ -363,12 +369,48 @@ export class AiPrivacySession {
   private maskPii(value: string, kind: PrivacyKind) {
     const cacheKey = `${kind}\u0000${value}`
     const cached = this.placeholdersByValue.get(cacheKey)
-    if (cached) return cached
+    if (cached) {
+      // Refresh LRU order on access so active mappings stay warm.
+      this.placeholdersByValue.delete(cacheKey)
+      this.placeholdersByValue.set(cacheKey, cached)
+      return cached
+    }
     const suffix = createHmac('sha256', this.key)
       .update(`${this.scope}\u0000${cacheKey}`)
       .digest('hex')
       .slice(0, 16)
     const placeholder = `{{${kind}_${suffix}}}`
+    const bytes = 2 * (Buffer.byteLength(cacheKey) + Buffer.byteLength(placeholder))
+    // Oversized single values stay deterministically masked without evicting the whole cache.
+    if (bytes > maxPrivacyMappingBytes) {
+      return placeholder
+    }
+    const isRegexRedacted = (key: string) =>
+      key.startsWith('EMAIL\u0000') ||
+      key.startsWith('PHONE\u0000') ||
+      key.startsWith('IP_ADDRESS\u0000')
+    while (
+      this.placeholdersByValue.size >= maxPrivacyMappings ||
+      this.mappingBytes + bytes > maxPrivacyMappingBytes
+    ) {
+      // Prefer evicting regex-reidentifiable entries so structured-only names stay warm longer.
+      let victimKey: string | undefined
+      let oldestKey: string | undefined
+      for (const candidate of this.placeholdersByValue.keys()) {
+        oldestKey ??= candidate
+        if (isRegexRedacted(candidate)) {
+          victimKey = candidate
+          break
+        }
+      }
+      victimKey ??= oldestKey
+      if (victimKey === undefined) break
+      const victimPlaceholder = this.placeholdersByValue.get(victimKey)!
+      this.placeholdersByValue.delete(victimKey)
+      this.valuesByPlaceholder.delete(victimPlaceholder)
+      this.mappingBytes -= 2 * (Buffer.byteLength(victimKey) + Buffer.byteLength(victimPlaceholder))
+    }
+    this.mappingBytes += bytes
     this.placeholdersByValue.set(cacheKey, placeholder)
     this.valuesByPlaceholder.set(placeholder, value)
     return placeholder
@@ -377,22 +419,31 @@ export class AiPrivacySession {
 
 export function createAiPrivacySession(scope: string) {
   const now = Date.now()
-  for (const [key, entry] of privacySessions) {
-    if (now - entry.lastUsedAt > privacySessionTtlMs) privacySessions.delete(key)
-  }
   const existing = privacySessions.get(scope)
-  if (existing) {
-    privacySessions.delete(scope)
-    privacySessions.set(scope, { session: existing.session, lastUsedAt: now })
-    return existing.session
-  }
+  releaseAiPrivacySession(scope)
   if (privacySessions.size >= maxPrivacySessions) {
     const oldestScope = privacySessions.keys().next().value
-    if (oldestScope !== undefined) privacySessions.delete(oldestScope)
+    if (oldestScope !== undefined) releaseAiPrivacySession(oldestScope)
   }
-  const session = new AiPrivacySession(scope, env.get('APP_KEY').release())
-  privacySessions.set(scope, { session, lastUsedAt: now })
+  const session =
+    existing && existing.expiresAt > now
+      ? existing.session
+      : new AiPrivacySession(scope, env.get('APP_KEY').release())
+  const timer = setTimeout(() => releaseAiPrivacySession(scope), privacySessionTtlMs)
+  timer.unref()
+  privacySessions.set(scope, { session, expiresAt: now + privacySessionTtlMs, timer })
   return session
+}
+
+export function releaseAiPrivacySession(scope: string) {
+  const entry = privacySessions.get(scope)
+  if (!entry) return
+  clearTimeout(entry.timer)
+  privacySessions.delete(scope)
+}
+
+export function clearAiPrivacySessions() {
+  for (const scope of privacySessions.keys()) releaseAiPrivacySession(scope)
 }
 
 export function withAiPrivacyBoundary(
