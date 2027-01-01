@@ -29,6 +29,53 @@ const props = withDefaults(
 )
 
 const { t } = useI18n()
+const codeTags = new Set(['code', 'pre'])
+
+function isFileUrl(value: unknown) {
+  return typeof value === 'string' && value.trim().toLowerCase().startsWith('file:')
+}
+
+function stripFileUrlsFromNodes(nodes: AttachmentImageMarkdownNode[]): AttachmentImageMarkdownNode[] {
+  const result: AttachmentImageMarkdownNode[] = []
+  for (const node of nodes) {
+    if (typeof node === 'string') {
+      const cleaned = node.replace(/\bfile:\/\/[^\s<>)]+/gi, '')
+      if (cleaned) result.push(cleaned)
+      continue
+    }
+    if (!Array.isArray(node)) continue
+    const [tag, attrs] = node
+    if (codeTags.has(tag)) {
+      result.push(node)
+      continue
+    }
+    const children =
+      node.length > 2
+        ? stripFileUrlsFromNodes(node.slice(2) as AttachmentImageMarkdownNode[])
+        : []
+    if (tag === 'a' && isFileUrl(attrs?.href)) {
+      result.push(...children)
+      continue
+    }
+    if (tag === 'img' && isFileUrl(attrs?.src)) {
+      if (typeof attrs?.alt === 'string' && attrs.alt) result.push(attrs.alt)
+      continue
+    }
+    node.splice(2, node.length - 2, ...children)
+    result.push(node)
+  }
+  return result
+}
+
+const stripFileProtocolPlugin: ComarkPlugin = {
+  name: 'strip-file-protocol',
+  post(state) {
+    const nodes = state.tree.nodes as AttachmentImageMarkdownNode[]
+    const next = stripFileUrlsFromNodes(nodes)
+    nodes.splice(0, nodes.length, ...next)
+  },
+}
+
 function createAttachmentImagePlugin(imageSource?: string | null): ComarkPlugin {
   return {
     name: 'attachment-image',
@@ -43,15 +90,11 @@ function createAttachmentImagePlugin(imageSource?: string | null): ComarkPlugin 
 const markdownOptions = { registerDefaultPlugins: false }
 const markdownPlugins = computed(() => [
   createAttachmentImagePlugin(props.imageSource),
+  stripFileProtocolPlugin,
   linkify(),
   security(),
   taskList(),
 ])
-const safeContent = computed(() =>
-  props.content
-    .replace(/!?\[([^\]]*)\]\(\s*<?file:\/\/[^)]*\)/gi, '$1')
-    .replace(/\bfile:\/\/[^\s<>)]+/gi, '')
-)
 
 const isWaiting = computed(
   () =>
@@ -72,14 +115,14 @@ const isError = computed(() => props.status === 'error')
     <Suspense>
       <Markdown
         :key="props.imageSource ?? ''"
-        :value="safeContent"
+        :value="props.content"
         :options="markdownOptions"
         :plugins="markdownPlugins"
         :streaming="isStreaming"
         :caret="isStreaming"
       />
       <template #fallback>
-        <div class="comark-content">{{ safeContent }}</div>
+        <div class="comark-content">{{ props.content }}</div>
       </template>
     </Suspense>
   </div>
