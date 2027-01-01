@@ -3,6 +3,7 @@ import { test } from '@japa/runner'
 import {
   decrementInFlightRequests,
   incrementInFlightRequests,
+  MAX_METRIC_SERIES,
   recordHttpErrorMetric,
   recordHttpRequestMetric,
   renderPrometheusMetrics,
@@ -46,5 +47,19 @@ test.group('metrics registry', (group) => {
       output,
       'http_request_duration_seconds_count{method="GET",route="/api/v1/health"} 1'
     )
+  })
+
+  test('bounds high-cardinality route and error series using overflow buckets', ({ assert }) => {
+    for (let i = 0; i < MAX_METRIC_SERIES + 5; i++) {
+      recordHttpRequestMetric('GET', `/api/v1/items/${i}`, 200, 0.01)
+      recordHttpErrorMetric(`E_DYNAMIC_${i}`, 400)
+    }
+
+    const output = renderPrometheusMetrics()
+    assert.include(output, 'http_requests_total{method="GET",route="other",status_class="2xx"} 5')
+    assert.include(output, 'http_request_duration_seconds_count{method="GET",route="other"} 5')
+    assert.include(output, 'http_errors_total{code="other",status="400"} 5')
+    assert.notInclude(output, `/api/v1/items/${MAX_METRIC_SERIES + 4}`)
+    assert.notInclude(output, `E_DYNAMIC_${MAX_METRIC_SERIES + 4}`)
   })
 })
