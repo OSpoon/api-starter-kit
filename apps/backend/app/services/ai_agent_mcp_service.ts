@@ -7,6 +7,7 @@ import { Type } from 'typebox'
 
 import type { AgentTool, AgentToolParameters } from '#ai/agent'
 import { acquireAiAgentMcpClient, connectAiAgentMcpClient } from '#ai/agent/mcp/mcp_client'
+import { attachAiAgentMcpResultImage } from '#ai/agent/mcp/mcp_image_content'
 import { saveAiAgentMcpOutput } from '#ai/agent/mcp/mcp_output_store'
 import {
   type AiAgentMcpProtocolCapabilities,
@@ -319,15 +320,23 @@ export async function createConfiguredMcpAgentTools(
 
           if (signal?.aborted) throw new DOMException('AI request was cancelled', 'AbortError')
           try {
-            const { result } = await callConfiguredAiAgentMcpTool({
-              serverId: server.id,
-              toolName: tool.name,
-              args: params as Record<string, unknown>,
-              requireDirectExecution: true,
-              userId: context.userId,
-              auditContext: context.auditContext,
-              signal,
-            })
+            const { result: rawResult, server: currentServer } = await callConfiguredAiAgentMcpTool(
+              {
+                serverId: server.id,
+                toolName: tool.name,
+                args: params as Record<string, unknown>,
+                requireDirectExecution: true,
+                userId: context.userId,
+                auditContext: context.auditContext,
+                signal,
+              }
+            )
+            const result = await attachAiAgentMcpResultImage(
+              currentServer,
+              rawResult,
+              context.onMcpImage,
+              signal
+            )
             const details = result.isError
               ? {
                   kind: 'action_error',

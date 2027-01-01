@@ -3,6 +3,7 @@ import crypto from 'node:crypto'
 import encryption from '@adonisjs/core/services/encryption'
 import type { CallToolResult } from '@earendil-works/pi-mcp'
 
+import { attachAiAgentMcpResultImage } from '#ai/agent/mcp/mcp_image_content'
 import type { AiAgentActionImplementation } from '#ai/core/ai_agent_action_contracts'
 import {
   decryptActionArguments,
@@ -24,6 +25,7 @@ import {
   summarizeAiAgentMcpResult,
   validateAiAgentMcpArguments,
 } from '#services/ai_agent_mcp_service'
+import { attachAiChatMessageImage } from '#services/ai_chat_image_service'
 import { isSuperAdmin } from '#services/super_admin_access'
 
 export function getAiAgentMcpResultText(result: CallToolResult) {
@@ -74,7 +76,7 @@ const callMcpToolAction: AiAgentActionImplementation = {
     }
     const encryptedArguments = string(confirmation.payload, 'encryptedArguments')
     const args = decryptActionArguments(encryptedArguments, 'MCP 工具参数已失效，请重新发起')
-    const { result } = await callConfiguredAiAgentMcpTool({
+    const { result: rawResult, server } = await callConfiguredAiAgentMcpTool({
       serverId: string(confirmation.payload, 'serverId', 64),
       toolName: string(confirmation.payload, 'toolName'),
       args,
@@ -82,6 +84,22 @@ const callMcpToolAction: AiAgentActionImplementation = {
       auditContext: ctx,
       signal,
     })
+    const result = await attachAiAgentMcpResultImage(
+      server,
+      rawResult,
+      async ({ data }) => {
+        if (!confirmation.assistantMessageId) return false
+        return attachAiChatMessageImage(
+          {
+            messageId: confirmation.assistantMessageId,
+            conversationId: confirmation.conversationId,
+            userId: actor.id,
+          },
+          data
+        )
+      },
+      signal
+    )
     if (result.isError) {
       throw new Error(
         sanitizeAiAgentToolErrorMessage(getAiAgentMcpResultText(result)) ?? 'MCP 工具执行失败'

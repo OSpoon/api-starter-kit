@@ -22,6 +22,7 @@ export interface AiAgentToolRequestContext {
   onKnowledgeSources?: (sources: AiAgentKnowledgeSource[]) => void
   onCredentialDisclosure?: (credential: AiAgentCredentialDisclosure) => void | Promise<void>
   onTaskPlanUpdate?: (steps: AiAgentTaskPlanStep[]) => void | Promise<void>
+  onMcpImage?: (image: { data: Buffer; mimeType: string }) => Promise<boolean>
   knowledgeCatalogDocumentIds?: Set<number>
   enabledToolNames?: string[]
   hasPdfAttachments?: boolean

@@ -637,7 +637,7 @@ watch(
             "
           >
             <img
-              v-if="message.imageDataUrl"
+              v-if="message.imageDataUrl && message.role === 'user'"
               :src="message.imageDataUrl"
               :alt="t('ai_chat.image.preview')"
               class="mb-3 max-h-[480px] max-w-full rounded-lg object-contain"
@@ -645,6 +645,7 @@ watch(
             <AiMessageContent
               v-if="message.role === 'assistant' && message.content.trim()"
               :content="message.content"
+              :image-source="message.imageDataUrl"
             />
             <p v-else-if="message.content.trim()" class="break-words whitespace-pre-wrap">
               {{ message.content }}

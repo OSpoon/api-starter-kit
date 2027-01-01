@@ -11,6 +11,7 @@ import AiChatConversation from '#models/ai_chat_conversation'
 import AiChatMessage from '#models/ai_chat_message'
 import User from '#models/user'
 import { generateInitialPassword } from '#security/user_credentials'
+import { attachAiChatMessageImage } from '#services/ai_chat_image_service'
 import {
   createAiChatPdfMessage,
   listAiChatPdfAttachments,
@@ -23,6 +24,56 @@ import { serializeAiChatMessage } from '#transformers/ai_chat_transformer'
 
 test.group('AI chat messages', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+
+  test('persists an assistant chart for history and restricts attachment and image reads to its owner', async ({
+    client,
+    assert,
+  }) => {
+    const users = await User.createMany(
+      ['owner', 'other'].map((name) => ({
+        fullName: name,
+        email: `${name}-${crypto.randomUUID()}@example.com`,
+        password: generateInitialPassword(),
+      }))
+    )
+    const [owner, other] = users as [User, User]
+    const conversation = await AiChatConversation.create({ userId: owner.id, title: 'Chart' })
+    const message = await AiChatMessage.create({
+      conversationId: conversation.id,
+      role: 'assistant',
+      content: 'Sales rose.',
+    })
+    const image = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=',
+      'base64'
+    )
+    const input = { messageId: message.id, conversationId: conversation.id, userId: owner.id }
+    assert.isFalse(await attachAiChatMessageImage({ ...input, userId: other.id }, image))
+    assert.isTrue(await attachAiChatMessageImage(input, image))
+    assert.isFalse(await attachAiChatMessageImage(input, image))
+    await message.refresh()
+    assert.deepEqual(message.imageData, image)
+    assert.deepEqual(serializeAiChatMessage(message).image, { mimeType: 'image/png' })
+    const path = `/api/v1/ai-chat/conversations/${conversation.id}/messages/${message.id}/image`
+    const ownerAccess = await User.accessTokens.create(owner)
+    const otherAccess = await User.accessTokens.create(other)
+    const ownerToken = ownerAccess.value!.release()
+    const otherToken = otherAccess.value!.release()
+    const allowed = await client.get(path).bearerToken(ownerToken)
+    allowed.assertStatus(200)
+    assert.include(allowed.header('content-type') ?? '', 'image/png')
+    assert.equal(allowed.header('cache-control'), 'private, no-store')
+    const denied = await client.get(path).bearerToken(otherToken)
+    denied.assertStatus(404)
+    const anonymous = await client.get(path)
+    anonymous.assertStatus(401)
+    const history = await client
+      .get(`/api/v1/ai-chat/conversations/${conversation.id}`)
+      .bearerToken(ownerToken)
+    history.assertStatus(200)
+    assert.include(JSON.stringify(history.body()), 'image/png')
+    assert.notInclude(JSON.stringify(history.body()), image.toString('base64'))
+  })
 
   test('only the owner can delete a conversation, stopping its run and releasing privacy state', async ({
     client,

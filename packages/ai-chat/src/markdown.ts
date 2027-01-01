@@ -1,3 +1,8 @@
+export {
+  hasAiChatAttachmentImage,
+  resolveAiChatImageMarkdown,
+} from '@api-starter-kit/ai-chat-contract/attachment-image'
+
 export type AiChatMarkdownMessage = {
   role: 'user' | 'assistant'
   content: string
