@@ -30,7 +30,7 @@ export function formatUserMemoriesForPrompt(
   for (const memory of memories) {
     const content = memory.content.replace(/\r\n?/g, '\n').trim().slice(0, MAX_USER_MEMORY_LENGTH)
     if (!content) continue
-    if (totalChars + content.length > MAX_PROMPT_MEMORY_TOTAL_CHARS) break
+    if (totalChars + content.length > MAX_PROMPT_MEMORY_TOTAL_CHARS) continue
     entries.push({ category: memory.category, content })
     totalChars += content.length
   }
