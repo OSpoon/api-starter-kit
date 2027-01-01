@@ -65,7 +65,7 @@ AI 助手通过 backend 统一提供知识检索、注册查询和受控操作�
       "args": ["-y", "@spoonly/echarts-mcp-server", "--stdio"],
       "env": {
         "STORAGE_MODE": "local",
-        "STORAGE_LOCAL_DIR": "/absolute/path/to/charts"
+        "STORAGE_LOCAL_DIR": "/data/charts"
       },
       "enabled": true
     }

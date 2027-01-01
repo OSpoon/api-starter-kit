@@ -92,15 +92,17 @@ HTTPS overlay 默认只为管理端配置 Caddy 站点。助手 Web 是独立的
 - **Streamable HTTP** 只连接可信地址。容器间使用服务名，密钥放在请求头中。客户端不跟随重定向。
 - 环境变量和请求头凭据加密保存，不回显。未接入交互式 OAuth 和旧式 HTTP+SSE。
 
-### Pi 运行时目录
+### 统一存储与挂载目录
 
-| 位置                           | 用途                                                                         |
-| ------------------------------ | ---------------------------------------------------------------------------- |
-| 本地 `apps/backend/storage/pi` | 默认根目录，需可写并持久化。                                                 |
-| Compose `/data/pi`             | 挂载宿主机 `PI_AGENT_DIR`，默认 `./apps/backend/config/pi`。需可写并持久化。 |
-| `agent/`                       | Pi 运行时目录；应用禁用第三方 Pi 扩展包加载。                                |
-| `skills/`                      | 应用管理的技能，多个服务共享 `assistant-skills` 卷。                         |
-| `mcp/`                         | MCP 工具输出。                                                               |
+本地默认主目录为 `apps/backend/storage`，容器内统一通过 `STORAGE_ROOT=/data` 收口到 `/data`，两套环境使用相同的子目录结构（既有 Docker 卷名保持不变）：
+
+| 子目录       | Docker 卷 / 宿主机源                                            | 用途                                                        |
+| ------------ | --------------------------------------------------------------- | ----------------------------------------------------------- |
+| `pi/`        | `PI_AGENT_DIR`（默认 `./apps/backend/storage/pi` → `/data/pi`） | Pi 运行时目录（含 `agent/`、`mcp/` 输出），需可写并持久化。 |
+| `pi/skills/` | `assistant-skills`                                              | 应用管理的技能，多个服务共享。                              |
+| `logs/`      | `backend-logs`                                                  | 后端运行日志（测试环境仍使用 `tmp/test-logs`）。            |
+| `media/`     | `media-images`                                                  | 本地上传的图片。                                            |
+| `charts/`    | `mcp-charts`                                                    | ECharts MCP `local` 模式默认 `STORAGE_LOCAL_DIR`。          |
 
 当前 Pi runtime 设置 `noExtensions: true`，不从 `agent/` 安装或加载第三方 Pi 扩展包。技能和 MCP 的管理方式与权限边界见[AI 助手架构中的二次开发入口](ai-assistant-architecture.md#二次开发入口)。
 
@@ -149,7 +151,7 @@ docker compose --project-directory . --env-file apps/backend/.env \
 
 ### 日志与排障
 
-- 生产环境输出 JSON，开发环境控制台使用易读格式。Compose 卷 `backend-logs` 挂载到 `/app/log/backend`，按 `api`、`automation`、`wecom`、`feishu`、`dingtalk` 分目录。每个目录限一个进程写入。重建容器保留日志，删除卷会丢失日志。
+- 生产环境输出 JSON，开发环境控制台使用易读格式。Compose 卷 `backend-logs` 挂载到 `/data/logs`，按 `api`、`automation`、`wecom`、`feishu`、`dingtalk` 分目录。每个目录限一个进程写入。重建容器保留日志，删除卷会丢失日志。
 - 每日或达到 `LOG_SIZE_MB`（默认 50 MiB）轮转，保留 `LOG_ARCHIVES`（默认 10）份历史和当前文件，不保证保留天数。Docker 标准输出独立轮转，每容器 20 MB × 5。旧版根目录文件不参与新轮转，按原留存策略单独处理。
 - 在管理端后端日志页用响应头 `x-trace-id` 排查请求，关联 `agentRunId`、`automationRunId` 或 `workflowRunId`。需 `backend-logs:read`，实时流仅显示 API，历史按服务从新到旧翻页，支持跨文件按关键词和级别搜索。每页最多扫描 1 MiB（4 个 256 KiB 窗口），返回最多 500 行，空页可继续向前翻阅，超过窗口的单行可能跳过。
 - `LOG_LEVEL` 默认 `info`，正常健康检查为 `debug`。非 SSE 请求达到 `HTTP_SLOW_MS`（默认 2000）记为慢请求。三个数值配置均为正整数。`HTTP_BODY_ROUTES` 默认留空，只可填写经过审查的逗号分隔 `METHOD /路由模板`，自由文本中的秘密无法可靠脱敏。

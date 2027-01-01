@@ -26,10 +26,9 @@ function positiveInteger(value: number) {
 export const slowRequestMs = positiveInteger(env.get('HTTP_SLOW_MS') ?? 2000)
 
 const configDirectory = dirname(fileURLToPath(import.meta.url))
-export const logRoot = resolve(
-  configDirectory,
-  app.inTest ? '../tmp/test-logs' : app.inProduction ? '../log/backend' : '../../../log/backend'
-)
+export const logRoot = app.inTest
+  ? resolve(configDirectory, '../tmp/test-logs')
+  : resolve(env.get('STORAGE_ROOT') ?? resolve(configDirectory, '../storage'), 'logs')
 const logDirectory = resolve(logRoot, service)
 export const backendLogFilePath = resolve(logDirectory, 'backend')
 export const backendLogStreamPath = resolve(logDirectory, 'current.log')

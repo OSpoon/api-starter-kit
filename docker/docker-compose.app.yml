@@ -23,12 +23,14 @@ services:
       HTTPS_ENABLED: 'false'
       TRUST_PROXY: ${TRUST_PROXY:-loopback,linklocal,uniquelocal}
       DB_HOST: postgres
+      STORAGE_ROOT: /data
       PI_AGENT_HOME: /data/pi
     volumes:
-      - ${PI_AGENT_DIR:-./apps/backend/config/pi}:/data/pi:rw
+      - ${PI_AGENT_DIR:-./apps/backend/storage/pi}:/data/pi:rw
       - assistant-skills:/data/pi/skills
-      - backend-logs:/app/log/backend
-      - media-images:/app/storage/media
+      - backend-logs:/data/logs
+      - media-images:/data/media
+      - mcp-charts:/data/charts
     ports:
       - '${DOCKER_BIND_ADDRESS:-127.0.0.1}:${BACKEND_PORT:-13333}:13333'
     logging: *default-logging
@@ -56,11 +58,12 @@ services:
     environment:
       NODE_ENV: production
       DB_HOST: postgres
+      STORAGE_ROOT: /data
       PI_AGENT_HOME: /data/pi
     volumes:
-      - ${PI_AGENT_DIR:-./apps/backend/config/pi}:/data/pi:rw
+      - ${PI_AGENT_DIR:-./apps/backend/storage/pi}:/data/pi:rw
       - assistant-skills:/data/pi/skills
-      - backend-logs:/app/log/backend
+      - backend-logs:/data/logs
     restart: unless-stopped
     logging: *default-logging
     deploy:
@@ -109,3 +112,4 @@ volumes:
   backend-logs:
   assistant-skills:
   media-images:
+  mcp-charts:
