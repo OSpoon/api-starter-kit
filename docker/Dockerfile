@@ -59,7 +59,7 @@ RUN apt-get update \
 COPY --from=ghcr.io/astral-sh/uv:0.7.12 /uv /uvx /usr/local/bin/
 COPY --from=backend-build /app/apps/backend/build /app
 COPY --from=backend-deps /tmp/backend-runtime/node_modules /app/node_modules
-RUN install -d -m 700 -o node -g node /app/log/backend /app/storage/media /data/pi/skills
+RUN install -d -m 700 -o node -g node /data/pi/skills /data/logs /data/media /data/charts
 WORKDIR /app
 USER node
 EXPOSE 13333

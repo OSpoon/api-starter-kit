@@ -6,11 +6,12 @@ x-bot-worker: &bot-worker
   environment:
     NODE_ENV: production
     DB_HOST: postgres
+    STORAGE_ROOT: /data
     PI_AGENT_HOME: /data/pi
   volumes:
-    - ${PI_AGENT_DIR:-./apps/backend/config/pi}:/data/pi:rw
+    - ${PI_AGENT_DIR:-./apps/backend/storage/pi}:/data/pi:rw
     - assistant-skills:/data/pi/skills
-    - backend-logs:/app/log/backend
+    - backend-logs:/data/logs
   logging:
     driver: json-file
     options:
