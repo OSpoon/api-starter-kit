@@ -17,6 +17,20 @@ test.group('AI user memory', () => {
     assert.notInclude(formatted, '"category":"glossary"')
   })
 
+  test('skips an oversized entry without dropping shorter memories that still fit', ({
+    assert,
+  }) => {
+    const formatted = formatUserMemoriesForPrompt([
+      { category: 'context', content: 'A'.repeat(3_500) },
+      { category: 'context', content: 'B'.repeat(3_500) },
+      { category: 'preference', content: '默认使用中文表格。' },
+    ])
+
+    assert.include(formatted, 'A'.repeat(3_500))
+    assert.notInclude(formatted, 'B'.repeat(3_500))
+    assert.include(formatted, '默认使用中文表格。')
+  })
+
   test('injects memories for full sessions but excludes them from visitor and automation modes', ({
     assert,
   }) => {
