@@ -9,6 +9,7 @@ import { createOpenApiAgentTools } from '#ai/registry/ai_agent_openapi_tool_regi
 import { createAiAgentToolSupport } from '#ai/registry/ai_agent_tool_helpers'
 import { createReadPdfAttachmentTool } from '#ai/tools/read_pdf_attachment'
 import { createRunAiWorkflowTool } from '#ai/tools/run_ai_workflow'
+import { createSearchConversationHistoryTool } from '#ai/tools/search_conversation_history'
 import { createSearchKnowledgeTool } from '#ai/tools/search_knowledge'
 import { createSearchKnowledgeCatalogTool } from '#ai/tools/search_knowledge_catalog'
 import { createAiAgentTaskPlanTool } from '#ai/tools/update_task_plan'
@@ -87,10 +88,9 @@ export async function createConfiguredAiAgentTools(
     configureToolConfirmation(tool, settingByName.get(tool.name), configuredInput)
   )
   const openApiTools = await createOpenApiAgentTools(configuredInput)
-  const taskPlanTool = createAiAgentTaskPlanTool(
-    configuredInput,
-    createAiAgentToolSupport(configuredInput)
-  )
+  const support = createAiAgentToolSupport(configuredInput)
+  const taskPlanTool = createAiAgentTaskPlanTool(configuredInput, support)
+  const historyTool = createSearchConversationHistoryTool(configuredInput, support)
   const mcpTools =
     (input.capabilityMode === undefined || input.capabilityMode === 'full') &&
     (await isSuperAdminUserId(input.userId))
@@ -101,6 +101,7 @@ export async function createConfiguredAiAgentTools(
     ...configuredTools,
     ...openApiTools,
     taskPlanTool,
+    historyTool,
     workflowTool,
     ...(input.workflowRun ? createWorkflowOnlyTools(configuredInput) : []),
     ...mcpTools,
