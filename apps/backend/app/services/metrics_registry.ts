@@ -1,4 +1,5 @@
 const DURATION_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10] as const
+export const MAX_METRIC_SERIES = 1000
 
 interface HistogramState {
   buckets: number[]
@@ -48,10 +49,16 @@ export function recordHttpRequestMetric(
 
   const normalizedMethod = method.toUpperCase()
   const sClass = statusClass(status)
-  const counterKey = `${normalizedMethod}|${normalizedRoute}|${sClass}`
+  let counterKey = `${normalizedMethod}|${normalizedRoute}|${sClass}`
+  if (!requestCounters.has(counterKey) && requestCounters.size >= MAX_METRIC_SERIES) {
+    counterKey = `${normalizedMethod}|other|${sClass}`
+  }
   requestCounters.set(counterKey, (requestCounters.get(counterKey) ?? 0) + 1)
 
-  const histKey = `${normalizedMethod}|${normalizedRoute}`
+  let histKey = `${normalizedMethod}|${normalizedRoute}`
+  if (!durationHistograms.has(histKey) && durationHistograms.size >= MAX_METRIC_SERIES) {
+    histKey = `${normalizedMethod}|other`
+  }
   let hist = durationHistograms.get(histKey)
   if (!hist) {
     hist = {
@@ -73,7 +80,10 @@ export function recordHttpRequestMetric(
 }
 
 export function recordHttpErrorMetric(code: string, status: number) {
-  const key = `${code}|${status}`
+  let key = `${code}|${status}`
+  if (!errorCounters.has(key) && errorCounters.size >= MAX_METRIC_SERIES) {
+    key = `other|${status}`
+  }
   errorCounters.set(key, (errorCounters.get(key) ?? 0) + 1)
 }
 
