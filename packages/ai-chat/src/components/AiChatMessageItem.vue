@@ -293,6 +293,7 @@ function canRetryMessage(message: AiChatMessageItemData) {
             <AiMessageContent
               v-else-if="message.role === 'assistant'"
               :content="getRenderedMessageContent(message)"
+              :image-source="imageSource"
               :status="isMessageInProgress(message) ? 'streaming' : (message.status ?? 'done')"
               :streaming="isMessageInProgress(message)"
               :waiting-label="
@@ -328,6 +329,13 @@ function canRetryMessage(message: AiChatMessageItemData) {
               </p>
               <p v-if="message.content" class="whitespace-pre-wrap">{{ message.content }}</p>
             </template>
+            <p
+              v-if="message.role === 'assistant' && imageLoadFailed"
+              class="text-xs text-muted-foreground"
+              role="status"
+            >
+              {{ t('ai_chat.image.load_failed') }}
+            </p>
           </BubbleContent>
         </Bubble>
       </template>

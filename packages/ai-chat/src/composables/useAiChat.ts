@@ -20,7 +20,7 @@ import {
 import { useAiChatConversations } from './useAiChatConversations'
 import { useAiChatStream } from './useAiChatStream'
 import { mergeAiChatMessages } from '../conversation-state'
-import { formatAiChatMessagesAsMarkdown } from '../markdown'
+import { formatAiChatMessagesAsMarkdown, resolveAiChatImageMarkdown } from '../markdown'
 import { getAiChatMessageImageDataUrl } from '../message-image'
 import type { DisplayAiChatMessage, LocalAiChatMessage } from '../types'
 import { useCopyText } from '@api-starter-kit/ui/lib/clipboard'
@@ -196,7 +196,10 @@ export function useAiChat() {
 
   async function handleAiCopyMessage(message: DisplayAiChatMessage) {
     try {
-      await copyText(message.content)
+      const image = message.content.includes('attachment:image')
+        ? await getAiChatMessageImageDataUrl(message, auth.token)
+        : undefined
+      await copyText(await resolveAiChatImageMarkdown(message.content, image))
       toast.success(t('ai_chat.copy_success'))
     } catch {
       toast.error(t('ai_chat.copy_failed'))
@@ -217,7 +220,12 @@ export function useAiChat() {
             : ''
           return {
             role: message.role,
-            content: [message.content.trim(), imageMarkdown].filter(Boolean).join('\n\n'),
+            content: [
+              await resolveAiChatImageMarkdown(message.content.trim(), imageDataUrl),
+              ...(message.role === 'user' ? [imageMarkdown] : []),
+            ]
+              .filter(Boolean)
+              .join('\n\n'),
           }
         })
       )

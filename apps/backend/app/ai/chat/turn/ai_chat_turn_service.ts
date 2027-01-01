@@ -4,6 +4,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 import type { AiChatRunUsage } from '@api-starter-kit/ai-chat-contract'
+import { hasAiChatAttachmentImage } from '@api-starter-kit/ai-chat-contract/attachment-image'
 
 import { createFinalResponseState, snapshotAgentSessionState } from '#ai/agent'
 import { type AiAgentPageContext, createAiAgentStream } from '#ai/chat/ai_agent_service'
@@ -30,6 +31,7 @@ import AiChatMessage, {
   type AiChatCitation,
   type AiChatRuntimeDetail,
 } from '#models/ai_chat_message'
+import { attachAiChatMessageImage } from '#services/ai_chat_image_service'
 import { recordAiUsageEvent } from '#services/ai_usage_service'
 import {
   serializeAiChatConversation,
@@ -79,6 +81,7 @@ export async function runAiChatAssistantTurn(input: {
     return input.onEvent?.({ event, data } as AiChatTurnEvent)
   }
   let assistantContent = input.assistantMessage?.content ?? ''
+  let mcpImageReserved = Boolean(input.assistantMessage?.imageMimeType)
   let agentRunId: string | null = null
   let persistedAssistantMessage = input.assistantMessage ?? null
   let lastPersistedContentLength = assistantContent.length
@@ -328,6 +331,15 @@ export async function runAiChatAssistantTurn(input: {
     await emit('delta', { content })
   }
 
+  const appendMissingImageMarkdown = async () => {
+    if (
+      persistedAssistantMessage?.imageMimeType &&
+      !(await hasAiChatAttachmentImage(assistantContent))
+    ) {
+      await appendAssistantDelta('\n\n![Chart](attachment:image)')
+    }
+  }
+
   let stopKeepalive: (() => void) | undefined
 
   try {
@@ -375,6 +387,26 @@ export async function runAiChatAssistantTurn(input: {
           })
         },
         onCredentialDisclosure: (credential) => emit('credential_disclosure', { credential }),
+        onMcpImage: async ({ data, mimeType }) => {
+          if (input.signal.aborted || mcpImageReserved) return false
+          mcpImageReserved = true
+          try {
+            const message = await persistAssistantMessage(true)
+            if (!message) return false
+            const attached = await attachAiChatMessageImage(
+              { messageId: message.id, conversationId: conversation.id, userId },
+              data
+            )
+            if (attached) {
+              message.imageMimeType = mimeType
+              message.$original.imageMimeType = mimeType
+            }
+            return attached
+          } catch (error) {
+            mcpImageReserved = false
+            throw error
+          }
+        },
         onCompactionUsage: ({ usage: compactionUsage }) => {
           usage.compactionCalls += 1
           usage.modelCalls += 1
@@ -576,6 +608,7 @@ export async function runAiChatAssistantTurn(input: {
         if (toolActivity && !pendingConfirmation) {
           await flushModelTextToDetails()
         }
+        await appendMissingImageMarkdown()
         const completedSegment = await persistAssistantMessage()
         if (completedSegment && agentRunId) {
           try {
@@ -599,6 +632,7 @@ export async function runAiChatAssistantTurn(input: {
           }
         }
         assistantContent = ''
+        mcpImageReserved = false
         persistedAssistantMessage = null
         lastPersistedContentLength = 0
         knowledgeCitations.clear()
@@ -771,6 +805,7 @@ export async function runAiChatAssistantTurn(input: {
       }
     }
     aiFailureStage = 'assistant_message_persistence'
+    await appendMissingImageMarkdown()
     const terminalContent = ensureTerminalAssistantContent(assistantContent, pendingConfirmation)
     if (terminalContent !== assistantContent) {
       assistantContent = terminalContent
@@ -886,6 +921,7 @@ export async function runAiChatAssistantTurn(input: {
     // error event still terminates the request, but the persisted message
     // must not duplicate it with a generic failure sentence.
     assistantContent = assistantContent.trim() ? assistantContent : message
+    await appendMissingImageMarkdown()
     recordRunSummary('error')
     const failedAssistantMessage = await persistAssistantMessage()
     if (!failedAssistantMessage) {

@@ -1,3 +1,5 @@
+import db from '@adonisjs/lucid/services/db'
+
 export const MAX_AI_CHAT_IMAGE_BYTES = 20 * 1024 * 1024
 
 export class AiChatImageValidationError extends Error {
@@ -25,6 +27,29 @@ export function validateAiChatImage(data: Buffer) {
   const mimeType = getAiChatImageMimeType(data)
   if (!mimeType) throw new AiChatImageValidationError('invalid_format')
   return mimeType
+}
+
+export async function attachAiChatMessageImage(
+  input: { messageId: number; conversationId: number; userId: number },
+  data: Buffer
+) {
+  const mimeType = validateAiChatImage(data)
+  // shortcut: one image per message, use a separate attachment relation when multiple images are needed.
+  const updated = await db
+    .from('ai_chat_messages')
+    .where('id', input.messageId)
+    .where('conversation_id', input.conversationId)
+    .where('role', 'assistant')
+    .whereNull('image_data')
+    .whereExists(
+      db
+        .from('ai_chat_conversations')
+        .where('id', input.conversationId)
+        .where('user_id', input.userId)
+    )
+    .update({ image_data: data, image_mime_type: mimeType })
+    .returning('id')
+  return updated.length === 1
 }
 
 export async function readAiChatImageStream(stream: AsyncIterable<Uint8Array> | null) {

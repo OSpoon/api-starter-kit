@@ -2,6 +2,11 @@
 import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import { Marker, MarkerContent } from '@api-starter-kit/ui/marker'
+import {
+  type AttachmentImageMarkdownNode,
+  resolveAiChatAttachmentImageNodes,
+} from '@api-starter-kit/ai-chat-contract/attachment-image'
+import type { ComarkPlugin } from '@comark/vue'
 import { Markdown } from '@comark/vue'
 import linkify from '@comark/vue/plugins/linkify'
 import security from '@comark/vue/plugins/security'
@@ -15,6 +20,7 @@ const props = withDefaults(
     status?: AiMessageContentStatus
     streaming?: boolean
     waitingLabel?: string
+    imageSource?: string | null
   }>(),
   {
     status: 'done',
@@ -23,8 +29,24 @@ const props = withDefaults(
 )
 
 const { t } = useI18n()
+function createAttachmentImagePlugin(imageSource?: string | null): ComarkPlugin {
+  return {
+    name: 'attachment-image',
+    post(state) {
+      const nodes = state.tree.nodes as AttachmentImageMarkdownNode[]
+      const next = resolveAiChatAttachmentImageNodes(nodes, imageSource)
+      nodes.splice(0, nodes.length, ...next)
+    },
+  }
+}
+
 const markdownOptions = { registerDefaultPlugins: false }
-const markdownPlugins = [linkify(), security(), taskList()]
+const markdownPlugins = computed(() => [
+  createAttachmentImagePlugin(props.imageSource),
+  linkify(),
+  security(),
+  taskList(),
+])
 const safeContent = computed(() =>
   props.content
     .replace(/!?\[([^\]]*)\]\(\s*<?file:\/\/[^)]*\)/gi, '$1')
@@ -49,6 +71,7 @@ const isError = computed(() => props.status === 'error')
   <div v-else class="ai-message-content-markdown" :class="{ 'ai-message-content-error': isError }">
     <Suspense>
       <Markdown
+        :key="props.imageSource ?? ''"
         :value="safeContent"
         :options="markdownOptions"
         :plugins="markdownPlugins"
