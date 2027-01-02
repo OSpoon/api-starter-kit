@@ -1,21 +1,8 @@
-import crypto from 'node:crypto'
-
 import { createAiChatConversationTitle } from '#ai/chat/ai_chat_conversation_title'
 import AiChatConversation from '#models/ai_chat_conversation'
 import AiChatMessage from '#models/ai_chat_message'
 import ChannelConversation from '#models/channel_conversation'
 import type { ChannelName } from '#models/channel_identity'
-
-export function createVisitorConversationKey(input: {
-  externalConversationKey: string
-  externalUserId: string
-}) {
-  const digest = crypto
-    .createHash('sha256')
-    .update(`${input.externalConversationKey}\u0000${input.externalUserId}`)
-    .digest('hex')
-  return `visitor:${digest}`
-}
 
 export async function updateChannelConversationTitle(input: {
   conversation: AiChatConversation

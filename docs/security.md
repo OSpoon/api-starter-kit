@@ -14,7 +14,8 @@
 ## 授权与审计
 
 - 用户通过角色获得 `resource:action` 权限；受保护 API 使用认证和命名权限 middleware，并由 Bouncer `access` ability 授权。
-- `super-admin` 是受保护的引导角色；管理操作必须保留至少一个可用的超级管理员。
+- `super-admin` 是受保护的引导角色；管理操作必须保留至少一个可用的超级管理员。IM 渠道仅支持已绑定系统账号的私聊用户，不提供群聊访客模式。
+- 默认同时预置 4 个可按业务编辑或删除的通用角色（`is_system = false`）：`admin`（全部注册权限，但仍受 `middleware.superAdmin()` 限制，不能管理 MCP/Skills 或分配 `super-admin`）、`agent-operator`（知识库、基础 Agent/LLM/TTS、IM Bot、自动化任务与 AI 用量）、`auditor`（全模块只读与日志/审计查看）、`member`（`dashboard:view`、`knowledge:read` 及普通 AI 对话）。
 - 委派管理权限不能超出操作者自身权限范围。
 - 前端路由和控件显隐仅用于体验；backend 每次请求都重新鉴权。
 - 管理操作和已确认的 AI 操作写入审计日志。
