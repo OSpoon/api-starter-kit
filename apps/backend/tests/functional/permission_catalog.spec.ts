@@ -24,8 +24,6 @@ test.group('permission catalog', (group) => {
     const sources = await Promise.all(
       [
         new URL('../../start/routes.ts', import.meta.url),
-        new URL('../../app/nl2sql/tools/workflow_tools.ts', import.meta.url),
-        new URL('../../../../packages/nl2sql/src/routes.ts', import.meta.url),
         ...backendRouteFiles
           .filter((file) => file.endsWith('.ts'))
           .map((file) => new URL(file, backendRouteModules)),
@@ -73,6 +71,12 @@ test.group('permission catalog', (group) => {
         'llm-config:update',
         'llm-config:test',
         'todo-board:read',
+        'ai-workflows:read',
+        'ai-workflows:manage',
+        'ai-workflows:run',
+        'nl2sql:read',
+        'nl2sql:manage',
+        'nl2sql:query',
       ])
       .select('code')
 
@@ -122,16 +126,10 @@ test.group('permission catalog', (group) => {
           'ai-automations:read',
           'ai-automations:run',
           'ai-usage:read',
-          'ai-workflows:manage',
-          'ai-workflows:read',
-          'ai-workflows:run',
           'im-config:read',
           'im-config:update',
           'knowledge:manage',
           'knowledge:read',
-          'nl2sql:manage',
-          'nl2sql:query',
-          'nl2sql:read',
         ],
       }
     )

@@ -34,7 +34,6 @@ import {
   type AiAutomationInput,
   previewAiAutomationSchedule,
 } from '@/features/ai-automations/api'
-import { type AiWorkflowItem, listAiWorkflows } from '@/features/ai-workflows/api'
 
 const props = defineProps<{
   automation: AiAutomation | null
@@ -46,13 +45,11 @@ const emit = defineEmits<{ save: [input: AiAutomationInput & { enabled: boolean 
 const { t, locale } = useI18n()
 const previewTimes = ref<string[]>([])
 const previewState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
-const availableWorkflows = ref<AiWorkflowItem[]>([])
 let previewRequestId = 0
 
 type FormValues = {
   name: string
   prompt: string
-  workflowId: string
   cron: string
   webhookType: 'generic' | 'wecom'
   webhookUrl: string
@@ -64,7 +61,6 @@ const schema = computed(() =>
     z.object({
       name: z.string().trim().min(1, t('ai_automations.validation.name')).max(120),
       prompt: z.string().trim().min(1, t('ai_automations.validation.prompt')),
-      workflowId: z.string(),
       cron: z
         .string()
         .trim()
@@ -84,7 +80,6 @@ const form = useForm<FormValues>({
   initialValues: {
     name: '',
     prompt: '',
-    workflowId: 'none',
     cron: '0 9 * * 1-5',
     webhookType: 'generic',
     webhookUrl: '',
@@ -122,18 +117,10 @@ watch(
   () => [open.value, props.automation] as const,
   ([isOpen, automation]) => {
     if (!isOpen) return
-    void listAiWorkflows(props.token, { status: 'enabled', limit: 100 })
-      .then((res) => {
-        availableWorkflows.value = res.items
-      })
-      .catch(() => {
-        availableWorkflows.value = []
-      })
     form.resetForm({
       values: {
         name: automation?.name ?? '',
         prompt: automation?.prompt ?? '',
-        workflowId: automation?.workflowId ? String(automation.workflowId) : 'none',
         cron: automation ? (automation.schedule.cron ?? '') : '0 9 * * 1-5',
         webhookType: automation?.webhookType ?? 'generic',
         webhookUrl: automation?.webhookUrl ?? '',
@@ -163,13 +150,9 @@ function onInvalidSubmit({ errors }: { errors: Record<string, string | undefined
 }
 
 const onSubmit = form.handleSubmit((values) => {
-  const parsedWorkflowId =
-    values.workflowId && values.workflowId !== 'none' ? Number(values.workflowId) : null
   emit('save', {
     name: values.name.trim(),
     prompt: values.prompt.trim(),
-    workflowId:
-      parsedWorkflowId && Number.isSafeInteger(parsedWorkflowId) ? parsedWorkflowId : null,
     schedule: { cron: values.cron.trim() },
     webhookType: values.webhookType,
     ...(values.webhookUrl.trim() ? { webhookUrl: values.webhookUrl.trim() } : {}),
@@ -200,31 +183,6 @@ const onSubmit = form.handleSubmit((values) => {
               <FormLabel>{{ t('ai_automations.prompt') }}</FormLabel>
               <FormControl><Textarea v-bind="componentField" rows="5" /></FormControl>
               <FormDescription>{{ t('ai_automations.prompt_hint') }}</FormDescription>
-              <FormMessage />
-            </FormItem>
-          </FormField>
-          <FormField
-            v-if="availableWorkflows.length > 0 || automation?.workflowId"
-            v-slot="{ componentField }"
-            name="workflowId"
-            :validate-on-blur="false"
-          >
-            <FormItem>
-              <FormLabel>{{ t('ai_automations.workflow') }}</FormLabel>
-              <Select v-bind="componentField">
-                <FormControl>
-                  <SelectTrigger class="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="none">{{ t('ai_automations.workflow_none') }}</SelectItem>
-                  <SelectItem v-for="wf in availableWorkflows" :key="wf.id" :value="String(wf.id)">
-                    {{ wf.name }} ({{ wf.code }})
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              <FormDescription>{{ t('ai_automations.workflow_hint') }}</FormDescription>
               <FormMessage />
             </FormItem>
           </FormField>

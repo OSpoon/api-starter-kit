@@ -17,7 +17,6 @@ import {
 import { listEnabledOpenApiToolDomains } from '#ai/registry/ai_agent_openapi_tool_registry'
 import { createConfiguredAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
 import { isAiTelemetryEnabled } from '#ai/runtime/ai_agent_telemetry_exporter'
-import AiWorkflow from '#models/ai_workflow'
 import { listEnabledAiAgentMcpServers } from '#services/ai_agent_mcp_configuration_service'
 import { listEnabledAiAgentSkills } from '#services/ai_agent_skill_service'
 import {
@@ -192,63 +191,28 @@ export async function createAiAgentRuntime(
     input.capabilityMode !== 'knowledge-only' &&
     input.capabilityMode !== 'automation-readonly' &&
     input.userId > 0
-  const [
-    availableSkills,
-    availableWorkflows,
-    availableMcpServers,
-    availableOpenApiDomains,
-    userMemories,
-    model,
-  ] = await Promise.all([
-    allowSuperAdminTools ? listEnabledAiAgentSkills() : Promise.resolve([]),
-    input.capabilityMode === 'knowledge-only' ||
-    input.capabilityMode === 'automation-readonly' ||
-    input.enabledToolNames?.length === 0
-      ? Promise.resolve([])
-      : AiWorkflow.query()
-          .where('status', 'enabled')
-          .whereNull('deleted_at')
-          .orderBy('updated_at', 'desc')
-          .limit(20)
-          .select('code', 'name', 'description', 'graph', 'published_graph')
-          .then((rows) =>
-            rows.map((wf) => {
-              const rawSchema = (wf.publishedGraph ?? wf.graph)?.nodes?.find(
-                (node) => node.type === 'start'
-              )?.data?.inputSchema
-              return {
-                code: wf.code,
-                name: wf.name,
-                description: wf.description ?? '',
-                inputSchema: Array.isArray(rawSchema) ? rawSchema : [],
-              }
-            })
-          ),
-    allowSuperAdminTools
-      ? listEnabledAiAgentMcpServers().then((servers) =>
-          servers.map((server) => ({
-            name: server.name,
-            description: server.description ?? '',
-          }))
-        )
-      : Promise.resolve([]),
-    listEnabledOpenApiToolDomains(input).catch(() => []),
-    loadUserMemories
-      ? readEnabledUserMemoriesForPrompt(input.userId).catch(() => [])
-      : Promise.resolve([]),
-    getAiAgentModelConfig(),
-  ])
+  const [availableSkills, availableMcpServers, availableOpenApiDomains, userMemories, model] =
+    await Promise.all([
+      allowSuperAdminTools ? listEnabledAiAgentSkills() : Promise.resolve([]),
+      allowSuperAdminTools
+        ? listEnabledAiAgentMcpServers().then((servers) =>
+            servers.map((server) => ({
+              name: server.name,
+              description: server.description ?? '',
+            }))
+          )
+        : Promise.resolve([]),
+      listEnabledOpenApiToolDomains(input).catch(() => []),
+      loadUserMemories
+        ? readEnabledUserMemoriesForPrompt(input.userId).catch(() => [])
+        : Promise.resolve([]),
+      getAiAgentModelConfig(),
+    ])
   const userMemoriesContext = formatUserMemoriesForPrompt(userMemories)
   const selectedSkills =
     allowSuperAdminTools && lastMessage?.role === 'user'
       ? getAiAgentMentionedSkills(lastMessage.content, availableSkills)
       : []
-  const selectedWorkflows =
-    input.capabilityMode === 'knowledge-only' ||
-    input.capabilityMode === 'automation-readonly' ||
-    lastMessage?.role !== 'user'
-      ? []
-      : getAiAgentMentionedSkills(lastMessage.content, availableWorkflows)
 
   return createPiAgentSession({
     model,
@@ -259,8 +223,6 @@ export async function createAiAgentRuntime(
       availableSkills,
       input.finalResponseOnly,
       selectedSkills,
-      selectedWorkflows,
-      availableWorkflows,
       availableMcpServers,
       userMemoriesContext,
       availableOpenApiDomains

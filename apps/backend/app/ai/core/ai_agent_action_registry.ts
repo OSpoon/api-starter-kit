@@ -3,7 +3,6 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { accessControlActions } from '#ai/actions/access_control_actions'
 import { aiAgentBuiltInToolActions } from '#ai/actions/ai_agent_builtin_tool_actions'
 import { aiAgentMcpActions } from '#ai/actions/ai_agent_mcp_actions'
-import { aiWorkflowActions } from '#ai/actions/ai_workflow_actions'
 import { userActions } from '#ai/actions/user_actions'
 import type { AiAgentActionDefinition, AiAgentActionName } from '#ai/core/ai_agent_action_contracts'
 import { getAiAgentActor } from '#ai/core/ai_agent_action_helpers'
@@ -28,7 +27,6 @@ const aiAgentActions = {
   ...accessControlActions,
   ...aiAgentBuiltInToolActions,
   ...aiAgentMcpActions,
-  ...aiWorkflowActions,
 } satisfies Record<AiAgentActionName, AiAgentActionDefinition>
 
 export async function executeAiAgentActionImmediately(input: {

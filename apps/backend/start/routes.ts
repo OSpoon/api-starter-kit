@@ -6,7 +6,6 @@ import { registerAiKnowledgeRoutes } from '#start/routes/ai_knowledge'
 import { registerAiOrchestrationRoutes } from '#start/routes/ai_orchestration'
 import { registerCoreSystemRoutes, registerHealthRoutes } from '#start/routes/core_system'
 import { registerImChannelRoutes } from '#start/routes/im_channels'
-import { registerNl2sqlRoutes } from '#start/routes/nl2sql'
 import { registerOpenApiDocsRoutes } from '#start/routes/openapi_docs'
 
 registerHealthRoutes()
@@ -23,6 +22,5 @@ router
     registerAiAgentConfigRoutes()
     registerAiKnowledgeRoutes()
     registerAiOrchestrationRoutes()
-    registerNl2sqlRoutes()
   })
   .prefix('/api/v1')

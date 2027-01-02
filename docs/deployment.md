@@ -153,7 +153,7 @@ docker compose --project-directory . --env-file apps/backend/.env \
 
 - 生产环境输出 JSON，开发环境控制台使用易读格式。Compose 卷 `backend-logs` 挂载到 `/data/logs`，按 `api`、`automation`、`wecom`、`feishu`、`dingtalk` 分目录。每个目录限一个进程写入。重建容器保留日志，删除卷会丢失日志。
 - 每日或达到 `LOG_SIZE_MB`（默认 50 MiB）轮转，保留 `LOG_ARCHIVES`（默认 10）份历史和当前文件，不保证保留天数。Docker 标准输出独立轮转，每容器 20 MB × 5。旧版根目录文件不参与新轮转，按原留存策略单独处理。
-- 在管理端后端日志页用响应头 `x-trace-id` 排查请求，关联 `agentRunId`、`automationRunId` 或 `workflowRunId`。需 `backend-logs:read`，实时流仅显示 API，历史按服务从新到旧翻页，支持跨文件按关键词和级别搜索。每页最多扫描 1 MiB（4 个 256 KiB 窗口），返回最多 500 行，空页可继续向前翻阅，超过窗口的单行可能跳过。
+- 在管理端后端日志页用响应头 `x-trace-id` 排查请求，关联 `agentRunId` 或 `automationRunId`。需 `backend-logs:read`，实时流仅显示 API，历史按服务从新到旧翻页，支持跨文件按关键词和级别搜索。每页最多扫描 1 MiB（4 个 256 KiB 窗口），返回最多 500 行，空页可继续向前翻阅，超过窗口的单行可能跳过。
 - `LOG_LEVEL` 默认 `info`，正常健康检查为 `debug`。非 SSE 请求达到 `HTTP_SLOW_MS`（默认 2000）记为慢请求。三个数值配置均为正整数。`HTTP_BODY_ROUTES` 默认留空，只可填写经过审查的逗号分隔 `METHOD /路由模板`，自由文本中的秘密无法可靠脱敏。
 - 文件写入失败时，进程保留标准输出并向标准错误报告一次。修复磁盘空间或目录权限后重启对应服务，恢复文件写入。日志页只读文件，故障期间使用 Docker 日志排查。
 - AI 阶段日志的 `firstTokenMs` 从助手消息开始计至首次非空文本或思考片段，重试日志记录次数和计划等待毫秒数。登录后的管理端和助手默认仅上报错误来源、类别、客户端和可选行号，每用户每分钟最多 10 次。嵌入会话不使用内置上报，已有自定义上报器或 `VITE_ERROR_REPORT_URL` 优先，外部端点可能收到完整异常。

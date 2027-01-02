@@ -26,7 +26,6 @@ export interface AiAgentToolRequestContext {
   knowledgeCatalogDocumentIds?: Set<number>
   enabledToolNames?: string[]
   hasPdfAttachments?: boolean
-  workflowRun?: boolean
 }
 
 export interface AiAgentToolContext extends AiAgentToolRequestContext {

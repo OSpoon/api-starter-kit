@@ -36,14 +36,9 @@ test.group('AI agent prompt', () => {
       prompt,
       "Choose the enabled capability that best matches the user's intent based on its registered description"
     )
-    assert.include(prompt, 'published workflows in <available-workflows>')
     assert.include(
       prompt,
       'available OpenAPI operations for live records, permissions, health, and metrics'
-    )
-    assert.include(
-      prompt,
-      'invoke it directly without calling unrelated tools before or alongside it'
     )
     assert.notInclude(prompt, 'Pass template codes as templateCode values, never as tool names')
     assert.include(
@@ -182,47 +177,13 @@ test.group('AI agent prompt', () => {
     assert.include(prompt, 'read `<skill-code>/SKILL.md` with the read tool')
   })
 
-  test('advertises published workflows as untrusted metadata with inputSchema', ({ assert }) => {
-    const prompt = createAiAgentSystemPrompt(
-      undefined,
-      '',
-      'full',
-      [],
-      false,
-      [],
-      [],
-      [
-        {
-          code: 'demo-flow',
-          name: 'Demo Flow',
-          description: 'Run a demo task.',
-          inputSchema: [{ key: 'question', label: '问题', type: 'string', required: true }],
-        },
-      ]
-    )
-
-    assert.include(prompt, '<available-workflows>')
-    assert.include(prompt, '"code":"demo-flow"')
-    assert.include(prompt, '"inputSchema":[{"key":"question"')
-    assert.include(prompt, 'do not assume field names')
-  })
-
   test('advertises deferred OpenAPI domains with tool_search guidance only in full mode', ({
     assert,
   }) => {
-    const fullPrompt = createAiAgentSystemPrompt(
-      undefined,
-      '',
-      'full',
-      [],
-      false,
-      [],
-      [],
-      [],
-      [],
-      '',
-      ['account/profile', 'system/users']
-    )
+    const fullPrompt = createAiAgentSystemPrompt(undefined, '', 'full', [], false, [], [], '', [
+      'account/profile',
+      'system/users',
+    ])
     assert.include(fullPrompt, '<available-openapi-domains>["account/profile","system/users"]')
     assert.include(fullPrompt, 'call tool_search')
 
@@ -232,8 +193,6 @@ test.group('AI agent prompt', () => {
       'knowledge-only',
       [],
       false,
-      [],
-      [],
       [],
       [],
       '',

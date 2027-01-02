@@ -48,7 +48,7 @@ describe('useAiChatTimeline OpenAPI tool labels', () => {
   it('hides raw openapi_* names when displayName is missing', () => {
     const label = resolveLabel({
       kind: 'tool',
-      name: 'openapi_get_get_api_v1_system_nl2sql_data_sources',
+      name: 'openapi_get_get_api_v1_system_users',
       state: 'done',
       callId: 'call-1',
     })
@@ -76,7 +76,7 @@ describe('useAiChatTimeline OpenAPI tool labels', () => {
       name: 'confirmation_execution',
       state: 'done',
       callId: 'call-3',
-      detail: { toolName: 'openapi_get_get_api_v1_system_ai_workflows_id' },
+      detail: { toolName: 'openapi_get_get_api_v1_system_roles_id' },
     })
 
     expect(label).not.toContain('openapi_')

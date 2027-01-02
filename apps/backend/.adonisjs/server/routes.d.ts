@@ -158,27 +158,6 @@ export type ScannedRoutes = {
     'ai_automation_management.set_enabled': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_management.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_runs.run_now': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.index': { paramsTuple?: []; params?: {} }
-    'ai_workflows.tools': { paramsTuple?: []; params?: {} }
-    'ai_workflows.store': { paramsTuple?: []; params?: {} }
-    'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.publish': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.rollback': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.resume_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
-    'ai_workflows.cancel_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
-    'data_sources.index': { paramsTuple?: []; params?: {} }
-    'data_sources.store': { paramsTuple?: []; params?: {} }
-    'data_sources.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'data_sources.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'data_sources.test': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'data_sources.refresh_schema': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'data_sources.export_metadata': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'data_sources.import_metadata': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   GET: {
     'health.show': { paramsTuple?: []; params?: {} }
@@ -232,13 +211,6 @@ export type ScannedRoutes = {
     'knowledge_documents.index': { paramsTuple?: []; params?: {} }
     'ai_automations.index': { paramsTuple?: []; params?: {} }
     'ai_automation_runs.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.index': { paramsTuple?: []; params?: {} }
-    'ai_workflows.tools': { paramsTuple?: []; params?: {} }
-    'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'data_sources.index': { paramsTuple?: []; params?: {} }
-    'data_sources.export_metadata': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   HEAD: {
     'health.show': { paramsTuple?: []; params?: {} }
@@ -292,13 +264,6 @@ export type ScannedRoutes = {
     'knowledge_documents.index': { paramsTuple?: []; params?: {} }
     'ai_automations.index': { paramsTuple?: []; params?: {} }
     'ai_automation_runs.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.index': { paramsTuple?: []; params?: {} }
-    'ai_workflows.tools': { paramsTuple?: []; params?: {} }
-    'ai_workflows.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.versions': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.runs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'data_sources.index': { paramsTuple?: []; params?: {} }
-    'data_sources.export_metadata': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   POST: {
     'auth.signup': { paramsTuple?: []; params?: {} }
@@ -372,16 +337,6 @@ export type ScannedRoutes = {
     'ai_automations.preview': { paramsTuple?: []; params?: {} }
     'ai_automation_management.store': { paramsTuple?: []; params?: {} }
     'ai_automation_runs.run_now': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.store': { paramsTuple?: []; params?: {} }
-    'ai_workflows.publish': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.rollback': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.run': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.resume_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
-    'ai_workflows.cancel_run': { paramsTuple: [ParamValue]; params: {'runId': ParamValue} }
-    'data_sources.store': { paramsTuple?: []; params?: {} }
-    'data_sources.test': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'data_sources.refresh_schema': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'data_sources.import_metadata': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PUT: {
     'profile.profile.change_password': { paramsTuple?: []; params?: {} }
@@ -401,8 +356,6 @@ export type ScannedRoutes = {
     'agent_mcp_configurations.update_mcp_server': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'knowledge_documents.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_management.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'data_sources.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   DELETE: {
     'api_keys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -416,8 +369,6 @@ export type ScannedRoutes = {
     'agent_skills.remove_skill': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
     'knowledge_documents.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'ai_automation_management.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'ai_workflows.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'data_sources.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PATCH: {
     'user_security.set_status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

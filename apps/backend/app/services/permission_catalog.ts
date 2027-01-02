@@ -26,12 +26,6 @@ export const permissionCatalog = [
   { code: 'ai-automations:read', name: '查看自动化任务', groupName: 'Agent管理' },
   { code: 'ai-automations:manage', name: '管理自动化任务', groupName: 'Agent管理' },
   { code: 'ai-automations:run', name: '运行自动化任务', groupName: 'Agent管理' },
-  { code: 'ai-workflows:read', name: '查看可视化工作流', groupName: 'Agent管理' },
-  { code: 'ai-workflows:manage', name: '管理可视化工作流', groupName: 'Agent管理' },
-  { code: 'ai-workflows:run', name: '运行可视化工作流', groupName: 'Agent管理' },
-  { code: 'nl2sql:read', name: '查看外部数据源', groupName: 'Agent管理' },
-  { code: 'nl2sql:manage', name: '管理外部数据源', groupName: 'Agent管理' },
-  { code: 'nl2sql:query', name: 'AI 外部数据问数', groupName: 'Agent管理' },
   { code: 'mail-config:read', name: '查看邮件配置', groupName: '系统管理' },
   { code: 'mail-config:update', name: '管理邮件配置与模板', groupName: '系统管理' },
 ] as const

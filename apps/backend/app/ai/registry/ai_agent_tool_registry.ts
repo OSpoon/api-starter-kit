@@ -8,29 +8,14 @@ import type { AiAgentToolContext } from '#ai/core/ai_agent_tool_context'
 import { createOpenApiAgentTools } from '#ai/registry/ai_agent_openapi_tool_registry'
 import { createAiAgentToolSupport } from '#ai/registry/ai_agent_tool_helpers'
 import { createReadPdfAttachmentTool } from '#ai/tools/read_pdf_attachment'
-import { createRunAiWorkflowTool } from '#ai/tools/run_ai_workflow'
 import { createSearchConversationHistoryTool } from '#ai/tools/search_conversation_history'
 import { createSearchKnowledgeTool } from '#ai/tools/search_knowledge'
 import { createSearchKnowledgeCatalogTool } from '#ai/tools/search_knowledge_catalog'
 import { createAiAgentTaskPlanTool } from '#ai/tools/update_task_plan'
-import { createNl2SqlWorkflowTools } from '#nl2sql/tools/workflow_tools'
 import { getAiAgentToolSettings } from '#services/ai_agent_configuration_service'
 import { listEnabledAiAgentMcpServers } from '#services/ai_agent_mcp_configuration_service'
 import { createConfiguredMcpAgentTools } from '#services/ai_agent_mcp_service'
 import { isSuperAdminUserId } from '#services/super_admin_access'
-
-type WorkflowToolProvider = (context: AiAgentToolContext) => AgentTool[]
-
-/**
- * Domain tools exposed only when running inside a visual workflow graph.
- * Register additional workflow-only capability providers here instead of
- * branching inside `createConfiguredAiAgentTools` or the workflow runner.
- */
-const workflowToolProviders: WorkflowToolProvider[] = [createNl2SqlWorkflowTools]
-
-function createWorkflowOnlyTools(context: AiAgentToolContext): AgentTool[] {
-  return workflowToolProviders.flatMap((provider) => provider(context))
-}
 
 export function createAiAgentTools(input: AiAgentToolContext): AgentTool[] {
   const support = createAiAgentToolSupport(input)
@@ -96,16 +81,7 @@ export async function createConfiguredAiAgentTools(
     (await isSuperAdminUserId(input.userId))
       ? await createConfiguredMcpAgentTools(await listEnabledAiAgentMcpServers(), configuredInput)
       : []
-  const workflowTool = createRunAiWorkflowTool(configuredInput)
-  return [
-    ...configuredTools,
-    ...openApiTools,
-    taskPlanTool,
-    historyTool,
-    workflowTool,
-    ...(input.workflowRun ? createWorkflowOnlyTools(configuredInput) : []),
-    ...mcpTools,
-  ]
+  return [...configuredTools, ...openApiTools, taskPlanTool, historyTool, ...mcpTools]
 }
 
 function configureToolConfirmation(
