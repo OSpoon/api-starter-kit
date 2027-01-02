@@ -545,7 +545,12 @@ export async function* streamAiAgentTurnEvents(
       const confirmation = pendingConfirmations.get(event.toolCallId)
       const toolArtifact = readAgentToolArtifact(output)
       const toolErrorCode = toolArtifact?.kind === 'action_error' ? toolArtifact.code : undefined
-      const visibleToolError = getToolErrorMessage(event.result, output)
+      const completedState =
+        confirmation || toolErrorCode === 'permission_denied' || (!event.isError && !toolArtifact)
+          ? 'done'
+          : 'error'
+      const visibleToolError =
+        completedState === 'error' ? getToolErrorMessage(event.result, output) : undefined
       const completedDetail = getAgentStatusDetail(
         event.toolName,
         toolInputs.get(event.toolCallId),
@@ -571,10 +576,6 @@ export async function* streamAiAgentTurnEvents(
               ...(resultCount !== undefined ? { resultCount } : {}),
             }
           : completedDetail
-      const completedState =
-        confirmation || toolErrorCode === 'permission_denied' || (!event.isError && !toolArtifact)
-          ? 'done'
-          : 'error'
       const displayName = toolDisplayNames.get(event.toolCallId)
       yield {
         source: 'frame',

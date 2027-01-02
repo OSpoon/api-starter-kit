@@ -1,7 +1,7 @@
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@api-starter-kit/api-client/stores/auth'
 import { useDebounceFn } from '@vueuse/core'
-import { computed, nextTick, onBeforeUnmount, type Ref, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, type Ref, ref, useId, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { type AiChatSkill, listAiChatSkills } from '../api'
@@ -18,6 +18,10 @@ export function useAiChatComposer(options: {
 }) {
   const { t } = useI18n()
   const auth = useAuthStore()
+  const baseId = useId()
+  const inputId = `${baseId}-input`
+  const skillMenuId = `${baseId}-skill-menu`
+  const getSkillOptionId = (index: number) => `${baseId}-skill-option-${index}`
   const attachmentInputRef = ref<HTMLInputElement | null>(null)
   const attachedFile = ref<File | null>(null)
   const pendingPdf = ref<File | null>(null)
@@ -92,18 +96,23 @@ export function useAiChatComposer(options: {
   )
 
   watch(options.open, (open) => {
-    if (!open) attachedFile.value = null
+    if (!open) {
+      attachedFile.value = null
+      pendingPdf.value = null
+    }
   })
 
   watch(options.conversationId, (currentId, previousId) => {
     if (currentId !== previousId) {
       attachedFile.value = null
+      pendingPdf.value = null
       skillMention.value = null
     }
   })
 
   watch(options.resetKey, () => {
     attachedFile.value = null
+    pendingPdf.value = null
     skillMention.value = null
   })
 
@@ -145,9 +154,7 @@ export function useAiChatComposer(options: {
     const cursor = prefix.length + skill.code.length + 1 + separator.length
     skillMention.value = null
     nextTick(() => {
-      const textarea = document.getElementById(
-        'ai-chat-composer-input'
-      ) as HTMLTextAreaElement | null
+      const textarea = document.getElementById(inputId) as HTMLTextAreaElement | null
       textarea?.focus()
       textarea?.setSelectionRange(cursor, cursor)
     })
@@ -216,7 +223,7 @@ export function useAiChatComposer(options: {
           matchingSkills.value.length
         nextTick(() =>
           document
-            .getElementById(`ai-chat-skill-option-${activeSkillIndex.value}`)
+            .getElementById(getSkillOptionId(activeSkillIndex.value))
             ?.scrollIntoView({ block: 'nearest' })
         )
       }
@@ -237,6 +244,7 @@ export function useAiChatComposer(options: {
   }
 
   function handlePaste(event: ClipboardEvent) {
+    if (options.loading.value) return
     const clipboardImage = Array.from(event.clipboardData?.items ?? [])
       .find((item) => item.kind === 'file' && item.type.startsWith('image/'))
       ?.getAsFile()
@@ -246,22 +254,6 @@ export function useAiChatComposer(options: {
         new File([clipboardImage], `clipboard-image.${extension}`, { type: clipboardImage.type })
       )
     }
-
-    const text = event.clipboardData?.getData('text/plain')
-    if (!text || !/[\r\n\u2028\u2029]/.test(text)) return
-
-    event.preventDefault()
-    const textarea = event.target as HTMLTextAreaElement
-    const start = textarea.selectionStart ?? input.value.length
-    const end = textarea.selectionEnd ?? input.value.length
-    const pastedText = text.replace(/[\r\n\u2028\u2029]+/g, '')
-    const nextValue = `${input.value.slice(0, start)}${pastedText}${input.value.slice(end)}`
-    const cursorPosition = start + pastedText.length
-    input.value = nextValue
-    nextTick(() => {
-      textarea.setSelectionRange(cursorPosition, cursorPosition)
-      updateSkillMention(textarea)
-    })
   }
 
   function openAttachmentPicker() {
@@ -305,6 +297,9 @@ export function useAiChatComposer(options: {
   }
 
   return {
+    inputId,
+    skillMenuId,
+    getSkillOptionId,
     attachmentInputRef,
     attachedFile,
     pendingPdf,

@@ -43,4 +43,58 @@ describe('AI message file:// URL sanitization', () => {
       wrapper.unmount()
     }
   })
+
+  it('blocks encoded, control-char, single-slash file URLs and disallowed protocols while keeping blob images', async () => {
+    const blockedCases = [
+      '[Encoded](%66%69%6c%65:///etc/passwd)',
+      '[Entity](&#x66;ile:///etc/passwd)',
+      '[Single](file:/etc/passwd)',
+      '[Ctrl](fi\tle:///etc/passwd)',
+      '[Named](file&colon;///etc/passwd)',
+      'Bare file:/etc/passwd here',
+      '[VSCode](vscode://file/etc/passwd)',
+      '[MSDT](ms-msdt:/id)',
+      '[BlobLink](blob:https://example.com/secret)',
+      '![BlobImg](blob:https://example.com/secret)',
+      '![SVG](data:image/svg+xml,<svg></svg>)',
+    ]
+    for (const content of blockedCases) {
+      const wrapper = mount(AiMessageContent, {
+        props: { content },
+        global: { plugins: [i18n] },
+      })
+      await flushPromises()
+      expect(wrapper.html()).not.toMatch(/href="[^"]*(?:file:|vscode:|ms-msdt:|data:|blob:)/i)
+      expect(wrapper.html()).not.toMatch(/src="[^"]*(?:file:|data:image\/svg|blob:)/i)
+      wrapper.unmount()
+    }
+
+    const blobWrapper = mount(AiMessageContent, {
+      props: { content: '![Chart](attachment:image)', imageSource: 'blob:chart' },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    expect(blobWrapper.get('img').attributes('src')).toBe('blob:chart')
+    blobWrapper.unmount()
+
+    const dataPngSource = 'data:image/png;base64,iVBORw0KGgo='
+    const dataWrapper = mount(AiMessageContent, {
+      props: { content: '![Chart](attachment:image)', imageSource: dataPngSource },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    expect(dataWrapper.get('img').attributes('src')).toBe(dataPngSource)
+    dataWrapper.unmount()
+
+    const unsafeDataWrapper = mount(AiMessageContent, {
+      props: {
+        content: '![Chart](attachment:image)',
+        imageSource: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+      },
+      global: { plugins: [i18n] },
+    })
+    await flushPromises()
+    expect(unsafeDataWrapper.find('img').exists()).toBe(false)
+    unsafeDataWrapper.unmount()
+  })
 })

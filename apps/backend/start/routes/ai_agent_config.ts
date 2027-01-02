@@ -25,7 +25,10 @@ export function registerAiAgentConfigRoutes() {
       router
         .post('llm-config/test', [LlmConfigurationsController, 'test'])
         .as('llm-config.legacy.test')
-        .use(middleware.permission(['agent-config:update']))
+        .use([
+          middleware.permission(['agent-config:update']),
+          middleware.throttle({ max: 10, windowSeconds: 60, key: 'user' }),
+        ])
       router
         .get('agent-config', [AgentConfigurationsController, 'show'])
         .use(middleware.permission(['agent-config:read']))
@@ -57,7 +60,10 @@ export function registerAiAgentConfigRoutes() {
       router
         .post('agent-config/llm/test', [LlmConfigurationsController, 'test'])
         .as('agent-config.llm.test')
-        .use(middleware.permission(['agent-config:update']))
+        .use([
+          middleware.permission(['agent-config:update']),
+          middleware.throttle({ max: 10, windowSeconds: 60, key: 'user' }),
+        ])
       router
         .get('agent-config/skills', [AgentSkillsController, 'skills'])
         .use([middleware.permission(['agent-config:read']), middleware.superAdmin()])

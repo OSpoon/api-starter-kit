@@ -8,11 +8,16 @@ import {
   executeAiChatConfirmationAndCreateMessage,
 } from '#ai/chat/confirmation/ai_chat_confirmation_service'
 import { runAiChatAssistantTurn } from '#ai/chat/turn/ai_chat_turn_service'
+import { getAiRequestTimeout } from '#ai/core/ai_agent_config'
 import {
   AiAgentConfirmationError,
   listConversationConfirmations,
   listPendingConversationConfirmations,
 } from '#ai/core/ai_agent_confirmation'
+import {
+  claimAiAgentConversation,
+  releaseAiAgentConversation,
+} from '#ai/runtime/ai_agent_run_registry'
 import type {
   ChannelAdapter,
   ChannelCardActionEvent,
@@ -22,6 +27,7 @@ import type {
 import type { ReloadableBotRuntime } from '#channels/reloadable_ai_channel_runtime'
 import AiChatMessage from '#models/ai_chat_message'
 import User from '#models/user'
+import { checkUserMonthlyAiBudget } from '#services/ai_budget_service'
 import {
   getAiChatImageValidationMessage,
   validateAiChatImage,
@@ -182,12 +188,9 @@ export class AiChannelBridge implements ReloadableBotRuntime {
           externalTenantId: message.externalTenantId,
           externalUserId: message.externalUserId,
         })
-        if (challenge) {
-          return textReply(
-            `当前账号尚未绑定系统用户。请登录管理后台，在“账号设置”中输入一次性绑定码：${challenge.code}（10分钟内有效）。`
-          )
-        }
-        return textReply('当前账号尚未绑定系统用户，请使用之前收到的绑定码完成绑定。')
+        return textReply(
+          `当前账号尚未绑定系统用户。请登录管理后台，在“账号设置”中输入一次性绑定码：${challenge.code}（10分钟内有效）。`
+        )
       }
 
       const activeUser = await User.query()
@@ -226,21 +229,31 @@ export class AiChannelBridge implements ReloadableBotRuntime {
       return textReply('已新建会话，之前的对话上下文不会继续影响当前会话。')
     }
 
+    const budget = await checkUserMonthlyAiBudget(user.id, {
+      tokenLimit:
+        user.monthlyAiTokenLimit !== null && user.monthlyAiTokenLimit !== undefined
+          ? Number(user.monthlyAiTokenLimit)
+          : null,
+      costLimitUsd:
+        user.monthlyAiBudgetUsd !== null && user.monthlyAiBudgetUsd !== undefined
+          ? Number(user.monthlyAiBudgetUsd)
+          : null,
+    })
+    if (!budget.allowed) {
+      return textReply(budget.reason ?? '本月 AI 配额已用尽，请下月再试或联系管理员。')
+    }
+
     const conversation = await findOrCreateChannelConversation({
       channel: message.channel,
       externalTenantId: message.externalTenantId,
       externalConversationKey: conversationKey,
       userId: user.id,
     })
-    const userMessage = await AiChatMessage.create({
-      conversationId: conversation.id,
-      role: 'user',
-      content: message.content,
-      ...(message.imageData && imageMimeType
-        ? { imageData: message.imageData, imageMimeType }
-        : {}),
-    })
-    await updateChannelConversationTitle({ conversation, channel: message.channel })
+    if (!claimAiAgentConversation(conversation.id, user.id)) {
+      return textReply('当前会话已有 AI 请求正在运行，请稍后再试。')
+    }
+    const abortController = new AbortController()
+    const requestTimeout = setTimeout(() => abortController.abort(), await getAiRequestTimeout())
 
     let assistantContent = ''
     let streamedContent = ''
@@ -253,13 +266,22 @@ export class AiChannelBridge implements ReloadableBotRuntime {
       await emit(visibleContent)
     }
     try {
+      const userMessage = await AiChatMessage.create({
+        conversationId: conversation.id,
+        role: 'user',
+        content: message.content,
+        ...(message.imageData && imageMimeType
+          ? { imageData: message.imageData, imageMimeType }
+          : {}),
+      })
+      await updateChannelConversationTitle({ conversation, channel: message.channel })
       await runAiChatAssistantTurn({
         conversation,
         userId: user.id,
         userMessage,
         regeneration: null,
         capabilityMode: isVisitor ? 'knowledge-only' : 'channel',
-        signal: new AbortController().signal,
+        signal: abortController.signal,
         ctx: createChannelHttpContext(user, message.channel),
         onEvent: async ({ event, data }) => {
           if (event === 'delta') {
@@ -327,6 +349,9 @@ export class AiChannelBridge implements ReloadableBotRuntime {
         'Channel AI turn failed'
       )
       return textReply('本次 AI 请求未完成，请稍后重试。')
+    } finally {
+      clearTimeout(requestTimeout)
+      releaseAiAgentConversation(conversation.id, user.id)
     }
 
     if (!confirmation) {

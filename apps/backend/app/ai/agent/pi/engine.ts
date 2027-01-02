@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
+import logger from '@adonisjs/core/services/logger'
 import { Agent } from '@earendil-works/pi-agent-core'
 import {
   type AssistantMessage,
@@ -242,15 +243,26 @@ function emitPiEvent(event: AgentSessionEvent, emit: (event: AgentEvent) => void
   }
 }
 
+function estimateSystemPromptTokens(messages: PiAgentMessage[], fallbackSystemPrompt?: string) {
+  const systemMessages = messages.filter((message) => message.role === 'system')
+  if (systemMessages.length > 0) {
+    return systemMessages.reduce((sum, message) => sum + estimateTokens(message), 0)
+  }
+  return fallbackSystemPrompt
+    ? estimateTokens({ role: 'user', content: fallbackSystemPrompt, timestamp: 0 })
+    : 0
+}
+
 // Keep whole user turns so a fallback cannot detach tool results from their calls.
-function recentRequestMessages(messages: PiAgentMessage[], budget: number) {
+function recentRequestMessages(messages: PiAgentMessage[], budget: number, systemPromptTokens = 0) {
   let start = messages.findLastIndex((message) => message.role === 'user')
   if (start < 0) return messages
+  let remaining = Math.max(0, budget - systemPromptTokens)
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i]!
     if (message.role === 'system') continue
-    budget -= estimateTokens(message)
-    if (budget < 0) break
+    remaining -= estimateTokens(message)
+    if (remaining < 0) break
     if (message.role === 'user') start = i
     if (message.role === 'compactionSummary' && i + 1 === start) start = i
   }
@@ -334,6 +346,7 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
       const spanParent = getTelemetrySpan()
       if (!spanParent) return models.streamSimple(requestModel, context, options)
       return new Promise<AssistantMessageEventStream>((resolve, reject) => {
+        let resolved = false
         void spanParent
           .startSpan(
             {
@@ -345,28 +358,52 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
                 ...options,
                 telemetry: span,
               })
+              resolved = true
               resolve(stream)
-              const response = await stream.result()
-              span.setAttributes({
-                'usage.input': response.usage.input,
-                'usage.output': response.usage.output,
-                'usage.cache_read': response.usage.cacheRead,
-                'usage.cache_write': response.usage.cacheWrite,
-                'cost.total': response.usage.cost.total,
-                'app.ai.stop_reason': response.stopReason,
-              })
-              if (response.stopReason === 'error') {
+              try {
+                const response = await stream.result()
+                span.setAttributes({
+                  'usage.input': response.usage.input,
+                  'usage.output': response.usage.output,
+                  'usage.cache_read': response.usage.cacheRead,
+                  'usage.cache_write': response.usage.cacheWrite,
+                  'cost.total': response.usage.cost.total,
+                  'app.ai.stop_reason': response.stopReason,
+                })
+                if (response.stopReason === 'error') {
+                  span.setStatus({
+                    status: 'error',
+                    error: {
+                      name: 'ProviderError',
+                      message: 'AI provider error',
+                    },
+                  })
+                }
+              } catch (streamError) {
                 span.setStatus({
                   status: 'error',
                   error: {
-                    name: 'ProviderError',
-                    message: 'AI provider error',
+                    name: streamError instanceof Error ? streamError.name : 'StreamError',
+                    message: 'AI stream error',
                   },
                 })
+                logger.warn(
+                  { err: streamError, model: requestModel.id },
+                  'AI model stream result rejected while recording telemetry'
+                )
               }
             }
           )
-          .catch(reject)
+          .catch((error) => {
+            if (!resolved) {
+              reject(error)
+              return
+            }
+            logger.warn(
+              { err: error, model: requestModel.id },
+              'AI model telemetry span failed after stream started'
+            )
+          })
       })
     },
     toolExecution: 'parallel',
@@ -376,11 +413,14 @@ export async function createPiAgentSession(input: AgentRunOptions): Promise<Agen
     transformContext: input.summary?.enabled
       ? async (messages) => {
           // Pi can skip compaction if the oldest turn is the only possible cut point.
-          const overBudget =
-            messages.reduce((sum, message) => sum + estimateTokens(message), 0) >
-            model.contextWindow - reserveTokens
+          const systemTokens = estimateSystemPromptTokens(messages, input.systemPrompt)
+          const messageTokens = messages.reduce(
+            (sum, message) => (message.role === 'system' ? sum : sum + estimateTokens(message)),
+            0
+          )
+          const overBudget = systemTokens + messageTokens > model.contextWindow - reserveTokens
           return compactionFailed || overBudget
-            ? recentRequestMessages(messages, keepRecentTokens)
+            ? recentRequestMessages(messages, keepRecentTokens, systemTokens)
             : messages
         }
       : undefined,

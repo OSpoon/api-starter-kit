@@ -215,6 +215,12 @@ function resolveParameters(
 
 function isExcludedOperation(path: string, method: OpenApiMethod) {
   const normalized = path.toLowerCase()
+  if (
+    normalized === '/api/v1/system/llm-config' ||
+    normalized.startsWith('/api/v1/system/llm-config/')
+  ) {
+    return true
+  }
   if (excludedPaths.some((prefix) => normalized.startsWith(prefix))) return true
   const userPasswordReset =
     method === 'post' && /^\/api\/v1\/system\/users\/\{[^}]+\}\/reset-password$/.test(normalized)
@@ -429,9 +435,11 @@ function validateInput(operation: OpenApiOperation, input: Record<string, unknow
     if (operation.requestBody?.required && body === undefined) {
       throw new Error('缺少请求体')
     }
-    for (const name of requestBody.required) {
-      if ((body as Record<string, unknown>)[name] === undefined) {
-        throw new Error(`缺少必填字段 ${name}`)
+    if (body !== undefined) {
+      for (const name of requestBody.required) {
+        if ((body as Record<string, unknown>)[name] === undefined) {
+          throw new Error(`缺少必填字段 ${name}`)
+        }
       }
     }
   } else if (operation.requestBody) {
@@ -676,8 +684,24 @@ async function auditOperation(input: {
   }
 }
 
-export async function getOpenApiAgentOperations(): Promise<OpenApiOperation[]> {
-  return buildOperations(await openapi.buildDocument())
+export function validateOpenApiAgentInput(
+  operation: OpenApiOperation,
+  input: Record<string, unknown>
+) {
+  return validateInput(operation, input)
+}
+
+let cachedOpenApiOperationsPromise: Promise<OpenApiOperation[]> | null = null
+
+export function getOpenApiAgentOperations(): Promise<OpenApiOperation[]> {
+  cachedOpenApiOperationsPromise ??= openapi
+    .buildDocument()
+    .then(buildOperations)
+    .catch((error) => {
+      cachedOpenApiOperationsPromise = null
+      throw error
+    })
+  return cachedOpenApiOperationsPromise
 }
 
 export function isOpenApiAgentToolName(name: string) {
@@ -955,6 +979,7 @@ export async function createOpenApiAgentTools(input: AiAgentToolContext): Promis
                 toolName: operation.name,
                 arguments: normalizedArgs,
                 knowledgeCatalogDocumentIds: [],
+                ...(input.capabilityMode ? { capabilityMode: input.capabilityMode } : {}),
               },
               conversationId: input.conversationId,
               userId: input.userId,

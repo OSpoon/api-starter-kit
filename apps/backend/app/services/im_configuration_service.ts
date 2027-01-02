@@ -72,19 +72,22 @@ export async function createImBot(input: ImBotInput) {
 export async function updateImBot(bot: ImBot, input: ImBotInput) {
   if (input.name?.trim()) bot.name = input.name.trim()
   let runtimeChanged = false
-  for (const field of [
-    'identifier',
-    'endpoint',
-    'cardTemplateId',
-    'streamingCardTemplateId',
-  ] as const) {
-    const value = input[field]?.trim()
-    if (!value || value === bot[field]) continue
-    bot[field] = value
+  if (input.identifier !== undefined) {
+    const identifier = input.identifier?.trim()
+    if (identifier && identifier !== bot.identifier) {
+      bot.identifier = identifier
+      runtimeChanged = true
+    }
+  }
+  for (const field of ['endpoint', 'cardTemplateId', 'streamingCardTemplateId'] as const) {
+    if (input[field] === undefined) continue
+    const next = input[field]?.trim() || null
+    if (next === bot[field]) continue
+    bot[field] = next
     runtimeChanged = true
   }
   if (input.secret?.trim()) {
-    bot.secret = encryptSecret(input.secret)
+    bot.secret = encryptSecret(input.secret.trim())
     runtimeChanged = true
   }
   if (input.enabled !== undefined && input.enabled !== bot.enabled) {

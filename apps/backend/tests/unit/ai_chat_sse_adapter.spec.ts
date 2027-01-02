@@ -848,4 +848,38 @@ test.group('AI chat SSE adapter', () => {
 
     assert.deepEqual(writes, ['event: delta\n', 'data: {"content":"hello"}\n\n'])
   })
+
+  test('does not leak successful tool content into agent_status.message', async ({ assert }) => {
+    const events: AgentEvent[] = [
+      toolStart('call-ok', 'read_profile', {}),
+      {
+        type: 'tool_execution_end',
+        toolCallId: 'call-ok',
+        toolName: 'read_profile',
+        result: {
+          content: [{ type: 'text', text: 'raw successful output should not be in message' }],
+          details: { ok: true },
+        },
+        isError: false,
+      },
+    ]
+    const output: AiAgentTurnEvent[] = []
+    for await (const event of streamAiAgentTurnEvents(
+      createFakeEventRun(events),
+      new AbortController().signal
+    )) {
+      output.push(event)
+    }
+
+    const done = output.flatMap((event) =>
+      event.source === 'frame' &&
+      event.value.event === 'agent_status' &&
+      event.value.data.state === 'done'
+        ? [event.value.data]
+        : []
+    )[0]
+
+    assert.isDefined(done)
+    assert.isUndefined(done!.message)
+  })
 })

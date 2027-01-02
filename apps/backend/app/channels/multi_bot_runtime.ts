@@ -35,7 +35,7 @@ export function createMultiBotRuntime<T extends BotConfig>(
     const { name, ...runtimeConfig } = bot
     return configurationKey(runtimeConfig)
   }
-  const desiredKey = configurationKey(bots)
+  const desiredKey = configurationKey(bots.map((bot) => fingerprint(bot)))
   let generation: number | null = null
   let started = false
   let appliedKey = desiredKey
@@ -82,7 +82,9 @@ export function createMultiBotRuntime<T extends BotConfig>(
         }
       }
       appliedKey = configurationKey(
-        bots.filter((bot) => currentState.active.get(bot.id)?.fingerprint === fingerprint(bot))
+        bots
+          .filter((bot) => currentState.active.get(bot.id)?.fingerprint === fingerprint(bot))
+          .map((bot) => fingerprint(bot))
       )
     },
     async stop() {

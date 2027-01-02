@@ -61,4 +61,59 @@ test.group('Feishu bot reply', () => {
     assert.notInclude(JSON.stringify(details), 'secret-token')
     assert.notInclude(JSON.stringify(details), 'config')
   })
+
+  test('falls back to ordinary messages on non-99991672 CardKit errors', async ({ assert }) => {
+    const messages: OutboundMessage[] = []
+    const adapter = new FeishuBotAdapter({
+      appId: 'test-app',
+      secret: 'test-secret',
+      onMessage: async () => ({ kind: 'text', content: '降级回复成功' }),
+      onMessageStream: async () => ({ kind: 'text', content: '流式回复' }),
+    })
+    adapter.send = async (_target, outbound) => {
+      messages.push(outbound)
+    }
+    const internals = adapter as unknown as {
+      client: { cardkit: { v1: { card: { create: () => Promise<never> } } } }
+      handleStreamingReply: (message: unknown, target: unknown) => Promise<void>
+    }
+    internals.client = {
+      cardkit: {
+        v1: {
+          card: {
+            create: async () => {
+              throw new Error('CardKit temporary failure')
+            },
+          },
+        },
+      },
+    }
+
+    await internals.handleStreamingReply(
+      { messageId: 'm1', conversationKey: 'chat-1', content: 'hi' },
+      { channel: 'feishu', externalTenantId: 'test-app', conversationKey: 'chat-1' }
+    )
+    assert.deepEqual(messages, [
+      { kind: 'text', content: '正在输入……' },
+      { kind: 'text', content: '降级回复成功' },
+    ])
+  })
+
+  test('caps handledMessageIds to prevent unbounded memory growth', ({ assert }) => {
+    const adapter = new FeishuBotAdapter({
+      appId: 'test-app',
+      secret: 'test-secret',
+      onMessage: async () => undefined,
+    })
+    const internals = adapter as unknown as {
+      handledMessageIds: Map<string, number>
+      markMessageHandled: (messageId: string) => boolean
+    }
+    for (let i = 0; i < 10_050; i++) {
+      assert.isTrue(internals.markMessageHandled(`msg-${i}`))
+    }
+    assert.equal(internals.handledMessageIds.size, 10_000)
+    assert.isFalse(internals.handledMessageIds.has('msg-0'))
+    assert.isTrue(internals.handledMessageIds.has('msg-10049'))
+  })
 })

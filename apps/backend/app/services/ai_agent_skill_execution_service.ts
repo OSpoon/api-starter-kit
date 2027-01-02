@@ -10,6 +10,8 @@ import { SandboxManager } from '@anthropic-ai/sandbox-runtime'
 import { getPiAgentPath } from '#ai/agent/pi/paths'
 
 const maxOutputBytes = 64 * 1024
+const defaultSandboxTimeoutMs = 60_000
+const maxSkillContextJsonBytes = 64 * 1024
 const supportedScriptExtensions = new Set(['.js', '.mjs', '.cjs', '.py', '.sh', '.bash'])
 const runnerPath = '/opt/homebrew/bin:/opt/local/bin:/usr/local/bin:/usr/bin:/bin'
 const seccompHelperPath =
@@ -308,10 +310,12 @@ async function runSandboxProcess(input: {
   skillDirectory: string
   temporaryDirectory: string
   contextJson: string
+  timeoutMs?: number
   signal?: AbortSignal
 }) {
   const stdout = createBoundedOutput()
   const stderr = createBoundedOutput()
+  const timeoutMs = input.timeoutMs ?? defaultSandboxTimeoutMs
   const result = await runSandboxedChildProcess({
     argv: input.argv,
     cwd: input.skillDirectory,
@@ -322,6 +326,7 @@ async function runSandboxProcess(input: {
       TMPDIR: input.temporaryDirectory,
       ASSISTANT_SKILL_CONTEXT_JSON: input.contextJson,
     },
+    timeoutMs,
     signal: input.signal,
     onStdout: (chunk) => stdout.append(chunk),
     onStderr: (chunk) => stderr.append(chunk),
@@ -329,10 +334,13 @@ async function runSandboxProcess(input: {
   if (result.aborted) {
     throw new DOMException('AI request was cancelled', 'AbortError')
   }
+  const stderrText = stderr.toString() || result.errorMessage
   return {
     exitCode: result.exitCode,
     stdout: stdout.toString(),
-    stderr: stderr.toString() || result.errorMessage,
+    stderr: result.timedOut
+      ? `${stderrText ? `${stderrText}\n` : ''}[执行超时：已超过 ${Math.round(timeoutMs / 1000)} 秒]`
+      : stderrText,
     stdoutTruncated: stdout.truncated,
     stderrTruncated: stderr.truncated,
   }
@@ -347,6 +355,9 @@ export async function executeAiAgentSkillScript(input: {
   signal?: AbortSignal
 }) {
   const contextJson = JSON.stringify(input.context)
+  if (Buffer.byteLength(contextJson, 'utf8') > maxSkillContextJsonBytes) {
+    throw new Error(`技能运行时上下文超过大小上限（最大 ${maxSkillContextJsonBytes / 1024} KiB）`)
+  }
   if (input.signal?.aborted) throw new DOMException('AI request was cancelled', 'AbortError')
 
   const skillDirectory = await resolve(input.skillDirectory)

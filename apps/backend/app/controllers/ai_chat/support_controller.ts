@@ -1,3 +1,5 @@
+import { unlink } from 'node:fs/promises'
+
 import type { HttpContext } from '@adonisjs/core/http'
 import { getAiChatSpeechText } from '@api-starter-kit/ai-chat-contract/speech-text'
 import {
@@ -129,6 +131,8 @@ export default class AiChatSupportController {
       if (error instanceof AiSpeechConfigurationError)
         return response.serviceUnavailable({ message: '语音转写服务尚未配置。' })
       return response.badGateway({ message: '语音转写失败，请稍后重试。' })
+    } finally {
+      await unlink(audio.tmpPath).catch(() => undefined)
     }
   }
 

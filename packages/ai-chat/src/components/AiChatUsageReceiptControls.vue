@@ -28,7 +28,11 @@ const { t } = useI18n()
 
 <template>
   <aside class="ai-usage-receipt-settings">
-    <DialogHeader :class="{ 'sr-only': presentation === 'notch' }">
+    <header v-if="presentation === 'notch'" class="sr-only">
+      <h2>{{ t('ai_chat.usage.receipt.title') }}</h2>
+      <p>{{ t('ai_chat.usage.receipt.description') }}</p>
+    </header>
+    <DialogHeader v-else>
       <DialogTitle>{{ t('ai_chat.usage.receipt.title') }}</DialogTitle>
       <DialogDescription class="sr-only">
         {{ t('ai_chat.usage.receipt.description') }}

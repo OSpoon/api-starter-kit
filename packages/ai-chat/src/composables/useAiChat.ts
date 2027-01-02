@@ -20,7 +20,11 @@ import {
 import { useAiChatConversations } from './useAiChatConversations'
 import { useAiChatStream } from './useAiChatStream'
 import { mergeAiChatMessages } from '../conversation-state'
-import { formatAiChatMessagesAsMarkdown, resolveAiChatImageMarkdown } from '../markdown'
+import {
+  formatAiChatMessagesAsMarkdown,
+  resolveAiChatImageMarkdown,
+  stripAiChatActionMarkers,
+} from '../markdown'
 import { getAiChatMessageImageDataUrl } from '../message-image'
 import type { DisplayAiChatMessage, LocalAiChatMessage } from '../types'
 import { useCopyText } from '@api-starter-kit/ui/lib/clipboard'
@@ -145,19 +149,27 @@ export function useAiChat() {
     const conversationId = aiConversation.value?.id
     if (aiStopPromise.value || !conversationId) return
     aiLoading.value = true
-    const stopPromise = stopAiChatConversation(auth.token, conversationId)
-      .then(async () => {
-        abortController?.abort()
-        aiStreamingMessages.value = aiStreamingMessages.value.map((item) =>
-          item.role === 'assistant' &&
-          (item.id === streamingMessageId || item.id === activeAssistantMessageId)
-            ? {
-                ...item,
-                content: item.content.trim() ? item.content : t('ai_chat.stopped_message'),
-                status: 'interrupted' as const,
-              }
-            : item
-        )
+    const previousMessages = aiStreamingMessages.value
+    aiStreamingMessages.value = aiStreamingMessages.value.map((item) =>
+      item.role === 'assistant' &&
+      (item.id === streamingMessageId || item.id === activeAssistantMessageId)
+        ? {
+            ...item,
+            content: item.content.trim() ? item.content : t('ai_chat.stopped_message'),
+            status: 'interrupted' as const,
+          }
+        : item
+    )
+    const optimisticMessages = aiStreamingMessages.value
+    const stopPromise = (async () => {
+      let stopError: unknown = null
+      try {
+        await stopAiChatConversation(auth.token, conversationId)
+      } catch (error: unknown) {
+        stopError = error
+      }
+      if (aiConversation.value?.id !== conversationId) return
+      try {
         const stoppedConversation = await getAiChatConversation(auth.token, conversationId)
         const previousConversation = aiConversation.value
         if (previousConversation?.id !== conversationId) return
@@ -180,26 +192,43 @@ export function useAiChat() {
         aiStreamingMessages.value = []
         presentLatestAiConfirmation()
         void conversationManager.refresh().catch(() => undefined)
-      })
-      .catch((error: unknown) => {
-        toast.error(error instanceof Error ? error.message : t('common.error'))
-        throw error
-      })
-      .finally(() => {
-        if (aiStopPromise.value !== stopPromise) return
-        aiStopPromise.value = null
-        if (!aiAbortController.value) aiLoading.value = false
+      } catch (reconcileError: unknown) {
+        if (stopError) {
+          if (
+            aiConversation.value?.id === conversationId &&
+            aiStreamingMessages.value === optimisticMessages
+          ) {
+            aiStreamingMessages.value = previousMessages.map((item) =>
+              item.role === 'assistant' &&
+              (item.id === streamingMessageId || item.id === activeAssistantMessageId)
+                ? { ...item, status: 'error' as const }
+                : item
+            )
+          }
+          toast.error(stopError instanceof Error ? stopError.message : t('common.error'))
+          return
+        }
+        toast.error(reconcileError instanceof Error ? reconcileError.message : t('common.error'))
+      }
+    })().finally(() => {
+      if (aiStopPromise.value !== stopPromise) return
+      aiStopPromise.value = null
+      if (!aiAbortController.value) aiLoading.value = false
+      if (aiStreamingMessageId.value === streamingMessageId) {
         aiStreamingMessageId.value = null
-      })
+      }
+    })
     aiStopPromise.value = stopPromise
+    abortController?.abort()
   }
 
   async function handleAiCopyMessage(message: DisplayAiChatMessage) {
     try {
-      const image = message.content.includes('attachment:image')
+      const cleaned = stripAiChatActionMarkers(message.content)
+      const image = cleaned.includes('attachment:image')
         ? await getAiChatMessageImageDataUrl(message, auth.token)
         : undefined
-      await copyText(await resolveAiChatImageMarkdown(message.content, image))
+      await copyText(await resolveAiChatImageMarkdown(cleaned, image))
       toast.success(t('ai_chat.copy_success'))
     } catch {
       toast.error(t('ai_chat.copy_failed'))
@@ -212,16 +241,21 @@ export function useAiChat() {
     }
 
     try {
+      const imageResults = await Promise.allSettled(
+        messages.map((message) => getAiChatMessageImageDataUrl(message, auth.token))
+      )
       const markdownMessages = await Promise.all(
-        messages.map(async (message) => {
-          const imageDataUrl = await getAiChatMessageImageDataUrl(message, auth.token)
+        messages.map(async (message, index) => {
+          const imageResult = imageResults[index]
+          const imageDataUrl = imageResult?.status === 'fulfilled' ? imageResult.value : undefined
           const imageMarkdown = imageDataUrl
             ? `![${t('ai_chat.image.preview')}](${imageDataUrl})`
             : ''
+          const cleaned = stripAiChatActionMarkers(message.content)
           return {
             role: message.role,
             content: [
-              await resolveAiChatImageMarkdown(message.content.trim(), imageDataUrl),
+              await resolveAiChatImageMarkdown(cleaned, imageDataUrl),
               ...(message.role === 'user' ? [imageMarkdown] : []),
             ]
               .filter(Boolean)
@@ -299,6 +333,7 @@ export function useAiChat() {
 
     try {
       const succeeded = await streamAiCancellation(conversation.id, confirmation.id)
+      if (aiConversation.value?.id !== conversation.id) return
       if (succeeded) {
         aiApprovalDismissed.value = false
       } else {
@@ -306,8 +341,10 @@ export function useAiChat() {
         await refreshAiConfirmationState(conversation.id)
       }
     } catch (error) {
-      aiApprovalDismissed.value = false
-      await refreshAiConfirmationState(conversation.id)
+      if (aiConversation.value?.id === conversation.id) {
+        aiApprovalDismissed.value = false
+        await refreshAiConfirmationState(conversation.id)
+      }
       toast.error(error instanceof Error ? error.message : t('common.error'))
     } finally {
       aiCancelling.value = false
@@ -330,7 +367,9 @@ export function useAiChat() {
     await handleAiSend(
       previousUserMessage.content,
       'steer',
-      Number.isSafeInteger(assistantMessageId) ? assistantMessageId : undefined
+      Number.isSafeInteger(assistantMessageId) && assistantMessageId > 0
+        ? assistantMessageId
+        : undefined
     )
   }
 
@@ -401,15 +440,25 @@ export function useAiChat() {
   async function confirmAiConfirmation() {
     const confirmation = pendingAiConfirmation.value
     const conversation = aiConversation.value
-    if (!confirmation || !conversation) return
+    if (!confirmation || !conversation || aiConfirming.value || aiCancelling.value) return
 
     aiApprovalDismissed.value = true
     aiConfirming.value = true
-    const succeeded = await streamAiConfirmation(conversation.id, confirmation.id)
-    if (!succeeded) {
-      await refreshAiConfirmationState(conversation.id)
+    try {
+      const succeeded = await streamAiConfirmation(conversation.id, confirmation.id)
+      if (!succeeded && aiConversation.value?.id === conversation.id) {
+        aiApprovalDismissed.value = false
+        await refreshAiConfirmationState(conversation.id)
+      }
+    } catch (error) {
+      if (aiConversation.value?.id === conversation.id) {
+        aiApprovalDismissed.value = false
+        await refreshAiConfirmationState(conversation.id)
+      }
+      toast.error(error instanceof Error ? error.message : t('common.error'))
+    } finally {
+      aiConfirming.value = false
     }
-    aiConfirming.value = false
   }
 
   onMounted(() => {

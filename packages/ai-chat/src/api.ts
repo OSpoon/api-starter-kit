@@ -149,12 +149,18 @@ export async function createAiChatConversation(token: string | null) {
   return readItem(response as unknown as AiChatConversation)
 }
 
-export async function getAiChatConversation(token: string | null, id: number, page = 1) {
+export async function getAiChatConversation(
+  token: string | null,
+  id: number,
+  page = 1,
+  signal?: AbortSignal
+) {
   const response = await unwrapTuyau(
     tuyau.api.aiChat.show({
       params: { id },
       query: { page, limit: 50 },
       headers: tuyauAuthHeaders(token),
+      signal,
     })
   )
   return readItem(response as unknown as AiChatConversation)
@@ -251,8 +257,41 @@ async function streamAiChatRequest(
 
     let receivedTerminalEvent = false
     await readSseEvents(response.body, (event, data) => {
+      let parsed: Record<string, unknown>
+      try {
+        const value: unknown = JSON.parse(data)
+        if (!value || typeof value !== 'object' || Array.isArray(value)) {
+          if (event === 'error') {
+            receivedTerminalEvent = true
+            onEvent({
+              type: 'error',
+              message: 'AI request failed',
+            } as AiChatStreamEvent)
+          }
+          return
+        }
+        parsed = value as Record<string, unknown>
+      } catch (error) {
+        console.warn('[ai-chat] Ignoring malformed SSE event payload', { event, error })
+        if (event === 'error') {
+          receivedTerminalEvent = true
+          onEvent({
+            type: 'error',
+            message: 'AI request failed',
+          } as AiChatStreamEvent)
+        }
+        return
+      }
       receivedTerminalEvent ||= event === 'done' || event === 'error'
-      onEvent({ type: event, ...JSON.parse(data) } as AiChatStreamEvent)
+      if (event === 'error') {
+        const message =
+          typeof parsed.message === 'string' && parsed.message.trim()
+            ? parsed.message.trim()
+            : 'AI request failed'
+        onEvent({ ...parsed, type: 'error', message } as AiChatStreamEvent)
+        return
+      }
+      onEvent({ ...parsed, type: event } as AiChatStreamEvent)
     })
     if (!receivedTerminalEvent) throw new AiChatStreamIncompleteError()
   } finally {

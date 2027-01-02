@@ -5,6 +5,7 @@ import OpenAI from 'openai'
 import type { AgentModelConfig } from '#ai/agent'
 import { AiPrivacySession } from '#ai/agent/pi/privacy_boundary'
 import { createPiModels } from '#ai/agent/pi/provider'
+import { assertOutboundUrlAllowed, isSameOrigin } from '#security/outbound_url_guard'
 import { synthesizeAiChatSpeech, transcribeAudioFile } from '#services/ai_speech_service'
 import {
   LLM_REQUEST_TIMEOUT_MS,
@@ -145,7 +146,10 @@ async function testLightweightConnection(
   const modelId = config.lightweight.model?.trim()
   if (!modelId) throw new Error('Lightweight model is not configured')
   const baseUrl = config.lightweight.baseURL ?? config.chat.baseURL ?? 'https://api.openai.com/v1'
-  const apiKey = config.lightweight.apiKey ?? config.chat.apiKey ?? undefined
+  const canShareChatKey =
+    !config.lightweight.baseURL?.trim() ||
+    isSameOrigin(config.lightweight.baseURL, config.chat.baseURL)
+  const apiKey = config.lightweight.apiKey ?? (canShareChatKey ? config.chat.apiKey : undefined)
   const modelConfig: AgentModelConfig = {
     providerId: config.chat.providerId,
     api: config.chat.api,
@@ -179,9 +183,13 @@ async function testRerankConnection(
 ) {
   const url = config.rerank.url?.trim()
   if (!url) throw new Error('Rerank URL is not configured')
+  const { url: validatedUrl } = await assertOutboundUrlAllowed(url, {
+    allowHttp: true,
+    allowPrivate: true,
+  })
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (config.rerank.apiKey) headers.Authorization = `Bearer ${config.rerank.apiKey}`
-  const response = await fetch(url, {
+  const response = await fetch(validatedUrl, {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -190,6 +198,7 @@ async function testRerankConnection(
       documents: ['test document'],
       top_n: 1,
     }),
+    redirect: 'error',
     signal: AbortSignal.timeout(15_000),
   })
   if (!response.ok) {

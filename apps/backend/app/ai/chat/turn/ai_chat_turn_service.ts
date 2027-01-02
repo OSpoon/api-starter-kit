@@ -91,8 +91,10 @@ export async function runAiChatAssistantTurn(input: {
   }
   const runtimeDetails: AiChatRuntimeDetail[] = [...(input.assistantMessage?.runtimeDetails ?? [])]
   const runtimeTurn =
-    runtimeDetails.filter((item) => item.kind === 'phase' && item.name === 'preparing_agent')
-      .length + 1
+    runtimeDetails.reduce(
+      (maxTurn, item) => (item.kind === 'plan' ? Math.max(maxTurn, item.turn ?? 1) : maxTurn),
+      0
+    ) + 1
   let toolActivity = false
   const isChannelTurn =
     input.capabilityMode === 'channel' || input.capabilityMode === 'knowledge-only'
@@ -345,7 +347,7 @@ export async function runAiChatAssistantTurn(input: {
   try {
     if (response) stopKeepalive = startAiChatSseKeepalive(response)
     if (input.emitUserMessage !== false) {
-      emit('user', {
+      await emit('user', {
         conversation: serializeAiChatConversation(conversation),
         message: serializeAiChatMessage(userMessage),
       })
@@ -382,8 +384,15 @@ export async function runAiChatAssistantTurn(input: {
           for (const source of sources) {
             knowledgeCitations.set(`${source.documentId}:${source.chunkId}`, source)
           }
-          void emit('agent_citations', {
-            citations: [...knowledgeCitations.values()],
+          void Promise.resolve(
+            emit('agent_citations', {
+              citations: [...knowledgeCitations.values()],
+            })
+          ).catch((error) => {
+            logger.warn(
+              { err: error, conversationId: conversation.id, agentRunId },
+              'AI citation event could not be emitted'
+            )
           })
         },
         onCredentialDisclosure: (credential) => emit('credential_disclosure', { credential }),
@@ -638,6 +647,7 @@ export async function runAiChatAssistantTurn(input: {
         knowledgeCitations.clear()
         runtimeDetails.splice(0)
         pendingModelText.clear()
+        pendingModelTextTimings.clear()
         toolActivity = false
         pendingConfirmation = false
         await emit('assistant_segment_start', {})
@@ -915,7 +925,6 @@ export async function runAiChatAssistantTurn(input: {
       'AI chat stream failed'
     )
     const message = getSafeAiErrorMessage(error)
-    const hasPartialAssistantContent = Boolean(assistantContent.trim())
     // Preserve a useful partial response (for example, a confirmation
     // proposal) when a parallel stream fails during finalization. The SSE
     // error event still terminates the request, but the persisted message
@@ -926,46 +935,6 @@ export async function runAiChatAssistantTurn(input: {
     const failedAssistantMessage = await persistAssistantMessage()
     if (!failedAssistantMessage) {
       throw error
-    }
-    if (hasPartialAssistantContent) {
-      let confirmations: Awaited<ReturnType<typeof attachAgentRunConfirmations>> = []
-      if (agentRunId) {
-        try {
-          confirmations = await attachAgentRunConfirmations({
-            conversationId: conversation.id,
-            userId,
-            agentRunId,
-            assistantMessageId: failedAssistantMessage.id,
-          })
-          attachedConfirmations.push(
-            ...confirmations.map((confirmation) => ({
-              ...confirmation,
-              messageId: failedAssistantMessage.id,
-            }))
-          )
-        } catch (attachmentError) {
-          logger.error(
-            { err: attachmentError, conversationId: conversation.id, agentRunId },
-            'AI recovered confirmation attachment failed'
-          )
-        }
-      }
-      await emit('done', {
-        conversation: serializeAiChatConversation(conversation),
-        message: serializeAiChatMessage(failedAssistantMessage),
-        confirmations: attachedConfirmations,
-      })
-      if (!shouldPreserveInterruptedRun(error)) {
-        try {
-          await resetAiConversationState({ conversationId: conversation.id, userId })
-        } catch (stateError) {
-          logger.error(
-            { err: stateError, conversationId: conversation.id, agentRunId },
-            'AI interrupted-run cleanup failed'
-          )
-        }
-      }
-      return failedAssistantMessage
     }
     if (agentRunId && input.ctx) {
       // Confirmation cleanup must not prevent the streamed assistant text
@@ -979,7 +948,14 @@ export async function runAiChatAssistantTurn(input: {
       })
     }
     if (!shouldPreserveInterruptedRun(error)) {
-      await resetAiConversationState({ conversationId: conversation.id, userId })
+      try {
+        await resetAiConversationState({ conversationId: conversation.id, userId })
+      } catch (stateError) {
+        logger.error(
+          { err: stateError, conversationId: conversation.id, agentRunId },
+          'AI interrupted-run cleanup failed'
+        )
+      }
     }
     await emit('error', {
       message,

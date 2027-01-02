@@ -8,9 +8,12 @@ import encryption from '@adonisjs/core/services/encryption'
 import type AiAutomation from '#models/ai_automation'
 import type { AiAutomationWebhookType } from '#models/ai_automation'
 import type AiAutomationRun from '#models/ai_automation_run'
+import { assertOutboundUrlAllowed } from '#security/outbound_url_guard'
 
 const DEFAULT_WEBHOOK_MAX_ATTEMPTS = 3
 const DEFAULT_WEBHOOK_BASE_DELAY_MS = 500
+const DEFAULT_WEBHOOK_REQUEST_TIMEOUT_MS = 10_000
+const DEFAULT_WEBHOOK_JITTER_RATIO = 0.2
 
 export class WebhookHttpError extends Error {
   constructor(
@@ -40,11 +43,15 @@ export async function executeWebhookWithRetry<T>(
   options: {
     maxAttempts?: number
     baseDelayMs?: number
+    jitterRatio?: number
+    random?: () => number
     sleep?: (ms: number) => Promise<void>
   } = {}
 ): Promise<{ result: T; attempts: number }> {
   const maxAttempts = Math.max(1, options.maxAttempts ?? DEFAULT_WEBHOOK_MAX_ATTEMPTS)
   const baseDelayMs = Math.max(0, options.baseDelayMs ?? DEFAULT_WEBHOOK_BASE_DELAY_MS)
+  const jitterRatio = Math.max(0, Math.min(1, options.jitterRatio ?? DEFAULT_WEBHOOK_JITTER_RATIO))
+  const random = options.random ?? Math.random
   const sleep = options.sleep ?? ((ms: number) => delay(ms))
 
   let lastError: unknown
@@ -59,7 +66,9 @@ export async function executeWebhookWithRetry<T>(
           error instanceof Error ? Object.assign(error, { attempts: attempt }) : error
         throw enriched
       }
-      await sleep(baseDelayMs * 2 ** (attempt - 1))
+      const rawDelay = baseDelayMs * 2 ** (attempt - 1)
+      const jitterMultiplier = 1 + (random() * 2 - 1) * jitterRatio
+      await sleep(Math.max(0, Math.round(rawDelay * jitterMultiplier)))
     }
   }
   throw lastError
@@ -122,8 +131,11 @@ async function postWebhook(
   webhookType: AiAutomationWebhookType,
   signingSecret?: string | null
 ) {
-  const url = new URL(urlValue)
-  const hostname = url.hostname.replace(/^\[|\]$/g, '')
+  const { url, hostname, addresses } = await assertOutboundUrlAllowed(urlValue, {
+    requireHttps: true,
+    rejectHash: true,
+  })
+  const pinnedAddress = addresses[0]!
   const pathname = `${url.pathname}${url.search}`
   const timestamp = String(Math.floor(Date.now() / 1000))
   const headers: Record<string, string | number> = {
@@ -141,6 +153,14 @@ async function postWebhook(
   }
 
   await new Promise<void>((resolve, reject) => {
+    let settled = false
+    const finish = (err?: Error) => {
+      if (settled) return
+      settled = true
+      clearTimeout(deadlineTimer)
+      if (err) reject(err)
+      else resolve()
+    }
     const request = httpsRequest(
       {
         protocol: 'https:',
@@ -150,6 +170,13 @@ async function postWebhook(
         path: pathname,
         method: 'POST',
         headers,
+        lookup: (_host, lookupOptions, callback) => {
+          if (typeof lookupOptions === 'object' && lookupOptions !== null && lookupOptions.all) {
+            callback(null, addresses)
+            return
+          }
+          callback(null, pinnedAddress.address, pinnedAddress.family)
+        },
       },
       (response) => {
         let responseBytes = 0
@@ -161,7 +188,7 @@ async function postWebhook(
         })
         response.on('end', () => {
           if (!response.statusCode || response.statusCode < 200 || response.statusCode >= 300) {
-            reject(
+            finish(
               response.statusCode
                 ? new WebhookHttpError(response.statusCode)
                 : new Error('Webhook returned HTTP unknown')
@@ -173,7 +200,7 @@ async function postWebhook(
             try {
               responseResult = JSON.parse(Buffer.concat(responseChunks).toString('utf8'))
             } catch {
-              reject(new Error('企业微信返回了无效响应'))
+              finish(new Error('企业微信返回了无效响应'))
               return
             }
             if (
@@ -181,22 +208,30 @@ async function postWebhook(
               typeof responseResult !== 'object' ||
               !('errcode' in responseResult)
             ) {
-              reject(new Error('企业微信返回了无效响应'))
+              finish(new Error('企业微信返回了无效响应'))
               return
             }
             const result = responseResult as { errcode: unknown; errmsg?: unknown }
             if (result.errcode !== 0) {
               const message = typeof result.errmsg === 'string' ? `：${result.errmsg}` : ''
-              reject(new Error(`企业微信返回错误 ${String(result.errcode ?? 'unknown')}${message}`))
+              finish(new Error(`企业微信返回错误 ${String(result.errcode ?? 'unknown')}${message}`))
               return
             }
           }
-          resolve()
+          finish()
         })
       }
     )
-    request.setTimeout(10_000, () => request.destroy(new Error('Webhook request timed out')))
-    request.once('error', reject)
+    const deadlineTimer = setTimeout(
+      () => request.destroy(new Error('Webhook request timed out')),
+      DEFAULT_WEBHOOK_REQUEST_TIMEOUT_MS
+    )
+    request.setTimeout(DEFAULT_WEBHOOK_REQUEST_TIMEOUT_MS, () =>
+      request.destroy(new Error('Webhook request timed out'))
+    )
+    request.once('error', (error) =>
+      finish(error instanceof Error ? error : new Error(String(error)))
+    )
     request.end(body)
   })
 }
@@ -228,7 +263,12 @@ export async function deliverAiAutomationRun(input: {
       try {
         signingSecret = encryption.decrypt<string>(input.automation.encryptedWebhookSecret)
       } catch {
-        // Keep delivery failures independent from the AI run result.
+        results.webhook = { status: 'failed', error: 'Webhook 签名密钥无法解密，请重新配置' }
+        return results
+      }
+      if (!signingSecret) {
+        results.webhook = { status: 'failed', error: 'Webhook 签名密钥无法解密，请重新配置' }
+        return results
       }
     }
     try {

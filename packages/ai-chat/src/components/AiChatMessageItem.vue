@@ -21,6 +21,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { generateAiChatSpeech, getAiChatMessageImage } from '../api'
 import { hasAiChatAssistantFailure, hasAiChatMessageContent } from '../conversation-state'
+import { stripAiChatActionMarkers } from '../markdown'
 import { getAiChatSpeechText } from '../speech-text'
 import type { DisplayAiChatMessage } from '../types'
 
@@ -86,7 +87,15 @@ watch(
       onCleanup(() => URL.revokeObjectURL(objectUrl))
       return
     }
-    if (!props.message.image || !conversationId || !Number.isSafeInteger(Number(messageId))) return
+    const numericMessageId = Number(messageId)
+    if (
+      !props.message.image ||
+      !conversationId ||
+      !Number.isSafeInteger(numericMessageId) ||
+      numericMessageId <= 0
+    ) {
+      return
+    }
 
     const controller = new AbortController()
     let objectUrl: string | undefined
@@ -99,9 +108,10 @@ watch(
       const image = await getAiChatMessageImage(
         auth.token,
         conversationId,
-        Number(messageId),
+        numericMessageId,
         controller.signal
       )
+      if (controller.signal.aborted) return
       objectUrl = URL.createObjectURL(image)
       imageSource.value = objectUrl
     } catch {
@@ -110,8 +120,6 @@ watch(
   },
   { immediate: true }
 )
-
-const actionMarker = /\[\[action:([A-Za-z0-9_-]+)\]\]/g
 
 const isWelcomeMessage = computed(() => props.message.id === 'welcome')
 
@@ -131,7 +139,7 @@ function isMessageInProgress(message: AiChatMessageItemData) {
 }
 
 function getMessageContent(message: AiChatMessageItemData) {
-  const content = message.content.replace(actionMarker, '').trim()
+  const content = stripAiChatActionMarkers(message.content)
   if (content || !hasAiChatAssistantFailure(message)) return content
   if (isMessageInProgress(message)) return ''
   return t('ai_chat.message_content_fallback')
@@ -223,11 +231,13 @@ function canRetryMessage(message: AiChatMessageItemData) {
   const messages = props.allMessages ?? [message]
   const latestAssistantMessage = [...messages].reverse().find((item) => item.role === 'assistant')
 
+  const numericId = Number(message.id)
   return (
     props.showMessageActions &&
     message.role === 'assistant' &&
     message.id === latestAssistantMessage?.id &&
-    (Number.isSafeInteger(Number(message.id)) || message.status === 'interrupted') &&
+    Number.isSafeInteger(numericId) &&
+    numericId > 0 &&
     message.id !== props.streamingMessageId &&
     message.id !== 'welcome'
   )
@@ -364,12 +374,26 @@ function canRetryMessage(message: AiChatMessageItemData) {
       </Dialog>
       <AiChatMessageTimeline :message="message" :current-time="currentTime" />
       <TraceCollapsible
-        v-if="showMessageActions && message.id !== 'welcome' && getMessageContent(message)"
+        v-if="
+          showMessageActions &&
+          message.id !== 'welcome' &&
+          (getMessageContent(message) ||
+            (message.role === 'assistant' && message.citations?.length))
+        "
         class="mt-1"
       >
         <div
-          class="relative z-10 flex h-8 items-center gap-1 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100"
-          :class="message.role === 'user' ? 'justify-end' : 'justify-start'"
+          class="ai-chat-message-actions relative z-10 flex h-8 items-center gap-1 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100"
+          :class="[
+            message.role === 'user' ? 'justify-end' : 'justify-start',
+            {
+              'opacity-100':
+                Boolean(speechAudioUrl || speechLoading) ||
+                (message.role === 'assistant' &&
+                  Boolean(message.citations?.length) &&
+                  !getMessageContent(message)),
+            },
+          ]"
         >
           <template v-if="message.role === 'assistant' && message.citations?.length">
             <CollapsibleTrigger as-child>
@@ -415,6 +439,7 @@ function canRetryMessage(message: AiChatMessageItemData) {
             :aria-label="t('ai_chat.speech.player_label')"
           />
           <Button
+            v-if="getMessageContent(message)"
             type="button"
             variant="ghost"
             size="icon-sm"

@@ -2,6 +2,7 @@ import { openAsBlob } from 'node:fs'
 
 import logger from '@adonisjs/core/services/logger'
 
+import { assertOutboundUrlAllowed } from '#security/outbound_url_guard'
 import { readAsrConfiguration, readTtsConfiguration } from '#services/llm_configuration_service'
 
 export class AiSpeechConfigurationError extends Error {
@@ -36,6 +37,7 @@ async function speechRequest(
   parent?: AbortSignal
 ) {
   const started = performance.now()
+  await assertOutboundUrlAllowed(url, { allowHttp: true, allowPrivate: true })
   const timeout = AbortSignal.timeout(service === 'tts' ? 300000 : 120000)
   const signal = parent ? AbortSignal.any([parent, timeout]) : timeout
   let status: number | undefined
@@ -168,8 +170,7 @@ export async function synthesizeAiChatSpeech(text: string, signal?: AbortSignal)
     )
   }
   const audio = tts.referenceAudio
-  if (tts.cloning && (!audio || !tts.referenceText || !tts.referenceAudioExtension))
-    throw new AiSpeechConfigurationError()
+  if (tts.cloning && (!audio || !tts.referenceText)) throw new AiSpeechConfigurationError()
   return speechRequest(
     'tts',
     tts.baseURL.replace(/\/+$/, '') + '/audio/speech',

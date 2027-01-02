@@ -1,7 +1,17 @@
+import { mkdir, rm, truncate, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
 import { test } from '@japa/runner'
 
+import {
+  createAiAgentMcpSavedOutputTool,
+  MAX_SAVED_OUTPUT_READ_BYTES,
+} from '#ai/agent/mcp/mcp_protocol_tools'
+import { redactMcpCallResult } from '#ai/agent/mcp/mcp_result_content'
+import { getPiAgentPath } from '#ai/agent/pi/paths'
 import { assertAiAgentMcpConfiguration } from '#services/ai_agent_mcp_configuration_service'
 import {
+  createConfiguredMcpAgentTools,
   normalizeAiAgentMcpTool,
   resolveAiAgentMcpToolExecutionMode,
   toAiAgentMcpLlmContent,
@@ -99,5 +109,82 @@ test.group('AI agent MCP tool support', () => {
       })
     }
     assert.notInclude(serialized, 'secret-value')
+  })
+
+  test('preserves raw base64 payloads without regex-scanning them while redacting metadata', ({
+    assert,
+  }) => {
+    const fakeBase64 = 'token=not_a_real_secret_just_binary_payload'
+    const redacted = redactMcpCallResult({
+      content: [
+        { type: 'image', data: fakeBase64, mimeType: 'image/png' },
+        {
+          type: 'resource',
+          resource: {
+            uri: 'https://example.com/file?token=secret-uri',
+            blob: fakeBase64,
+            mimeType: 'application/octet-stream',
+          },
+        },
+        { type: 'text', text: 'apiKey=should-be-redacted' },
+      ],
+      structuredContent: { secret: 'hide-me' },
+    })
+    assert.equal((redacted.content[0] as { data: string }).data, fakeBase64)
+    assert.equal(
+      (redacted.content[1] as { resource: { blob: string; uri: string } }).resource.blob,
+      fakeBase64
+    )
+    assert.notInclude(
+      (redacted.content[1] as { resource: { uri: string } }).resource.uri,
+      'secret-uri'
+    )
+    assert.notInclude((redacted.content[2] as { text: string }).text, 'should-be-redacted')
+    assert.deepEqual(redacted.structuredContent, { secret: '[redacted]' })
+  })
+
+  test('isolates failing MCP servers instead of throwing during tool loading', async ({
+    assert,
+  }) => {
+    const tools = await createConfiguredMcpAgentTools(
+      [
+        {
+          id: 'broken-server',
+          name: 'broken',
+          enabled: true,
+          updatedAt: new Date().toISOString(),
+          transport: 'stdio',
+          command: 'nonexistent-mcp-binary-for-unit-test',
+          args: [],
+        },
+      ],
+      {
+        userId: 1,
+        conversationId: 999_999_991,
+        agentRunId: 'test-run',
+      }
+    )
+    // Only the saved output helper tool should be returned; broken server must not throw.
+    assert.isTrue(tools.some((tool) => tool.name.includes('read_saved_output')))
+  })
+
+  test('rejects oversized saved MCP output files', async ({ assert, cleanup }) => {
+    const conversationId = 999_999_992
+    const dir = getPiAgentPath('mcp', 'outputs', String(conversationId))
+    await mkdir(dir, { recursive: true })
+    cleanup(() => rm(dir, { recursive: true, force: true }))
+    const outputUuid = '11111111-1111-4111-8111-111111111111'
+    const filePath = join(dir, `${outputUuid}.txt`)
+    await writeFile(filePath, '')
+    await truncate(filePath, MAX_SAVED_OUTPUT_READ_BYTES + 1)
+
+    const tool = createAiAgentMcpSavedOutputTool({
+      userId: 1,
+      conversationId,
+      agentRunId: 'test-run',
+    })
+    const result = await tool.execute('call-1', { outputId: `mcp-output://${outputUuid}.txt` })
+    assert.equal((result.details as { kind?: string }).kind, 'action_error')
+    assert.include((result.content[0] as { text: string }).text, '读取上限')
   })
 })

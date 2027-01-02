@@ -8,7 +8,7 @@ export function useAiChatMessageSelection(messages: ComputedRef<DisplayAiChatMes
   const selectedKeys = ref(new Set<string>())
 
   function getMessageKey(message: DisplayAiChatMessage, index: number) {
-    return `${message.id ?? 'message'}-${index}`
+    return message.id != null ? `id:${String(message.id)}` : `index:${index}`
   }
 
   const selectableCount = computed(

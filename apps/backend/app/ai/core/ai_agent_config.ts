@@ -26,5 +26,7 @@ export function getAiAgentSummarizationOptions() {
 }
 
 export function getAiRequestTimeout() {
-  return 5 * 60 * 1_000
+  // Matches LLM_REQUEST_TIMEOUT_MS in #services/llm_configuration_service without
+  // pulling database/encryption service dependencies into config/validator modules.
+  return 180_000
 }

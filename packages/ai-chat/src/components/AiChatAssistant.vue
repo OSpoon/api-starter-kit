@@ -33,6 +33,7 @@ import type {
 import { useAiChatMessageSelection } from '../composables/useAiChatMessageSelection'
 import { useAiChatResize } from '../composables/useAiChatResize'
 import { useAiChatShareImage } from '../composables/useAiChatShareImage'
+import { stripAiChatActionMarkers } from '../markdown'
 import { getAiChatMessageImageDataUrl } from '../message-image'
 import type { DisplayAiChatMessage } from '../types'
 
@@ -274,12 +275,17 @@ async function generateSelectedMessagesImage() {
   if (selectedMessages.value.length === 0 || isGeneratingImage.value) return
 
   try {
-    shareImageMessages.value = await Promise.all(
-      selectedMessages.value.map(async (message) => ({
-        ...message,
-        imageDataUrl: await getAiChatMessageImageDataUrl(message, auth.token),
-      }))
+    const imageResults = await Promise.allSettled(
+      selectedMessages.value.map((message) => getAiChatMessageImageDataUrl(message, auth.token))
     )
+    shareImageMessages.value = selectedMessages.value.map((message, index) => {
+      const imageResult = imageResults[index]
+      return {
+        ...message,
+        content: stripAiChatActionMarkers(message.content),
+        imageDataUrl: imageResult?.status === 'fulfilled' ? imageResult.value : undefined,
+      }
+    })
     if (await generateShareImage(() => shareImageRef.value)) cancelMessageSelection()
   } catch {
     toast.error(t('ai_chat.share_image_failed'))
@@ -316,11 +322,13 @@ function selectConversation(id: string | number) {
 }
 
 watch(
-  () => displayMessages.value,
+  () =>
+    isSelectingMessages.value
+      ? displayMessages.value.map((message, index) => getMessageKey(message, index)).join('|')
+      : '',
   () => {
-    pruneSelectedMessages()
-  },
-  { deep: true }
+    if (isSelectingMessages.value) pruneSelectedMessages()
+  }
 )
 </script>
 
@@ -339,7 +347,7 @@ watch(
         'flex flex-col overflow-hidden border bg-card text-card-foreground',
         isStandalone
           ? 'relative size-full max-w-none rounded-none border-0 shadow-none'
-          : 'pointer-events-auto absolute right-4 bottom-4 max-w-[calc(100vw-32px)] animate-in rounded-lg shadow-lg slide-in-from-bottom-5 fade-in',
+          : 'pointer-events-auto absolute right-4 bottom-4 max-h-[calc(100dvh-32px)] max-w-[calc(100vw-32px)] animate-in rounded-lg shadow-lg slide-in-from-bottom-5 fade-in',
       ]"
       :style="panelStyle"
     >

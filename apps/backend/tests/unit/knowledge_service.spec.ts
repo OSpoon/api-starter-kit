@@ -4,6 +4,8 @@ import { buildKnowledgeSearchAuditMetadata } from '#services/knowledge_audit'
 import {
   buildKnowledgeCatalogText,
   extractKnowledgeSearchTerms,
+  MAX_KNOWLEDGE_CATALOG_LIMIT,
+  MAX_KNOWLEDGE_SEARCH_LIMIT,
   splitKnowledgeContent,
 } from '#services/knowledge_service'
 
@@ -37,8 +39,17 @@ test.group('knowledge service', () => {
     )
   })
 
-  test('extracts multilingual terms without a hard-coded stop-word policy', ({ assert }) => {
+  test('extracts multilingual terms with explicit locale and basic stopword filtering', ({
+    assert,
+  }) => {
     assert.deepEqual(extractKnowledgeSearchTerms('如何启动项目？'), ['如何', '启动', '项目'])
+    assert.deepEqual(extractKnowledgeSearchTerms('the deploy and restart for backend'), [
+      'deploy',
+      'restart',
+      'backend',
+    ])
+    assert.equal(MAX_KNOWLEDGE_SEARCH_LIMIT, 20)
+    assert.equal(MAX_KNOWLEDGE_CATALOG_LIMIT, 50)
   })
 
   test('splits document text into overlapping chunks', async ({ assert }) => {

@@ -1,10 +1,11 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import logger from '@adonisjs/core/services/logger'
 import * as Lark from '@larksuiteoapi/node-sdk'
 
+import { asPlainRecord, readAudioTranscript } from '#channels/channel_adapter_helpers'
 import type {
   ChannelAdapter,
   ChannelCardActionEvent,
@@ -91,8 +92,6 @@ function parsePostContent(content: string) {
   return { text: textParts.join('\n'), imageKeys, hasImage, imageCount }
 }
 
-import { asPlainRecord, readAudioTranscript } from '#channels/channel_adapter_helpers'
-
 function hasMissingCardKitPermission(error: unknown) {
   const source = asPlainRecord(error)
   const response = asPlainRecord(source?.response)
@@ -148,7 +147,24 @@ export function getSafeFeishuErrorDetails(error: unknown) {
   }
 }
 
+const MAX_FEISHU_AUDIO_BYTES = 20 * 1024 * 1024
+const AUDIO_EXT_BY_MIME: Record<string, string> = {
+  'audio/ogg': 'ogg',
+  'audio/opus': 'ogg',
+  'audio/webm': 'webm',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/flac': 'flac',
+}
+
 export class FeishuBotAdapter implements ChannelAdapter {
+  private static readonly MAX_HANDLED_MESSAGE_IDS = 10_000
+  private static readonly HANDLED_MESSAGE_TTL_MS = 10 * 60 * 1000
+
   readonly channel = 'feishu' as const
   readonly identityScopeId: string
   private readonly log = logger.child({ channel: this.channel })
@@ -470,11 +486,18 @@ export class FeishuBotAdapter implements ChannelAdapter {
         },
       })
     } catch (error) {
-      if (!hasMissingCardKitPermission(error)) throw error
-      this.log.warn(
-        { errorDetails: getSafeFeishuErrorDetails(error), messageId: message.messageId },
-        'Feishu CardKit permission unavailable; falling back to ordinary messages'
-      )
+      if (hasMissingCardKitPermission(error)) {
+        this.log.warn(
+          { errorDetails: getSafeFeishuErrorDetails(error), messageId: message.messageId },
+          'Feishu CardKit permission unavailable; falling back to ordinary messages'
+        )
+      } else {
+        this.logError(error, {
+          operation: 'create_streaming_card',
+          messageId: message.messageId,
+          conversationKey: message.conversationKey,
+        })
+      }
       await this.send(target, { kind: 'text', content: '正在输入……' })
       await this.sendReply(message, target, await this.options.onMessage(message))
       return
@@ -576,12 +599,37 @@ export class FeishuBotAdapter implements ChannelAdapter {
       params: { type: 'audio' },
       path: { message_id: messageId, file_key: fileKey },
     })
+    const headers = asPlainRecord(resource.headers)
+    const contentType =
+      typeof headers?.['content-type'] === 'string'
+        ? headers['content-type'].split(';')[0]?.trim().toLowerCase()
+        : undefined
+    const fileNameFromMeta =
+      typeof content.file_name === 'string' ? content.file_name.trim().toLowerCase() : ''
+    const extFromName = fileNameFromMeta.includes('.') ? fileNameFromMeta.split('.').pop() : ''
+    const allowedExts = new Set(['ogg', 'webm', 'wav', 'mp3', 'm4a', 'mp4', 'flac', 'mpeg', 'mpga'])
+    const extension =
+      (contentType && AUDIO_EXT_BY_MIME[contentType]) ||
+      (extFromName && allowedExts.has(extFromName) ? extFromName : 'ogg')
     const directory = await mkdtemp(join(tmpdir(), 'api-starter-feishu-audio-'))
-    const fileName = 'feishu-audio.ogg'
+    const fileName = `feishu-audio.${extension}`
     const filePath = join(directory, fileName)
     try {
-      await resource.writeFile(filePath)
-      return await transcribeAudio(filePath, fileName, getAudioMimeType(fileName))
+      const stream = resource.getReadableStream()
+      const chunks: Buffer[] = []
+      let size = 0
+      for await (const chunk of stream) {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+        size += buffer.byteLength
+        if (size > MAX_FEISHU_AUDIO_BYTES) {
+          throw new Error('Feishu audio exceeds 20 MB limit')
+        }
+        chunks.push(buffer)
+      }
+      await writeFile(filePath, Buffer.concat(chunks, size))
+      const mimeType =
+        contentType && AUDIO_EXT_BY_MIME[contentType] ? contentType : getAudioMimeType(fileName)
+      return await transcribeAudio(filePath, fileName, mimeType)
     } finally {
       await rm(directory, { recursive: true, force: true })
     }
@@ -684,10 +732,16 @@ export class FeishuBotAdapter implements ChannelAdapter {
   private markMessageHandled(messageId: string) {
     const now = Date.now()
     for (const [id, expiresAt] of this.handledMessageIds) {
-      if (expiresAt <= now) this.handledMessageIds.delete(id)
+      if (expiresAt > now) break
+      this.handledMessageIds.delete(id)
     }
     if (this.handledMessageIds.has(messageId)) return false
-    this.handledMessageIds.set(messageId, now + 10 * 60 * 1000)
+    while (this.handledMessageIds.size >= FeishuBotAdapter.MAX_HANDLED_MESSAGE_IDS) {
+      const oldestId = this.handledMessageIds.keys().next().value
+      if (oldestId === undefined) break
+      this.handledMessageIds.delete(oldestId)
+    }
+    this.handledMessageIds.set(messageId, now + FeishuBotAdapter.HANDLED_MESSAGE_TTL_MS)
     return true
   }
 

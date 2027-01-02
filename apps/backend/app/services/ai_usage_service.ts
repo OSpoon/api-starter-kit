@@ -90,8 +90,8 @@ function numberValue(value: string | number | null | undefined) {
 }
 
 export async function getAiUsageOverview(): Promise<AiUsageOverview> {
-  const periodStart = DateTime.now().startOf('month')
-  const periodEnd = DateTime.now()
+  const periodStart = DateTime.utc().startOf('month')
+  const periodEnd = DateTime.utc()
   const row = (await db
     .from('ai_usage_events')
     .where('created_at', '>=', periodStart.toJSDate())
@@ -130,8 +130,8 @@ export async function getAiUsageOverview(): Promise<AiUsageOverview> {
 }
 
 export async function getAiUsageSummary(userId: number, apiKeyId?: number) {
-  const periodStart = DateTime.now().startOf('month')
-  const periodEnd = DateTime.now()
+  const periodStart = DateTime.utc().startOf('month')
+  const periodEnd = DateTime.utc()
   const scope = (query: ReturnType<typeof db.from>) => {
     const scoped = query
       .where('user_id', userId)

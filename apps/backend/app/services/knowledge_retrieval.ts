@@ -1,5 +1,7 @@
+import logger from '@adonisjs/core/services/logger'
 import { z } from 'zod'
 
+import { assertOutboundUrlAllowed, validateOutboundUrl } from '#security/outbound_url_guard'
 import type { KnowledgeProviderSearchResult } from '#services/knowledge_provider'
 
 const DEFAULT_RRF_K = 60
@@ -13,6 +15,20 @@ const rerankResponseSchema = z.object({
     })
   ),
 })
+
+/**
+ * Validates rerank endpoint URL against basic SSRF vectors.
+ * Blocks non-http(s) schemes, embedded credentials, and cloud metadata / link-local hosts.
+ * Localhost loopback (127.0.0.1 / localhost) remains allowed so local Ollama/vLLM rerankers work in dev/self-hosted setups.
+ */
+export function isAllowedRerankUrl(rawUrl: string): boolean {
+  try {
+    validateOutboundUrl(rawUrl, { allowHttp: true, allowPrivate: true })
+    return true
+  } catch {
+    return false
+  }
+}
 
 /**
  * Fuse vector-ranked and lexical-ranked knowledge candidates with Reciprocal Rank Fusion (RRF).
@@ -64,13 +80,25 @@ export async function rerankKnowledgeCandidates(input: {
   const config = input.config ?? null
   if (!config?.url) return input.candidates.slice(0, input.topN)
 
+  if (!isAllowedRerankUrl(config.url)) {
+    logger.warn(
+      { model: config.model },
+      'Blocked disallowed knowledge rerank URL; falling back to fused order'
+    )
+    return input.candidates.slice(0, input.topN)
+  }
+
   const fetchImpl = input.fetchImpl ?? fetch
   try {
+    if (!input.fetchImpl) {
+      await assertOutboundUrlAllowed(config.url, { allowHttp: true, allowPrivate: true })
+    }
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
     if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`
     const response = await fetchImpl(config.url, {
       method: 'POST',
       headers,
+      redirect: 'error',
       body: JSON.stringify({
         ...(config.model ? { model: config.model } : {}),
         query: input.query,
@@ -79,9 +107,21 @@ export async function rerankKnowledgeCandidates(input: {
       }),
       signal: AbortSignal.timeout(config.timeoutMs ?? DEFAULT_RERANK_TIMEOUT_MS),
     })
-    if (!response.ok) return input.candidates.slice(0, input.topN)
+    if (!response.ok) {
+      logger.warn(
+        { status: response.status, model: config.model },
+        'Knowledge rerank request failed; falling back to fused order'
+      )
+      return input.candidates.slice(0, input.topN)
+    }
     const parsed = rerankResponseSchema.safeParse(await response.json())
-    if (!parsed.success) return input.candidates.slice(0, input.topN)
+    if (!parsed.success) {
+      logger.warn(
+        { model: config.model },
+        'Knowledge rerank response schema invalid; falling back to fused order'
+      )
+      return input.candidates.slice(0, input.topN)
+    }
 
     const ranked: KnowledgeProviderSearchResult[] = []
     const seen = new Set<number>()
@@ -98,7 +138,11 @@ export async function rerankKnowledgeCandidates(input: {
       if (!seen.has(candidate.chunkId)) ranked.push(candidate)
     }
     return ranked.slice(0, input.topN)
-  } catch {
+  } catch (error) {
+    logger.warn(
+      { errorName: error instanceof Error ? error.name : 'UnknownError', model: config.model },
+      'Knowledge rerank request threw; falling back to fused order'
+    )
     return input.candidates.slice(0, input.topN)
   }
 }

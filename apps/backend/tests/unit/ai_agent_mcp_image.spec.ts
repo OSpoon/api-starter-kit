@@ -61,7 +61,7 @@ test.group('MCP local image preview', () => {
     assert.include(JSON.stringify(result), '![Chart](attachment:image)')
   })
 
-  test('rejects directory traversal, symlink escape, missing roots, and remote paths', async ({
+  test('rejects directory traversal, symlink escape, missing roots, and remote paths without attaching', async ({
     assert,
     cleanup,
   }) => {
@@ -85,8 +85,7 @@ test.group('MCP local image preview', () => {
         }
       )
       assert.equal(calls, 0)
-      assert.include(JSON.stringify(result), 'could not be saved')
-      assert.notInclude(JSON.stringify(result), target)
+      assert.deepEqual(result.content, [{ type: 'text', text: target }])
     }
   })
 
@@ -107,7 +106,7 @@ test.group('MCP local image preview', () => {
       }
     )
     assert.equal(calls, 0)
-    assert.include(JSON.stringify(result), 'could not be saved')
+    assert.deepEqual(result.content, [{ type: 'text', text: pipePath }])
 
     const controller = new AbortController()
     controller.abort()
@@ -130,7 +129,7 @@ test.group('MCP local image preview', () => {
     assert.equal((rejected as Error).name, 'AbortError')
   })
 
-  test('bounds file reads and rejects non-images without failing the tool result', async ({
+  test('bounds file reads and rejects non-images while preserving original text blocks', async ({
     assert,
     cleanup,
   }) => {
@@ -149,7 +148,7 @@ test.group('MCP local image preview', () => {
       )
       assert.equal(calls, 0)
       assert.isUndefined(result.isError)
-      assert.include(JSON.stringify(result), 'Continue answering')
+      assert.deepEqual(result.content, [{ type: 'text', text: path }])
     }
   })
 

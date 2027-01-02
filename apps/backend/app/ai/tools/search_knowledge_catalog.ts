@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { AiAgentToolContext } from '#ai/core/ai_agent_tool_context'
 import { type AiAgentToolSupport, createAiAgentTool } from '#ai/registry/ai_agent_tool_helpers'
 import { recordKnowledgeSearchAudit } from '#services/knowledge_audit'
-import { searchKnowledgeCatalog } from '#services/knowledge_service'
+import { MAX_KNOWLEDGE_CATALOG_LIMIT, searchKnowledgeCatalog } from '#services/knowledge_service'
 
 export function createSearchKnowledgeCatalogTool(
   input: AiAgentToolContext,
@@ -32,7 +32,12 @@ export function createSearchKnowledgeCatalogTool(
           publicOnly,
           durationMs: performance.now() - startedAt,
         })
-        input.knowledgeCatalogDocumentIds = new Set(sources.map((source) => source.documentId))
+        if (input.knowledgeCatalogDocumentIds) {
+          input.knowledgeCatalogDocumentIds.clear()
+          for (const source of sources) input.knowledgeCatalogDocumentIds.add(source.documentId)
+        } else {
+          input.knowledgeCatalogDocumentIds = new Set(sources.map((source) => source.documentId))
+        }
         return {
           sources: sources.map((source) => ({
             documentId: source.documentId,
@@ -64,7 +69,7 @@ export function createSearchKnowledgeCatalogTool(
         '查询项目文档、技术栈或操作指南时，用一个完整问题检索一次目录。仅返回元数据；有候选文档时直接将相关 documentId 交给 search_knowledge 获取正文。默认返回 12 条，请按需传入合理数量（如 5–20）。',
       schema: z.object({
         query: z.string().trim().min(1),
-        limit: z.number().int().positive().optional(),
+        limit: z.number().int().min(1).max(MAX_KNOWLEDGE_CATALOG_LIMIT).optional(),
       }),
       executionMode: 'sequential',
     }

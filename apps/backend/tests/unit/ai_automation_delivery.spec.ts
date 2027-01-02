@@ -1,3 +1,4 @@
+import encryption from '@adonisjs/core/services/encryption'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
 
@@ -5,6 +6,7 @@ import type AiAutomation from '#models/ai_automation'
 import type AiAutomationRun from '#models/ai_automation_run'
 import {
   createWebhookBody,
+  deliverAiAutomationRun,
   executeWebhookWithRetry,
   signWebhookPayload,
   WebhookHttpError,
@@ -80,11 +82,28 @@ test.group('AI automation webhook delivery', () => {
         if (calls < 3) throw new WebhookHttpError(502)
         return 'ok'
       },
-      { baseDelayMs: 10, sleep: async (ms) => void delays.push(ms) }
+      { baseDelayMs: 10, jitterRatio: 0, sleep: async (ms) => void delays.push(ms) }
     )
     assert.equal(outcome.result, 'ok')
     assert.equal(outcome.attempts, 3)
     assert.deepEqual(delays, [10, 20])
+
+    const jitteredDelays: number[] = []
+    let jitterCalls = 0
+    await executeWebhookWithRetry(
+      async () => {
+        jitterCalls += 1
+        if (jitterCalls < 3) throw new WebhookHttpError(503)
+        return 'ok'
+      },
+      {
+        baseDelayMs: 100,
+        jitterRatio: 0.2,
+        random: () => 1,
+        sleep: async (ms) => void jitteredDelays.push(ms),
+      }
+    )
+    assert.deepEqual(jitteredDelays, [120, 240])
 
     let clientErrorCalls = 0
     await assert.rejects(
@@ -99,5 +118,23 @@ test.group('AI automation webhook delivery', () => {
       /HTTP 400/
     )
     assert.equal(clientErrorCalls, 1)
+  })
+
+  test('fails delivery instead of sending unsigned webhook when secret fails to decrypt', async ({
+    assert,
+  }) => {
+    const results = await deliverAiAutomationRun({
+      automation: {
+        webhookType: 'generic',
+        encryptedWebhookUrl: encryption.encrypt('https://93.184.216.34/webhook'),
+        encryptedWebhookSecret: 'corrupted-ciphertext',
+      } as AiAutomation,
+      run: run as AiAutomationRun,
+      status: 'completed',
+      summary: 'done',
+    })
+
+    assert.equal(results.webhook?.status, 'failed')
+    assert.include(results.webhook?.error ?? '', '签名密钥无法解密')
   })
 })
