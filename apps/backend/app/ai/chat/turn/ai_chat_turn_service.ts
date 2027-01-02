@@ -15,13 +15,11 @@ import {
   streamAiAgentTurnEvents,
   writeAiChatSse,
 } from '#ai/chat/ai_chat_sse_adapter'
-import { resetAiConversationState } from '#ai/chat/ai_conversation_state'
 import { buildAiChatTurnContext } from '#ai/chat/turn/ai_chat_turn_context'
 import type { AiChatTurnEvent, AiChatTurnEventMap } from '#ai/chat/turn/ai_chat_turn_events'
 import {
   failUnattachedConfirmationsWithRetry,
   getSafeAiErrorMessage,
-  shouldPreserveInterruptedRun,
 } from '#ai/chat/turn/ai_chat_turn_recovery'
 import { attachAgentRunConfirmations } from '#ai/core/ai_agent_confirmation'
 import { isAiAgentReadTool, isAiAgentTerminalToolResult } from '#ai/core/ai_agent_tool_errors'
@@ -946,16 +944,6 @@ export async function runAiChatAssistantTurn(input: {
         agentRunId,
         ctx: input.ctx,
       })
-    }
-    if (!shouldPreserveInterruptedRun(error)) {
-      try {
-        await resetAiConversationState({ conversationId: conversation.id, userId })
-      } catch (stateError) {
-        logger.error(
-          { err: stateError, conversationId: conversation.id, agentRunId },
-          'AI interrupted-run cleanup failed'
-        )
-      }
     }
     await emit('error', {
       message,
