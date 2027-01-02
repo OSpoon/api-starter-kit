@@ -15,11 +15,7 @@ import {
   createManagedUser,
   updateManagedUser,
 } from '#services/access_control_mutations'
-import {
-  AI_INTEGRATION_USER_EMAIL,
-  CHANNEL_GUEST_USER_EMAIL,
-  isInternalUser,
-} from '#services/channel_guest_principal'
+import { AI_INTEGRATION_USER_EMAIL, isInternalUser } from '#services/channel_guest_principal'
 import { loadUserAccess } from '#services/user_access'
 import { clampLimit } from '#support/pagination'
 import UserTransformer from '#transformers/user_transformer'
@@ -90,7 +86,7 @@ export default class UsersController {
     const query = User.query()
       .orderBy('id')
       .preload('roles', (roles) => roles.preload('permissions'))
-      .whereNotIn('email', [CHANNEL_GUEST_USER_EMAIL, AI_INTEGRATION_USER_EMAIL])
+      .whereNot('email', AI_INTEGRATION_USER_EMAIL)
     if (filters.fullName) query.whereILike('full_name', `%${filters.fullName}%`)
     if (filters.email) query.whereILike('email', `%${filters.email}%`)
 

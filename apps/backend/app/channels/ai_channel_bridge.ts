@@ -34,13 +34,11 @@ import {
 } from '#services/ai_chat_image_service'
 import { createChannelBindingChallenge } from '#services/channel_binding_service'
 import {
-  createVisitorConversationKey,
   findChannelConversation,
   findOrCreateChannelConversation,
   startNewChannelConversation,
   updateChannelConversationTitle,
 } from '#services/channel_conversation_service'
-import { getChannelGuestUser } from '#services/channel_guest_principal'
 import { findActiveChannelIdentity } from '#services/channel_identity_service'
 
 function createChannelHttpContext(user: User, channel: NormalizedInboundMessage['channel']) {
@@ -155,51 +153,33 @@ export class AiChannelBridge implements ReloadableBotRuntime {
   ): Promise<OutboundMessage> {
     const log = logger.child({ channel: message.channel })
     let imageMimeType: string | undefined
-    const isVisitor = message.conversationType === 'group'
-    let user: User
-    let conversationKey = this.scopeConversationKey(message.conversationKey)
-    if (isVisitor) {
-      try {
-        user = await getChannelGuestUser()
-      } catch (error) {
-        log.error(
-          {
-            err: error,
-            messageId: message.messageId,
-            conversationKey: message.conversationKey,
-          },
-          'Channel visitor principal lookup failed'
-        )
-        return textReply('群聊访客模式尚未初始化，请联系管理员。')
-      }
-      conversationKey = createVisitorConversationKey({
-        externalConversationKey: this.scopeConversationKey(message.conversationKey),
-        externalUserId: message.externalUserId,
-      })
-    } else {
-      const identity = await findActiveChannelIdentity({
+    if (message.conversationType === 'group') {
+      return textReply('暂不支持群聊访客使用，请私聊机器人并绑定系统账号后使用。')
+    }
+
+    const conversationKey = this.scopeConversationKey(message.conversationKey)
+    const identity = await findActiveChannelIdentity({
+      channel: message.channel,
+      externalTenantId: message.externalTenantId,
+      externalUserId: message.externalUserId,
+    })
+    if (!identity) {
+      const challenge = await createChannelBindingChallenge({
         channel: message.channel,
         externalTenantId: message.externalTenantId,
         externalUserId: message.externalUserId,
       })
-      if (!identity) {
-        const challenge = await createChannelBindingChallenge({
-          channel: message.channel,
-          externalTenantId: message.externalTenantId,
-          externalUserId: message.externalUserId,
-        })
-        return textReply(
-          `当前账号尚未绑定系统用户。请登录管理后台，在“账号设置”中输入一次性绑定码：${challenge.code}（10分钟内有效）。`
-        )
-      }
-
-      const activeUser = await User.query()
-        .where('id', identity.userId)
-        .whereNull('disabled_at')
-        .first()
-      if (!activeUser) return textReply('当前系统账号不可用，请联系管理员。')
-      user = activeUser
+      return textReply(
+        `当前账号尚未绑定系统用户。请登录管理后台，在“账号设置”中输入一次性绑定码：${challenge.code}（10分钟内有效）。`
+      )
     }
+
+    const activeUser = await User.query()
+      .where('id', identity.userId)
+      .whereNull('disabled_at')
+      .first()
+    if (!activeUser) return textReply('当前系统账号不可用，请联系管理员。')
+    const user = activeUser
 
     if (message.imageData) {
       try {
@@ -280,7 +260,7 @@ export class AiChannelBridge implements ReloadableBotRuntime {
         userId: user.id,
         userMessage,
         regeneration: null,
-        capabilityMode: isVisitor ? 'knowledge-only' : 'channel',
+        capabilityMode: 'channel',
         signal: abortController.signal,
         ctx: createChannelHttpContext(user, message.channel),
         onEvent: async ({ event, data }) => {
@@ -417,30 +397,6 @@ export class AiChannelBridge implements ReloadableBotRuntime {
   }
 
   async handleTemplateCardEvent(input: ChannelCardActionEvent): Promise<OutboundMessage> {
-    let guestUser: User
-    try {
-      guestUser = await getChannelGuestUser()
-    } catch (error) {
-      logger.error(
-        { err: error, channel: input.channel, conversationKey: input.conversationKey },
-        'Channel guest principal lookup failed while resolving card action'
-      )
-      return textReply('确认操作暂时不可用，请稍后重试或联系管理员。')
-    }
-
-    const visitorConversation = await findChannelConversation({
-      channel: input.channel,
-      externalTenantId: input.externalTenantId,
-      externalConversationKey: createVisitorConversationKey({
-        externalConversationKey: this.scopeConversationKey(input.conversationKey),
-        externalUserId: input.externalUserId,
-      }),
-      userId: guestUser.id,
-    })
-    if (visitorConversation) {
-      return textReply('群聊访客模式不支持确认操作，请转到私聊并完成身份绑定。')
-    }
-
     let identity = await findActiveChannelIdentity({
       channel: input.channel,
       externalTenantId: input.externalTenantId,

@@ -45,7 +45,7 @@ import {
   getAiAgentToolSettings,
   updateAiAgentToolSettings,
 } from '#services/ai_agent_configuration_service'
-import { getChannelGuestUser } from '#services/channel_guest_principal'
+import { getAiIntegrationUser } from '#services/channel_guest_principal'
 import { getKnowledgeProvider, resetKnowledgeProviderForTests } from '#services/knowledge_provider'
 
 async function createConfirmation(user: User, existingConversation?: AiChatConversation) {
@@ -331,30 +331,30 @@ test.group('AI agent confirmations', (group) => {
     assert.notInclude(result.message.content, '查看运行详情')
   })
 
-  test('refuses legacy proposals to mutate the internal channel guest account', async ({
+  test('refuses legacy proposals to mutate the internal integration account', async ({
     assert,
   }) => {
     const superAdminRole = await Role.findByOrFail('code', 'super-admin')
     const admin = await User.create({
-      fullName: 'Channel guest action admin',
-      email: `channel-guest-action-${Date.now()}@example.com`,
+      fullName: 'Internal user action admin',
+      email: `internal-user-action-${Date.now()}@example.com`,
       password: generateInitialPassword(),
     })
     await admin.related('roles').sync([superAdminRole.id])
-    const guest = await getChannelGuestUser()
+    const internalUser = await getAiIntegrationUser()
     const conversation = await AiChatConversation.create({
       userId: admin.id,
-      title: 'Protect internal channel guest',
+      title: 'Protect internal integration user',
     })
     const changes = [
-      { action: 'reset_user_password', input: { email: guest.email } },
-      { action: 'disable_user', input: { email: guest.email } },
-      { action: 'enable_user', input: { email: guest.email } },
+      { action: 'reset_user_password', input: { email: internalUser.email } },
+      { action: 'disable_user', input: { email: internalUser.email } },
+      { action: 'enable_user', input: { email: internalUser.email } },
       {
         action: 'update_user',
-        input: { email: guest.email, fullName: guest.fullName, roleIds: [] },
+        input: { email: internalUser.email, fullName: internalUser.fullName, roleIds: [] },
       },
-      { action: 'delete_user', input: { email: guest.email } },
+      { action: 'delete_user', input: { email: internalUser.email } },
     ] as const
 
     for (const change of changes) {
@@ -374,22 +374,22 @@ test.group('AI agent confirmations', (group) => {
     assert.isNull(
       await AiAgentConfirmation.query().where('conversationId', conversation.id).first()
     )
-    assert.isNotNull(await User.find(guest.id))
+    assert.isNotNull(await User.find(internalUser.id))
   })
 
-  test('rechecks the channel guest restriction when an AI action is confirmed', async ({
+  test('rechecks the internal user restriction when an AI action is confirmed', async ({
     client,
     assert,
   }) => {
     const superAdminRole = await Role.findByOrFail('code', 'super-admin')
     const admin = await User.create({
-      fullName: 'Channel guest confirmation admin',
-      email: `channel-guest-confirm-${Date.now()}@example.com`,
+      fullName: 'Internal user confirmation admin',
+      email: `internal-user-confirm-${Date.now()}@example.com`,
       password: generateInitialPassword(),
     })
     await admin.related('roles').sync([superAdminRole.id])
     const token = await User.accessTokens.create(admin)
-    const guest = await getChannelGuestUser()
+    const internalUser = await getAiIntegrationUser()
     const conversation = await AiChatConversation.create({
       userId: admin.id,
       title: 'Revalidate protected user',
@@ -406,9 +406,9 @@ test.group('AI agent confirmations', (group) => {
       agentRunId: crypto.randomUUID(),
       action: 'delete_user',
       targetType: 'user',
-      targetId: String(guest.id),
-      targetSummary: { fullName: guest.fullName, email: guest.email },
-      payload: { userId: guest.id },
+      targetId: String(internalUser.id),
+      targetSummary: { fullName: internalUser.fullName, email: internalUser.email },
+      payload: { userId: internalUser.id },
       status: 'pending',
       expiresAt: DateTime.now().plus({ minutes: 5 }),
     })
@@ -420,7 +420,7 @@ test.group('AI agent confirmations', (group) => {
       .bearerToken(token.value!.release())
 
     response.assertStatus(409)
-    assert.isNotNull(await User.find(guest.id))
+    assert.isNotNull(await User.find(internalUser.id))
     const failedConfirmation = await AiAgentConfirmation.findOrFail(confirmation.id)
     assert.equal(failedConfirmation.status, 'failed')
   })
