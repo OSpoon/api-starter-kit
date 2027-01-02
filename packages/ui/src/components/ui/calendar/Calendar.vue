@@ -6,7 +6,7 @@ import { getLocalTimeZone, today } from '@internationalized/date'
 import { createReusableTemplate, reactiveOmit, useVModel } from '@vueuse/core'
 import { CalendarRoot, useDateFormatter, useForwardPropsEmits } from 'reka-ui'
 import { createYear, createYearRange, toDate } from 'reka-ui/date'
-import { computed, toRaw } from 'vue'
+import { computed, toRaw, watch } from 'vue'
 import { cn } from '../../../lib/utils'
 import { NativeSelect, NativeSelectOption } from '../native-select'
 import {
@@ -46,6 +46,12 @@ const placeholder = useVModel(props, 'placeholder', emits, {
 }) as Ref<DateValue>
 
 const formatter = useDateFormatter(props.locale ?? 'en')
+watch(
+  () => props.locale,
+  (next) => {
+    formatter.setLocale(next ?? 'en')
+  }
+)
 
 const yearRange = computed(() => {
   return (
@@ -142,12 +148,12 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
     data-slot="calendar"
     :class="cn('p-3', props.class)"
   >
-    <CalendarHeader class="pt-0">
-      <nav class="flex items-center gap-1 absolute top-0 inset-x-0 justify-between">
-        <CalendarPrevButton>
+    <CalendarHeader class="min-h-7 pt-0">
+      <nav class="flex items-center gap-1 absolute inset-0 justify-between pointer-events-none">
+        <CalendarPrevButton class="pointer-events-auto">
           <slot name="calendar-prev-icon" />
         </CalendarPrevButton>
-        <CalendarNextButton>
+        <CalendarNextButton class="pointer-events-auto">
           <slot name="calendar-next-icon" />
         </CalendarNextButton>
       </nav>

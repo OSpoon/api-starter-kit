@@ -93,7 +93,7 @@ function handleKeydown(event: KeyboardEvent) {
     maxlength="2"
     :class="
       cn(
-        'h-10 w-[48px] text-center font-mono text-base tabular-nums caret-transparent focus:bg-accent focus:text-accent-foreground [&::-webkit-inner-spin-button]:appearance-none',
+        'h-9 w-12 rounded-md px-0 text-center font-mono text-sm tabular-nums caret-transparent focus:bg-accent focus:text-accent-foreground [&::-webkit-inner-spin-button]:appearance-none',
         props.class
       )
     "
