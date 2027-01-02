@@ -1,3 +1,5 @@
+import { isSameOrigin } from '#security/outbound_url_guard'
+
 export type AiModelTaskTier = 'primary' | 'lightweight'
 
 export type AiModelCandidate = {
@@ -24,12 +26,14 @@ export function resolveTaskModelCandidates(
   if (tier === 'lightweight') {
     const model = overrides?.lightweightModel
     if (model?.trim()) {
-      const baseURL = overrides?.lightweightBaseUrl
-      const apiKey = overrides?.lightweightApiKey
+      const overrideBaseUrl = overrides?.lightweightBaseUrl?.trim()
+      const baseURL = overrideBaseUrl || primary.baseURL
+      const explicitApiKey = overrides?.lightweightApiKey?.trim()
+      const canReusePrimaryApiKey = !overrideBaseUrl || isSameOrigin(baseURL, primary.baseURL)
       candidates.push({
         model: model.trim(),
-        baseURL: baseURL?.trim() || primary.baseURL,
-        apiKey: apiKey?.trim() || primary.apiKey,
+        baseURL,
+        apiKey: explicitApiKey || (canReusePrimaryApiKey ? primary.apiKey : undefined),
       })
     }
   }

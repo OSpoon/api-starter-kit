@@ -69,10 +69,11 @@ export function useAiChatStream(
     event: AiChatStreamEvent,
     assistantMessage: LocalAiChatMessage,
     updateAssistantMessage: () => void,
-    onPersistedMessage?: (message: AiChatMessage) => void
+    onPersistedMessage?: (message: AiChatMessage) => void,
+    isStopped?: () => boolean
   ) {
     if (event.type !== 'error') return
-    if (state.stopPromise.value) {
+    if (isStopped ? isStopped() : Boolean(state.stopPromise.value)) {
       assistantMessage.content = assistantMessage.content.trim()
         ? assistantMessage.content
         : translate('ai_chat.stopped_message')
@@ -80,14 +81,23 @@ export function useAiChatStream(
       updateAssistantMessage()
       throw new DOMException('AI request was stopped', 'AbortError')
     }
+    const errorMessage =
+      typeof event.message === 'string' && event.message.trim()
+        ? event.message.trim()
+        : 'AI request failed'
     if (event.assistantMessage && onPersistedMessage) {
       onPersistedMessage(event.assistantMessage)
     } else {
-      assistantMessage.content = event.assistantMessage?.content ?? event.message
+      const nextContent = event.assistantMessage?.content
+      assistantMessage.content = nextContent
+        ? nextContent
+        : assistantMessage.content.trim()
+          ? `${assistantMessage.content}\n\n${errorMessage}`
+          : errorMessage
       assistantMessage.status = 'error'
       updateAssistantMessage()
     }
-    throw new Error(event.message)
+    throw new Error(errorMessage)
   }
 
   function finishStreamRun(abortController: AbortController, continueAutoApproval: boolean) {
@@ -127,7 +137,8 @@ export function useAiChatStream(
   function autoApprovePendingIfGranted() {
     if (disposed || state.stopPromise.value) return
     const conversation = state.conversation.value
-    const confirmation = state.confirmations.value.at(-1)
+    const sorted = [...state.confirmations.value].sort((left, right) => left.id - right.id)
+    const confirmation = sorted[0]
     if (
       conversation?.approvalMode === 'session_auto' &&
       conversation.sessionAutoApprovalGranted &&
@@ -151,18 +162,33 @@ export function useAiChatStream(
     }
     if (disposed) return
 
-    if (state.loading.value && state.conversation.value && !regenerateAssistantMessageId) {
-      if (file) {
-        toast.error(translate('ai_chat.pdf.queue_unavailable'))
+    if (state.loading.value && !regenerateAssistantMessageId) {
+      // Distinguish active streaming (has abortController) from conversation switching/deleting.
+      if (!state.abortController.value || !state.conversation.value) {
         return
       }
+      if (file) {
+        toast.error(
+          translate(
+            file.type === 'application/pdf'
+              ? 'ai_chat.pdf.queue_unavailable'
+              : 'ai_chat.image.queue_unavailable'
+          )
+        )
+        return
+      }
+      const targetConversationId = state.conversation.value.id
       try {
-        const queued = await queueAiChatMessage(token(), state.conversation.value.id, message, mode)
-        if (disposed) return
-        state.streamingMessages.value = [
-          ...state.streamingMessages.value,
-          { id: String(queued.message.id), role: 'user', content: queued.message.content },
-        ]
+        const queued = await queueAiChatMessage(token(), targetConversationId, message, mode)
+        if (
+          disposed ||
+          !state.abortController.value ||
+          !state.loading.value ||
+          state.conversation.value?.id !== targetConversationId
+        ) {
+          return
+        }
+        state.streamingMessages.value = [...state.streamingMessages.value, { ...queued.message }]
       } catch (error) {
         if (disposed) return
         toast.error(error instanceof Error ? error.message : translate('common.error'))
@@ -204,6 +230,13 @@ export function useAiChatStream(
     let canContinueSessionAutoApproval = false
     let streamedConfirmation: AiChatPendingConfirmation | null = null
     let streamedUserMessageId: number | undefined
+    let activeConversationId: number | undefined = state.conversation.value?.id
+
+    const isStopped = () =>
+      Boolean(state.stopPromise.value) &&
+      abortController.signal.aborted &&
+      activeConversationId !== undefined &&
+      state.conversation.value?.id === activeConversationId
 
     const updateAssistantMessage = () => {
       state.streamingMessages.value = state.streamingMessages.value.map((item) =>
@@ -213,6 +246,7 @@ export function useAiChatStream(
 
     try {
       const conversation = await ensureConversation()
+      activeConversationId = conversation.id
       if (disposed || abortController.signal.aborted) return
       await streamAiChatMessage(
         token(),
@@ -238,7 +272,11 @@ export function useAiChatStream(
           }
 
           if (event.type === 'assistant_segment_start') {
-            if (assistantMessage.content.trim()) {
+            const hasVisibleSegment =
+              Boolean(assistantMessage.content.trim()) ||
+              Boolean(assistantMessage.timeline?.length) ||
+              Boolean(assistantMessage.citations?.length)
+            if (hasVisibleSegment) {
               assistantMessage.status = 'done'
               updateAssistantMessage()
             } else {
@@ -281,19 +319,25 @@ export function useAiChatStream(
 
           if (event.type === 'error') {
             const streamedMessageId = assistantMessage.id
-            throwStreamError(event, assistantMessage, updateAssistantMessage, (message) => {
-              const streamedTimeline = assistantMessage.timeline
-              assistantMessage = {
-                ...message,
-                id: String(message.id),
-                status: 'error',
-                timeline: streamedTimeline,
-              }
-              state.streamingMessages.value = state.streamingMessages.value.map((item) =>
-                item.id === streamedMessageId ? assistantMessage : item
-              )
-              mergeCompletedAssistantMessage(message)
-            })
+            throwStreamError(
+              event,
+              assistantMessage,
+              updateAssistantMessage,
+              (message) => {
+                const streamedTimeline = assistantMessage.timeline
+                assistantMessage = {
+                  ...message,
+                  id: message.id,
+                  status: 'error',
+                  timeline: streamedTimeline,
+                }
+                state.streamingMessages.value = state.streamingMessages.value.map((item) =>
+                  item.id === streamedMessageId ? assistantMessage : item
+                )
+                mergeCompletedAssistantMessage(message)
+              },
+              isStopped
+            )
           }
         },
         {
@@ -306,95 +350,103 @@ export function useAiChatStream(
         }
       )
       if (disposed || abortController.signal.aborted) return
+      let targetConversationId: number | undefined
       try {
+        targetConversationId = conversation.id
         const persistedConversation = await getAiChatConversation(token(), conversation.id)
         if (disposed || abortController.signal.aborted) return
         const previousConversation = state.conversation.value
+        if (previousConversation && previousConversation.id !== conversation.id) return
+        const previousMatches = previousConversation?.id === conversation.id
         state.conversation.value = {
           ...persistedConversation,
           messages: mergeAiChatMessages(
-            previousConversation?.messages ?? [],
+            previousMatches ? previousConversation.messages : [],
             persistedConversation.messages
           ),
           messagesMeta: persistedConversation.messagesMeta
             ? {
                 ...persistedConversation.messagesMeta,
                 currentPage: Math.max(
-                  previousConversation?.messagesMeta?.currentPage ?? 1,
+                  previousMatches ? (previousConversation.messagesMeta?.currentPage ?? 1) : 1,
                   persistedConversation.messagesMeta.currentPage
                 ),
               }
-            : previousConversation?.messagesMeta,
+            : previousMatches
+              ? previousConversation.messagesMeta
+              : undefined,
         }
         presentLatestConfirmation(state.confirmations.value)
       } catch {
         // The done event already contains the completed message and its pending confirmations.
       }
-      canContinueSessionAutoApproval = true
+      if (
+        targetConversationId !== undefined &&
+        state.conversation.value?.id === targetConversationId
+      ) {
+        canContinueSessionAutoApproval = true
+      }
       await refreshConversations().catch(() => undefined)
     } catch (error) {
       if (disposed) return
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        assistantMessage.status = assistantMessage.content.trim() ? 'interrupted' : 'done'
-        updateAssistantMessage()
-      } else if (state.stopPromise.value) {
+      if (isStopped()) {
         assistantMessage.content = assistantMessage.content.trim()
           ? assistantMessage.content
           : translate('ai_chat.stopped_message')
         assistantMessage.status = 'interrupted'
         updateAssistantMessage()
+      } else if (error instanceof DOMException && error.name === 'AbortError') {
+        assistantMessage.status = assistantMessage.content.trim() ? 'interrupted' : 'done'
+        updateAssistantMessage()
       } else {
         if (error instanceof AiChatStreamIncompleteError && state.conversation.value) {
+          const incompleteConversationId = state.conversation.value.id
           try {
             const persistedConversation = await getAiChatConversation(
               token(),
-              state.conversation.value.id
+              incompleteConversationId
             )
             if (disposed || abortController.signal.aborted) return
             const previousConversation = state.conversation.value
-            const currentUserMessageIndex = streamedUserMessageId
-              ? persistedConversation.messages.findIndex(
-                  (candidate) => candidate.id === streamedUserMessageId
-                )
-              : -1
-            const persistedAssistantMessage =
-              currentUserMessageIndex >= 0
-                ? persistedConversation.messages[currentUserMessageIndex + 1]
-                : undefined
-            if (
-              persistedAssistantMessage?.role === 'assistant' &&
-              persistedAssistantMessage.content.trim()
-            ) {
-              state.conversation.value = {
-                ...persistedConversation,
-                messages: mergeAiChatMessages(
-                  previousConversation.messages,
-                  persistedConversation.messages
-                ),
-                messagesMeta: persistedConversation.messagesMeta
-                  ? {
-                      ...persistedConversation.messagesMeta,
-                      currentPage: Math.max(
-                        previousConversation.messagesMeta?.currentPage ?? 1,
-                        persistedConversation.messagesMeta.currentPage
-                      ),
-                    }
-                  : previousConversation.messagesMeta,
+            if (previousConversation?.id === incompleteConversationId) {
+              const currentUserMessageIndex = streamedUserMessageId
+                ? persistedConversation.messages.findIndex(
+                    (candidate) => candidate.id === streamedUserMessageId
+                  )
+                : -1
+              const persistedAssistantMessage =
+                currentUserMessageIndex >= 0
+                  ? persistedConversation.messages[currentUserMessageIndex + 1]
+                  : undefined
+              if (
+                persistedAssistantMessage?.role === 'assistant' &&
+                persistedAssistantMessage.content.trim()
+              ) {
+                state.conversation.value = {
+                  ...persistedConversation,
+                  messages: mergeAiChatMessages(
+                    previousConversation.messages,
+                    persistedConversation.messages
+                  ),
+                  messagesMeta: persistedConversation.messagesMeta
+                    ? {
+                        ...persistedConversation.messagesMeta,
+                        currentPage: Math.max(
+                          previousConversation.messagesMeta?.currentPage ?? 1,
+                          persistedConversation.messagesMeta.currentPage
+                        ),
+                      }
+                    : previousConversation.messagesMeta,
+                }
+                state.streamingMessageId.value = null
+                state.streamingMessages.value = []
+                await refreshConversations().catch(() => undefined)
+                return
               }
-              state.streamingMessageId.value = null
-              state.streamingMessages.value = []
-              await refreshConversations()
-              return
             }
           } catch {
-            // Fall through to the rendered-content fallback below.
+            // Fall through and keep partial streamed output visible in error state.
           }
-        }
-        if (error instanceof AiChatStreamIncompleteError && assistantMessage.content.trim()) {
-          assistantMessage.status = 'done'
-          state.streamingMessageId.value = null
-          updateAssistantMessage()
-          return
         }
         assistantMessage.status = 'error'
         updateAssistantMessage()
@@ -457,6 +509,10 @@ export function useAiChatStream(
       : [...conversation.messages, assistantMessage]
     let canContinueSessionAutoApproval = false
     let completed = false
+    const isStopped = () =>
+      Boolean(state.stopPromise.value) &&
+      abortController.signal.aborted &&
+      state.conversation.value?.id === conversationId
     const updateAssistantMessage = () => {
       state.streamingMessages.value = state.streamingMessages.value.map((item) =>
         item.id === assistantMessage.id ? { ...assistantMessage } : item
@@ -517,7 +573,7 @@ export function useAiChatStream(
         }
 
         if (event.type === 'error') {
-          throwStreamError(event, assistantMessage, updateAssistantMessage)
+          throwStreamError(event, assistantMessage, updateAssistantMessage, undefined, isStopped)
         }
       }
       if (action === 'confirm') {
@@ -546,10 +602,13 @@ export function useAiChatStream(
         const persistedConversation = await getAiChatConversation(token(), conversationId)
         if (disposed || abortController.signal.aborted) return false
         const previousConversation = state.conversation.value
+        if (previousConversation && previousConversation.id !== conversationId) return false
         state.conversation.value = {
           ...persistedConversation,
           messages: mergeAiChatMessages(
-            previousConversation?.messages ?? conversation.messages,
+            previousConversation?.id === conversationId
+              ? previousConversation.messages
+              : conversation.messages,
             persistedConversation.messages
           ),
         }
@@ -569,15 +628,12 @@ export function useAiChatStream(
       }
       if (action === 'cancel') {
         state.streamingMessages.value = []
-        if (
-          !state.stopPromise.value &&
-          !(error instanceof DOMException && error.name === 'AbortError')
-        ) {
+        if (!isStopped() && !(error instanceof DOMException && error.name === 'AbortError')) {
           toast.error(error instanceof Error ? error.message : translate('common.error'))
         }
         return false
       }
-      if (state.stopPromise.value) {
+      if (isStopped()) {
         assistantMessage.content = assistantMessage.content.trim()
           ? assistantMessage.content
           : translate('ai_chat.stopped_message')
@@ -612,14 +668,16 @@ export function useAiChatStream(
         presentLatestConfirmation(state.confirmations.value)
       }
       if (error instanceof DOMException && error.name === 'AbortError') {
-        assistantMessage.status = assistantMessage.content ? 'interrupted' : 'done'
+        assistantMessage.status = assistantMessage.content.trim() ? 'interrupted' : 'done'
         updateAssistantMessage()
       } else {
-        assistantMessage.content =
-          error instanceof Error ? error.message : translate('common.error')
+        const errorMessage = error instanceof Error ? error.message : translate('common.error')
+        assistantMessage.content = assistantMessage.content.trim()
+          ? `${assistantMessage.content}\n\n${errorMessage}`
+          : errorMessage
         assistantMessage.status = 'error'
         updateAssistantMessage()
-        toast.error(assistantMessage.content)
+        toast.error(errorMessage)
       }
       return false
     } finally {

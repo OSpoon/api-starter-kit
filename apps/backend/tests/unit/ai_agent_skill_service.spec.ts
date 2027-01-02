@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { test } from '@japa/runner'
 
 import {
+  buildSkillsCliEnv,
   getAiAgentSkillCapabilities,
   listAiAgentSkills,
   listAiAgentSkillScripts,
@@ -250,6 +251,33 @@ test.group('AI agent skill service', (group) => {
     await assert.rejects(
       () => runAiAgentSkillCommand('summarize', 'scripts/index.mjs', [], workspace),
       /技能不存在/
+    )
+  })
+
+  test('uses a minimal env allowlist for skills CLI and bounds skill file reads', async ({
+    assert,
+  }) => {
+    const safeEnv = buildSkillsCliEnv({
+      PATH: '/usr/bin:/bin',
+      HOME: '/tmp/home',
+      APP_KEY: 'super-secret',
+      DATABASE_URL: 'postgres://secret',
+      OPENAI_API_KEY: 'sk-secret',
+    })
+    assert.equal(safeEnv.PATH, '/usr/bin:/bin')
+    assert.equal(safeEnv.HOME, '/tmp/home')
+    assert.equal(safeEnv.DISABLE_TELEMETRY, '1')
+    assert.equal(safeEnv.DO_NOT_TRACK, '1')
+    assert.isUndefined(safeEnv.APP_KEY)
+    assert.isUndefined(safeEnv.DATABASE_URL)
+    assert.isUndefined(safeEnv.OPENAI_API_KEY)
+
+    const { workspace, skillPath } = await createSkillWorkspace()
+    await writeFile(join(skillPath, 'references', 'huge.md'), 'a'.repeat(512 * 1024 + 10))
+    await updateAiAgentSkill('summarize', true, workspace)
+    await assert.rejects(
+      () => loadAiAgentSkill('summarize', 'references/huge.md', workspace),
+      /读取上限/
     )
   })
 })

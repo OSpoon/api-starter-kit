@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { AiChatUsageSummary } from '../api'
+import { blobToDataUrl } from '../message-image'
 import { PRINTER_PAPER_TOP, RECEIPT_FONT, RECEIPT_WIDTH } from './receipt-constants'
 import { getReceiptTheme, isReceiptThemeId, type ReceiptThemeId } from './receipt-themes'
 import { useAiUsageReceiptPreferences } from '@api-starter-kit/ui/lib/browser-preferences'
@@ -80,7 +81,8 @@ export function useAiChatUsageReceipt(
 
   watch(
     [() => props.open, replayKey, () => Boolean(props.usage), reducedMotion],
-    ([open, printKey, hasUsage, motion], [wasOpen, previousPrintKey, hadUsage]) => {
+    ([open, printKey, hasUsage, motion], previous) => {
+      const [wasOpen, previousPrintKey, hadUsage] = previous ?? [false, -1, false]
       if (open && hasUsage && (!wasOpen || printKey !== previousPrintKey || !hadUsage)) {
         printedAt.value = formatReceiptTime(new Date())
       }
@@ -91,7 +93,8 @@ export function useAiChatUsageReceipt(
 
       dotCount.value = 1
       printing.value = true
-    }
+    },
+    { immediate: true }
   )
 
   watch(printing, (active) => (active ? resumeDots() : pauseDots()), { immediate: true })
@@ -164,18 +167,6 @@ export function useAiChatUsageReceipt(
 function formatReceiptTime(date: Date) {
   const pad = (value: number) => String(value).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-async function blobToDataUrl(blob: Blob) {
-  return await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () =>
-      typeof reader.result === 'string'
-        ? resolve(reader.result)
-        : reject(new Error('Image could not be read'))
-    reader.onerror = () => reject(reader.error ?? new Error('Image could not be read'))
-    reader.readAsDataURL(blob)
-  })
 }
 
 async function inlineSvgImages(artwork: SVGSVGElement) {

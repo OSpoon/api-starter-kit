@@ -4,6 +4,12 @@ import logger from '@adonisjs/core/services/logger'
 import type { DWClientDownStream, RobotMessage } from 'dingtalk-stream'
 import { DWClient, EventAck, TOPIC_CARD, TOPIC_ROBOT } from 'dingtalk-stream'
 
+import {
+  asPlainRecord,
+  CHANNEL_MESSAGES,
+  readAudioTranscript,
+  readNonEmptyString,
+} from '#channels/channel_adapter_helpers'
 import type {
   ChannelAdapter,
   ChannelCardActionEvent,
@@ -13,9 +19,11 @@ import type {
 } from '#channels/channel_types'
 import { formatDingTalkConfirmationDescription } from '#channels/confirmation_details'
 import { LatestContentStream } from '#channels/latest_content_stream'
+import { OutboundResponseTooLargeError, pinnedHttpsRequest } from '#security/outbound_url_guard'
 import {
+  AiChatImageValidationError,
   getAiChatImageValidationMessage,
-  readAiChatImageStream,
+  MAX_AI_CHAT_IMAGE_BYTES,
 } from '#services/ai_chat_image_service'
 
 export interface DingTalkBotAdapterOptions {
@@ -61,13 +69,6 @@ async function readDingTalkResponse(response: Response) {
   }
 }
 
-import {
-  asPlainRecord,
-  CHANNEL_MESSAGES,
-  readAudioTranscript,
-  readNonEmptyString,
-} from '#channels/channel_adapter_helpers'
-
 function readAudioRecognition(message: RobotMessage) {
   const value = message as unknown as Record<string, unknown>
   const candidate = value.audio ?? value.voice ?? value.content
@@ -91,11 +92,18 @@ function formatDingTalkError(status: number, result: Record<string, unknown>) {
 }
 
 export class DingTalkBotAdapter implements ChannelAdapter {
+  private static readonly MAX_CONVERSATIONS = 5_000
+  private static readonly MAX_HANDLED_MESSAGE_IDS = 10_000
+  private static readonly HANDLED_MESSAGE_TTL_MS = 10 * 60 * 1000
+  private static readonly REQUEST_TIMEOUT_MS = 15_000
+
   readonly channel = 'dingtalk' as const
   readonly identityScopeId: string
   private readonly log = logger.child({ channel: this.channel })
   private readonly client: DWClient
   private readonly conversations = new Map<string, CachedConversation>()
+  private readonly handledMessageIds = new Map<string, number>()
+  private readonly pinnedRequest = pinnedHttpsRequest
   private started = false
 
   constructor(private readonly options: DingTalkBotAdapterOptions) {
@@ -132,6 +140,7 @@ export class DingTalkBotAdapter implements ChannelAdapter {
     this.started = false
     this.client.disconnect()
     this.conversations.clear()
+    this.handledMessageIds.clear()
   }
 
   async send(target: ChannelTarget, message: OutboundMessage) {
@@ -175,6 +184,10 @@ export class DingTalkBotAdapter implements ChannelAdapter {
     const message = parseJson(event.data) as unknown as RobotMessage
     const rawMessage = message as unknown as Record<string, unknown>
     this.client.socketCallBackResponse(event.headers.messageId, EventAck.SUCCESS)
+    if (message.msgId && !this.markMessageHandled(message.msgId)) {
+      this.log.debug({ messageId: message.msgId }, 'DingTalk message event deduplicated')
+      return
+    }
     const messageType = readStringValue(rawMessage.msgtype) ?? 'text'
     const isVoice = messageType === 'voice' || messageType === 'audio'
     const isPicture = messageType === 'picture'
@@ -194,7 +207,7 @@ export class DingTalkBotAdapter implements ChannelAdapter {
       this.log.warn({ messageId: message.msgId }, 'DingTalk message lacks routing identity')
       return
     }
-    this.conversations.set(conversationKey, {
+    this.cacheConversation(conversationKey, {
       message,
       externalTenantId: this.identityScopeId,
       expiresAt: normalizeSessionWebhookExpiry(message.sessionWebhookExpiredTime),
@@ -361,9 +374,30 @@ export class DingTalkBotAdapter implements ChannelAdapter {
     const stream = new LatestContentStream(initialContent, (content) =>
       this.updateStreamingCard(outTrackId, content)
     )
-    const reply = await this.options.onMessageStream!(normalized, async (content) => {
-      stream.publish(content)
-    })
+    let reply: OutboundMessage | void
+    try {
+      reply = await this.options.onMessageStream!(normalized, async (content) => {
+        stream.publish(content)
+      })
+    } catch (error) {
+      await stream.finish()
+      this.logError(error, {
+        operation: 'stream_reply',
+        messageId: normalized.messageId,
+        conversationKey: normalized.conversationKey,
+      })
+      try {
+        await this.updateStreamingCard(outTrackId, CHANNEL_MESSAGES.requestFailed)
+        return undefined
+      } catch (cardError) {
+        this.logError(cardError, {
+          operation: 'finalize_failed_streaming_card',
+          messageId: normalized.messageId,
+          conversationKey: normalized.conversationKey,
+        })
+        return { kind: 'text' as const, content: CHANNEL_MESSAGES.requestFailed }
+      }
+    }
     const updateError = await stream.finish()
     let streamingCardFailed = Boolean(updateError)
     if (streamingCardFailed) {
@@ -423,13 +457,8 @@ export class DingTalkBotAdapter implements ChannelAdapter {
     const actionKey = this.readString(params.actionKey) ?? this.readString(content.actionKey)
     const taskId = this.readString(params.taskId) ?? this.readString(content.taskId)
     const conversationKey =
-      this.readString(params.conversationKey) ??
-      this.readString(body.conversationId) ??
-      this.readString(body.openSpaceId)?.split('.').pop()
-    const externalUserId =
-      this.readString(params.externalUserId) ??
-      this.readString(body.senderStaffId) ??
-      this.readString(body.userId)
+      this.readString(body.conversationId) ?? this.readString(body.openSpaceId)?.split('.').pop()
+    const externalUserId = this.readString(body.senderStaffId) ?? this.readString(body.userId)
     const externalTenantId = this.identityScopeId
     if (!actionKey || !taskId || !conversationKey || !externalUserId) {
       this.client.socketCallBackResponse(event.headers.messageId, EventAck.SUCCESS)
@@ -468,10 +497,14 @@ export class DingTalkBotAdapter implements ChannelAdapter {
     message: RobotMessage,
     cardTemplateId: string,
     outTrackId: string,
-    cardParamMap: Record<string, string>
+    cardParamMap: Record<string, string>,
+    cardOptions?: { supportForward?: boolean }
   ) {
     const accessToken = await this.client.getAccessToken()
     if (!accessToken) throw new Error('Unable to obtain DingTalk access token')
+    const rawMessage = message as unknown as Record<string, unknown>
+    const robotCode = readStringValue(rawMessage.robotCode) ?? this.options.clientId
+    const supportForward = cardOptions?.supportForward ?? true
     const payload: Record<string, unknown> = {
       cardTemplateId,
       outTrackId,
@@ -483,16 +516,18 @@ export class DingTalkBotAdapter implements ChannelAdapter {
           : `dtv1.card//IM_ROBOT.${message.senderStaffId}`,
     }
     if (message.conversationType === '2') {
-      payload.imGroupOpenSpaceModel = { supportForward: true }
-      payload.imGroupOpenDeliverModel = { robotCode: this.options.clientId }
+      payload.imGroupOpenSpaceModel = { supportForward }
+      payload.imGroupOpenDeliverModel = { robotCode }
     } else {
-      payload.imRobotOpenSpaceModel = { supportForward: true }
+      payload.imRobotOpenSpaceModel = { supportForward }
       payload.imRobotOpenDeliverModel = { spaceType: 'IM_ROBOT' }
     }
     const response = await fetch('https://api.dingtalk.com/v1.0/card/instances/createAndDeliver', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-acs-dingtalk-access-token': accessToken },
       body: JSON.stringify(payload),
+      redirect: 'error',
+      signal: AbortSignal.timeout(DingTalkBotAdapter.REQUEST_TIMEOUT_MS),
     })
     const result = await readDingTalkResponse(response)
     if (!response.ok || result.success === false) {
@@ -552,7 +587,8 @@ export class DingTalkBotAdapter implements ChannelAdapter {
       message,
       cardTemplateId,
       outTrackId,
-      cardData
+      cardData,
+      { supportForward: false }
     )
     this.log.info(
       {
@@ -576,18 +612,31 @@ export class DingTalkBotAdapter implements ChannelAdapter {
         'x-acs-dingtalk-access-token': accessToken,
       },
       body: JSON.stringify({ downloadCode, robotCode }),
-      signal: AbortSignal.timeout(15_000),
+      redirect: 'error',
+      signal: AbortSignal.timeout(DingTalkBotAdapter.REQUEST_TIMEOUT_MS),
     })
     const result = await readDingTalkResponse(response)
     if (!response.ok) throw new Error(formatDingTalkError(response.status, result))
     const downloadUrl = readNonEmptyString(result.downloadUrl)
     if (!downloadUrl) throw new Error('DingTalk image download URL is missing')
-    const url = new URL(downloadUrl)
-    if (url.protocol !== 'https:') throw new Error('DingTalk image download URL is not HTTPS')
-    const imageResponse = await fetch(url, { signal: AbortSignal.timeout(15_000) })
-    if (!imageResponse.ok)
-      throw new Error(`DingTalk image download failed: ${imageResponse.status}`)
-    return readAiChatImageStream(imageResponse.body)
+    let imageResponse: Awaited<ReturnType<typeof pinnedHttpsRequest>>
+    try {
+      imageResponse = await this.pinnedRequest(downloadUrl, {
+        method: 'GET',
+        timeoutMs: DingTalkBotAdapter.REQUEST_TIMEOUT_MS,
+        maxResponseBytes: MAX_AI_CHAT_IMAGE_BYTES,
+      })
+    } catch (error) {
+      if (error instanceof OutboundResponseTooLargeError) {
+        throw new AiChatImageValidationError('too_large')
+      }
+      throw error
+    }
+    if (imageResponse.statusCode < 200 || imageResponse.statusCode >= 300) {
+      throw new Error(`DingTalk image download failed: ${imageResponse.statusCode}`)
+    }
+    if (!imageResponse.body.length) throw new Error('Image download returned no body')
+    return imageResponse.body
   }
 
   private async createStreamingCard(message: RobotMessage, content: string) {
@@ -610,6 +659,8 @@ export class DingTalkBotAdapter implements ChannelAdapter {
         cardData: { cardParamMap: { content } },
         cardUpdateOptions: { updateCardDataByKey: true },
       }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(DingTalkBotAdapter.REQUEST_TIMEOUT_MS),
     })
     if (!response.ok) {
       const result = await readDingTalkResponse(response)
@@ -619,12 +670,48 @@ export class DingTalkBotAdapter implements ChannelAdapter {
   }
 
   private async postSessionWebhook(url: string, payload: Record<string, unknown>) {
-    const response = await fetch(url, {
+    const response = await this.pinnedRequest(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(payload),
+      timeoutMs: DingTalkBotAdapter.REQUEST_TIMEOUT_MS,
+      maxResponseBytes: 64 * 1024,
     })
-    if (!response.ok) throw new Error(`DingTalk session webhook failed: ${response.status}`)
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw new Error(`DingTalk session webhook failed: ${response.statusCode}`)
+    }
+  }
+
+  private cacheConversation(conversationKey: string, entry: CachedConversation) {
+    const now = Date.now()
+    for (const [key, value] of this.conversations) {
+      if (value.expiresAt <= now) this.conversations.delete(key)
+    }
+    if (this.conversations.has(conversationKey)) {
+      this.conversations.delete(conversationKey)
+    }
+    while (this.conversations.size >= DingTalkBotAdapter.MAX_CONVERSATIONS) {
+      const oldestKey = this.conversations.keys().next().value
+      if (oldestKey === undefined) break
+      this.conversations.delete(oldestKey)
+    }
+    this.conversations.set(conversationKey, entry)
+  }
+
+  private markMessageHandled(messageId: string) {
+    const now = Date.now()
+    for (const [id, expiresAt] of this.handledMessageIds) {
+      if (expiresAt > now) break
+      this.handledMessageIds.delete(id)
+    }
+    if (this.handledMessageIds.has(messageId)) return false
+    while (this.handledMessageIds.size >= DingTalkBotAdapter.MAX_HANDLED_MESSAGE_IDS) {
+      const oldestId = this.handledMessageIds.keys().next().value
+      if (oldestId === undefined) break
+      this.handledMessageIds.delete(oldestId)
+    }
+    this.handledMessageIds.set(messageId, now + DingTalkBotAdapter.HANDLED_MESSAGE_TTL_MS)
+    return true
   }
 
   private asRecord(value: unknown) {

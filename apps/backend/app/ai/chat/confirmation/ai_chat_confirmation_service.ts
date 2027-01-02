@@ -262,6 +262,7 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
       return {
         confirmation,
         actionResult,
+        credential,
         message: assistantMessage,
         isToolAction,
         reply: '',
@@ -294,6 +295,7 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
     return {
       confirmation,
       actionResult,
+      credential,
       message: summary.message,
       isToolAction,
       reply: summary.reply,
@@ -323,6 +325,7 @@ export async function executeAiChatConfirmationAndCreateMessage(input: {
   return {
     confirmation,
     actionResult,
+    credential,
     message: assistantMessage,
     isToolAction,
     reply: content,

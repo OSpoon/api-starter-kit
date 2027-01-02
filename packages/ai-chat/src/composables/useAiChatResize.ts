@@ -31,6 +31,17 @@ export function useAiChatResize() {
     )
   }
 
+  function clampSize() {
+    chatHeight.value = Math.min(
+      Math.max(chatHeight.value, 420),
+      Math.max(420, window.innerHeight - 32)
+    )
+    chatWidth.value = Math.min(
+      Math.max(chatWidth.value, 360),
+      Math.max(360, window.innerWidth - 32)
+    )
+  }
+
   function startResize(event: MouseEvent) {
     isResizing.value = true
     resizeStartX.value = event.clientX
@@ -42,6 +53,7 @@ export function useAiChatResize() {
 
   useEventListener('mousemove', onResize)
   useEventListener('mouseup', stopResize)
+  useEventListener('resize', clampSize)
   tryOnUnmounted(stopResize)
 
   return { chatHeight, chatWidth, startResize, stopResize }

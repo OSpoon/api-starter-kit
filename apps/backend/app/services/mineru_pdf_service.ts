@@ -105,6 +105,44 @@ export async function submitMineruPdf(token: string, id: number, pdf: Buffer, si
   return data.batch_id
 }
 
+const maxArchivePreallocateBytes = 4 * 1024 * 1024
+
+export async function readArchiveLimited(response: Response, limit: number) {
+  const declared = Number(response.headers.get('content-length'))
+  if (declared > limit) {
+    await response.body?.cancel()
+    throw new Error('文档解析结果超过大小限制')
+  }
+  if (!response.body) {
+    return Buffer.alloc(0)
+  }
+
+  const hasKnownLength =
+    Number.isInteger(declared) &&
+    declared > 0 &&
+    declared <= limit &&
+    declared <= maxArchivePreallocateBytes
+  const buffer = hasKnownLength ? Buffer.allocUnsafe(declared) : null
+  let chunks: Buffer[] | null = hasKnownLength ? null : []
+  let size = 0
+
+  for await (const chunk of response.body) {
+    const next = size + chunk.byteLength
+    if (next > limit) throw new Error('文档解析结果超过大小限制')
+    if (chunks) {
+      chunks.push(Buffer.from(chunk))
+    } else if (next > buffer!.byteLength) {
+      chunks = [buffer!.subarray(0, size), Buffer.from(chunk)]
+    } else {
+      buffer!.set(chunk, size)
+    }
+    size = next
+  }
+
+  if (chunks) return Buffer.concat(chunks, size)
+  return size === buffer!.byteLength ? buffer! : Buffer.from(buffer!.subarray(0, size))
+}
+
 export async function waitForMineruPdf(
   token: string,
   id: number,
@@ -123,14 +161,8 @@ export async function waitForMineruPdf(
     if (result?.state === 'failed') return { state: 'failed' } as const
     if (result?.state === 'done' && result.full_zip_url) {
       const download = await mineruFetch(signedUrl(result.full_zip_url, resultHost), {}, signal)
-      const chunks: Buffer[] = []
-      let size = 0
-      for await (const chunk of download.body!) {
-        size += chunk.byteLength
-        if (size > maxArchiveBytes) throw new Error('文档解析结果超过大小限制')
-        chunks.push(Buffer.from(chunk))
-      }
-      return { state: 'ready', markdown: await readMineruMarkdown(Buffer.concat(chunks)) } as const
+      const archive = await readArchiveLimited(download, maxArchiveBytes)
+      return { state: 'ready', markdown: await readMineruMarkdown(archive) } as const
     }
     await delay(2_000, undefined, { signal })
   }

@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, ref } from 'vue'
 
 import type { AiChatConfirmation, AiChatConversation } from '@api-starter-kit/ai-chat/api'
+import { AiChatStreamIncompleteError } from '@api-starter-kit/ai-chat/api'
 import * as api from '@api-starter-kit/ai-chat/api'
 import type { AiChatConversationState } from '@api-starter-kit/ai-chat/composables/useAiChatConversations'
+import { useAiChatConversations } from '@api-starter-kit/ai-chat/composables/useAiChatConversations'
 import { useAiChatStream } from '@api-starter-kit/ai-chat/composables/useAiChatStream'
 
 vi.mock('@api-starter-kit/ai-chat/api', async (importOriginal) => ({
@@ -11,6 +13,8 @@ vi.mock('@api-starter-kit/ai-chat/api', async (importOriginal) => ({
   streamAiChatMessage: vi.fn(),
   streamAiAgentActionConfirmation: vi.fn(),
   getAiChatConversation: vi.fn(),
+  createAiChatConversation: vi.fn(),
+  queueAiChatMessage: vi.fn(),
 }))
 
 const conversation: AiChatConversation = {
@@ -156,5 +160,290 @@ describe('AI chat stream lifecycle', () => {
     await pending
     expect(api.streamAiAgentActionConfirmation).not.toHaveBeenCalled()
     expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('marks incomplete SSE stream as error and preserves partial content when reload fails', async () => {
+    vi.mocked(api.streamAiChatMessage).mockImplementation(
+      async (_token, _id, _message, onEvent) => {
+        onEvent({ type: 'delta', content: 'partial answer' })
+        throw new AiChatStreamIncompleteError()
+      }
+    )
+    vi.mocked(api.getAiChatConversation).mockRejectedValue(new Error('network down'))
+
+    const { scope, state, stream } = setup()
+    await stream.send('hello')
+
+    const assistantMessage = state.streamingMessages.value.find((item) => item.role === 'assistant')
+    expect(assistantMessage).toBeDefined()
+    expect(assistantMessage?.content).toBe('partial answer')
+    expect(assistantMessage?.status).toBe('error')
+    scope.stop()
+  })
+
+  it('preserves existing assistant content when confirmation action fails', async () => {
+    const existingMessage = {
+      id: 2,
+      conversationId: 1,
+      role: 'assistant' as const,
+      content: 'Existing analysis text',
+      citations: [],
+      createdAt: null,
+      updatedAt: null,
+    }
+    vi.mocked(api.streamAiAgentActionConfirmation).mockRejectedValue(new Error('Action failed'))
+
+    const { scope, state, stream } = setup()
+    state.conversation.value = { ...conversation, messages: [existingMessage] }
+
+    const ok = await stream.confirmAction(1, 1)
+    expect(ok).toBe(false)
+    const assistantMessage = state.streamingMessages.value.find((item) => item.id === 2)
+    expect(assistantMessage?.status).toBe('error')
+    expect(assistantMessage?.content).toContain('Existing analysis text')
+    expect(assistantMessage?.content).toContain('Action failed')
+    scope.stop()
+  })
+
+  it('does not append queued message if conversation switched while queuing', async () => {
+    const queuedDeferred = Promise.withResolvers<{
+      queued: boolean
+      mode: string
+      agentRunId: string
+      message: api.AiChatMessage
+    }>()
+    vi.mocked(api.queueAiChatMessage).mockImplementation(() => queuedDeferred.promise)
+
+    const { scope, state, stream } = setup()
+    state.loading.value = true
+    state.abortController.value = new AbortController()
+    state.streamingMessages.value = [
+      { id: 'local-1', role: 'assistant', content: 'streaming', status: 'streaming' },
+    ]
+
+    const pending = stream.send('follow-up')
+    state.conversation.value = { ...conversation, id: 2 }
+    queuedDeferred.resolve({
+      queued: true,
+      mode: 'steer',
+      agentRunId: 'run-1',
+      message: {
+        id: 99,
+        conversationId: 1,
+        role: 'user',
+        content: 'follow-up',
+        citations: [],
+        createdAt: null,
+        updatedAt: null,
+      },
+    })
+    await pending
+
+    expect(state.streamingMessages.value.some((item) => item.id === 99)).toBe(false)
+    scope.stop()
+  })
+
+  it('does not enter queue branch when loading is from conversation switch without active stream', async () => {
+    const { scope, state, stream } = setup()
+    state.loading.value = true
+    state.abortController.value = null
+
+    await stream.send('hello')
+
+    expect(api.queueAiChatMessage).not.toHaveBeenCalled()
+    expect(api.streamAiChatMessage).not.toHaveBeenCalled()
+    scope.stop()
+  })
+
+  it('keeps prior assistant segment when it has timeline entries even if content is empty', async () => {
+    vi.mocked(api.streamAiChatMessage).mockImplementation(
+      async (_token, _id, _message, onEvent) => {
+        onEvent({
+          type: 'agent_status',
+          name: 'search_knowledge',
+          state: 'done',
+          callId: 'call-1',
+        })
+        onEvent({ type: 'assistant_segment_start' })
+        onEvent({ type: 'delta', content: 'next segment' })
+        throw new AiChatStreamIncompleteError()
+      }
+    )
+    vi.mocked(api.getAiChatConversation).mockRejectedValue(new Error('skip'))
+
+    const { scope, state, stream } = setup()
+    await stream.send('hello')
+
+    const assistantMessages = state.streamingMessages.value.filter(
+      (item) => item.role === 'assistant'
+    )
+    expect(assistantMessages).toHaveLength(2)
+    expect(assistantMessages[0]?.timeline).toHaveLength(1)
+    expect(assistantMessages[1]?.content).toBe('next segment')
+    scope.stop()
+  })
+
+  it('does not auto-approve a later standard confirmation when an earlier one is destructive', async () => {
+    const destructive: AiChatConfirmation = { ...confirmation, id: 1, impact: 'destructive' }
+    const standard: AiChatConfirmation = { ...confirmation, id: 2, impact: 'standard' }
+    vi.mocked(api.streamAiChatMessage).mockResolvedValue(undefined)
+    vi.mocked(api.getAiChatConversation).mockResolvedValue({
+      ...conversation,
+      confirmations: [destructive, standard],
+    })
+
+    const { scope, state, stream } = setup()
+    state.confirmations.value = [destructive, standard]
+    await stream.send('hello')
+
+    expect(api.streamAiAgentActionConfirmation).not.toHaveBeenCalled()
+    scope.stop()
+  })
+
+  it('clears loading when createNew interrupts an in-flight select', async () => {
+    const selectedDeferred = Promise.withResolvers<AiChatConversation>()
+    vi.mocked(api.getAiChatConversation).mockImplementation(() => selectedDeferred.promise)
+    vi.mocked(api.createAiChatConversation).mockResolvedValue({ ...conversation, id: 2 })
+
+    const { scope, state } = setup()
+    const conversations = scope.run(() =>
+      useAiChatConversations(
+        () => 'test-token',
+        (key) => key,
+        state,
+        vi.fn()
+      )
+    )!
+
+    const selectPending = conversations.select(99)
+    expect(state.loading.value).toBe(true)
+
+    await conversations.createNew()
+    expect(state.loading.value).toBe(false)
+
+    selectedDeferred.resolve({ ...conversation, id: 99 })
+    await selectPending
+    expect(state.loading.value).toBe(false)
+    scope.stop()
+  })
+
+  it('keeps loading true while createNew is creating a conversation', async () => {
+    const createDeferred = Promise.withResolvers<AiChatConversation>()
+    vi.mocked(api.createAiChatConversation).mockImplementation(() => createDeferred.promise)
+
+    const { scope, state } = setup()
+    state.conversation.value = {
+      ...conversation,
+      messages: [
+        {
+          id: 1,
+          conversationId: 1,
+          role: 'user',
+          content: 'existing message',
+          citations: [],
+          createdAt: null,
+          updatedAt: null,
+        },
+      ],
+    }
+    const conversations = scope.run(() =>
+      useAiChatConversations(
+        () => 'test-token',
+        (key) => key,
+        state,
+        vi.fn()
+      )
+    )!
+
+    const pending = conversations.createNew()
+    expect(state.loading.value).toBe(true)
+
+    createDeferred.resolve({ ...conversation, id: 2 })
+    await pending
+    expect(state.loading.value).toBe(false)
+    scope.stop()
+  })
+
+  it('does not clear loading in select finally while a stop is in progress', async () => {
+    const selectDeferred = Promise.withResolvers<AiChatConversation>()
+    vi.mocked(api.getAiChatConversation).mockImplementation(() => selectDeferred.promise)
+
+    const { scope, state } = setup()
+    const conversations = scope.run(() =>
+      useAiChatConversations(
+        () => 'test-token',
+        (key) => key,
+        state,
+        vi.fn()
+      )
+    )!
+
+    state.stopPromise.value = Promise.withResolvers<void>().promise
+    const pending = conversations.select(2)
+    selectDeferred.reject(new DOMException('Network error', 'Error'))
+    await pending
+
+    expect(state.loading.value).toBe(true)
+    scope.stop()
+  })
+
+  it('does not treat a non-aborted stream error as stopped when stopPromise belongs to another run', async () => {
+    const started = Promise.withResolvers<void>()
+    const triggerError = Promise.withResolvers<void>()
+    vi.mocked(api.streamAiChatMessage).mockImplementation(
+      async (_token, _id, _message, onEvent) => {
+        started.resolve()
+        await triggerError.promise
+        onEvent({ type: 'error', message: undefined as unknown as string })
+      }
+    )
+    const stopDeferred = Promise.withResolvers<void>()
+    const { scope, state, stream } = setup()
+    const pending = stream.send('hello')
+    await started.promise
+
+    state.stopPromise.value = stopDeferred.promise
+    // Note: abortController was NOT aborted, and conversation switched away.
+    state.conversation.value = { ...conversation, id: 2 }
+    triggerError.resolve()
+    await pending
+
+    const assistantMessage = state.streamingMessages.value.find((item) => item.role === 'assistant')
+    expect(assistantMessage?.status).toBe('error')
+    expect(assistantMessage?.content).toBe('AI request failed')
+    expect(assistantMessage?.content).not.toContain('undefined')
+
+    stopDeferred.resolve()
+    scope.stop()
+  })
+
+  it('keeps stopped_message and interrupted status when send aborts during handleAiStop', async () => {
+    const started = Promise.withResolvers<void>()
+    const stopDeferred = Promise.withResolvers<void>()
+    vi.mocked(api.streamAiChatMessage).mockImplementation(
+      async (_token, _id, _message, _onEvent, options) => {
+        started.resolve()
+        await new Promise((_resolve, reject) => {
+          options.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'))
+          })
+        })
+      }
+    )
+
+    const { scope, state, stream } = setup()
+    const pending = stream.send('hello')
+    await started.promise
+
+    state.stopPromise.value = stopDeferred.promise
+    state.abortController.value?.abort()
+    await pending
+
+    const assistantMessage = state.streamingMessages.value.find((item) => item.role === 'assistant')
+    expect(assistantMessage?.status).toBe('interrupted')
+    expect(assistantMessage?.content).toBe('ai_chat.stopped_message')
+
+    stopDeferred.resolve()
+    scope.stop()
   })
 })

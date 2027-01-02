@@ -64,7 +64,7 @@ export default class LlmConfigurationsController {
 
   @ApiOperation({
     summary: '更新指定 AI 模型配置',
-    description: '根据 service 更新对应模型。修改 ASR 服务地址时未提供新密钥将清除旧密钥。',
+    description: '根据 service 更新对应模型。修改服务地址时未提供新密钥将清除旧密钥。',
   })
   @ApiBody({ type: () => updateLlmConfigurationValidator, required: true })
   @ApiResponse({
@@ -78,6 +78,16 @@ export default class LlmConfigurationsController {
   async update(ctx: HttpContext) {
     const { auth, request, serialize } = ctx
     const payload = await request.validateUsing(updateLlmConfigurationValidator)
+    if (
+      payload.service !== 'chat' &&
+      payload.service !== 'asr' &&
+      payload.service !== 'embedding' &&
+      payload.service !== 'lightweight' &&
+      payload.service !== 'rerank' &&
+      payload.service !== 'quota'
+    ) {
+      return ctx.response.unprocessableEntity({ message: '不支持的模型服务类型。' })
+    }
     const config = await updateLlmConfiguration(payload)
     await recordAuditEvent(ctx, {
       actorUserId: auth.getUserOrFail().id,
@@ -95,10 +105,33 @@ export default class LlmConfigurationsController {
             }
           : payload.service === 'asr'
             ? { asrModel: config.asrModel }
-            : {
-                embeddingModel: config.embeddingModel,
-                embeddingDimensions: Number(config.embeddingDimensions || 1024),
-              }),
+            : payload.service === 'lightweight'
+              ? {
+                  lightweightModel: config.lightweightModel,
+                  lightweightBaseUrl: config.lightweightBaseUrl,
+                }
+              : payload.service === 'rerank'
+                ? {
+                    rerankModel: config.rerankModel,
+                    rerankBaseUrl: config.rerankBaseUrl,
+                  }
+                : payload.service === 'quota'
+                  ? {
+                      monthlyUserTokenLimit:
+                        config.monthlyUserTokenLimit !== null &&
+                        config.monthlyUserTokenLimit !== undefined
+                          ? Number(config.monthlyUserTokenLimit)
+                          : null,
+                      monthlyUserBudgetUsd:
+                        config.monthlyUserBudgetUsd !== null &&
+                        config.monthlyUserBudgetUsd !== undefined
+                          ? Number(config.monthlyUserBudgetUsd)
+                          : null,
+                    }
+                  : {
+                      embeddingModel: config.embeddingModel,
+                      embeddingDimensions: Number(config.embeddingDimensions || 1024),
+                    }),
       },
     })
     return serialize(await serializeLlmConfigurationWithStatus(config))

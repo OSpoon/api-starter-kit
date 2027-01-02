@@ -50,8 +50,10 @@ export async function createConfiguredAiAgentTools(
     settings.map((setting) => [setting.code, setting] as const)
   )
   const enabledToolNames = input.enabledToolNames ? new Set<string>(input.enabledToolNames) : null
+  const knowledgeCatalogDocumentIds = input.knowledgeCatalogDocumentIds ?? new Set<number>()
   const configuredInput = {
     ...input,
+    knowledgeCatalogDocumentIds,
     enabledToolNames: settings
       .filter(
         (setting) => setting.enabled && (!enabledToolNames || enabledToolNames.has(setting.code))
@@ -66,7 +68,9 @@ export async function createConfiguredAiAgentTools(
       .filter((tool) => settingByName.get(tool.name)?.mode !== 'confirm')
   }
   if (input.capabilityMode === 'knowledge-only') {
-    return tools.map((tool) => configureToolConfirmation(tool, settingByName.get(tool.name), input))
+    return tools.map((tool) =>
+      configureToolConfirmation(tool, settingByName.get(tool.name), configuredInput)
+    )
   }
 
   const configuredTools = tools.map((tool) =>
@@ -74,14 +78,17 @@ export async function createConfiguredAiAgentTools(
   )
   const openApiTools = await createOpenApiAgentTools(configuredInput)
   const support = createAiAgentToolSupport(configuredInput)
-  const taskPlanTool = createAiAgentTaskPlanTool(configuredInput, support)
+  const supportsInteractiveTools =
+    input.capabilityMode === undefined || input.capabilityMode === 'full'
+  const taskPlanTool = supportsInteractiveTools
+    ? [createAiAgentTaskPlanTool(configuredInput, support)]
+    : []
   const historyTool = createSearchConversationHistoryTool(configuredInput, support)
   const mcpTools =
-    (input.capabilityMode === undefined || input.capabilityMode === 'full') &&
-    (await isSuperAdminUserId(input.userId))
+    supportsInteractiveTools && (await isSuperAdminUserId(input.userId))
       ? await createConfiguredMcpAgentTools(await listEnabledAiAgentMcpServers(), configuredInput)
       : []
-  return [...configuredTools, ...openApiTools, taskPlanTool, historyTool, ...mcpTools]
+  return [...configuredTools, ...openApiTools, ...taskPlanTool, historyTool, ...mcpTools]
 }
 
 function configureToolConfirmation(
@@ -104,6 +111,8 @@ function configureToolConfirmation(
             toolName: tool.name,
             arguments: args as Record<string, unknown>,
             knowledgeCatalogDocumentIds: [...(context.knowledgeCatalogDocumentIds ?? [])],
+            ...(context.capabilityMode ? { capabilityMode: context.capabilityMode } : {}),
+            ...(context.hasPdfAttachments ? { hasPdfAttachments: true } : {}),
           },
           conversationId: context.conversationId,
           userId: context.userId,

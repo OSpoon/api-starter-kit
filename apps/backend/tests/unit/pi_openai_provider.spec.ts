@@ -105,4 +105,53 @@ test.group('Pi OpenAI provider', () => {
 
     assert.equal(requestBody.max_tokens ?? requestBody.max_completion_tokens, 256)
   })
+
+  test('accounts for systemPrompt tokens when recalculating collapsed small-window limits', async ({
+    assert,
+  }) => {
+    const providerId = 'test-openai'
+    const modelId = 'test-model'
+    let requestBody: Record<string, unknown> = {}
+    const models = await createPiModels(
+      {
+        providerId,
+        api: 'openai-completions',
+        modelId,
+        baseUrl: 'https://llm.example/v1',
+        contextWindow: 4096,
+        maxTokens: 1024,
+        reasoning: false,
+        reasoningLevel: 'off',
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      },
+      createAiPrivacySession(`provider-sysprompt-test:${crypto.randomUUID()}`)
+    )
+    const model = models.getModel(providerId, modelId)
+    assert.isDefined(model)
+
+    const longSystemPrompt = 's'.repeat(12_000) // ~3000 tokens
+    await models.completeSimple(
+      model!,
+      {
+        systemPrompt: longSystemPrompt,
+        messages: [{ role: 'user', content: 'hi', timestamp: Date.now() }],
+      },
+      {
+        maxTokens: 1024,
+        fetch: async (_input, init) => {
+          requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>
+          return new Response(
+            'data: {"choices":[{"delta":{"content":"OK"},"finish_reason":null}]}\n\n' +
+              'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n' +
+              'data: [DONE]\n\n',
+            { status: 200, headers: { 'content-type': 'text/event-stream' } }
+          )
+        },
+      }
+    )
+
+    const sentMaxTokens = Number(requestBody.max_tokens ?? requestBody.max_completion_tokens)
+    assert.isAbove(sentMaxTokens, 1)
+    assert.isAtMost(sentMaxTokens, 840)
+  })
 })

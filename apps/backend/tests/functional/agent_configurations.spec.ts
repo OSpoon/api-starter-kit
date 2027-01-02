@@ -925,8 +925,45 @@ test.group('Agent configuration', (group) => {
     const updated = await client
       .put(`/api/v1/system/im-config/${feishuId}`)
       .bearerToken(token)
-      .json({ identifier: `updated-feishu-app-${marker}` })
+      .json({ identifier: `updated-feishu-app-${marker}`, endpoint: 'https://open.feishu.cn' })
     updated.assertStatus(200)
+    assert.equal(updated.body().data.endpoint, 'https://open.feishu.cn')
+
+    const clearedEndpoint = await client
+      .put(`/api/v1/system/im-config/${feishuId}`)
+      .bearerToken(token)
+      .json({ endpoint: '' })
+    clearedEndpoint.assertStatus(200)
+    assert.isNull(clearedEndpoint.body().data.endpoint)
+
+    const invalidEndpoint = await client
+      .put(`/api/v1/system/im-config/${feishuId}`)
+      .bearerToken(token)
+      .json({ endpoint: 'ftp://invalid.example.com' })
+    invalidEndpoint.assertStatus(422)
+
+    const dingtalkId = (dingtalk.body() as unknown as { data: { id: number } }).data.id
+    const clearedTemplate = await client
+      .put(`/api/v1/system/im-config/${dingtalkId}`)
+      .bearerToken(token)
+      .json({ cardTemplateId: null })
+    clearedTemplate.assertStatus(200)
+    assert.isNull(clearedTemplate.body().data.cardTemplateId)
+
+    const blankSecret = await client
+      .put(`/api/v1/system/im-config/${dingtalkId}`)
+      .bearerToken(token)
+      .json({ secret: '' })
+    blankSecret.assertStatus(200)
+    assert.isTrue(blankSecret.body().data.secretConfigured)
+
+    const nullSecret = await client
+      .put(`/api/v1/system/im-config/${dingtalkId}`)
+      .bearerToken(token)
+      .json({ secret: null })
+    nullSecret.assertStatus(200)
+    assert.isTrue(nullSecret.body().data.secretConfigured)
+
     const result = await client.get(`/api/v1/system/im-config?search=${marker}`).bearerToken(token)
     result.assertStatus(200)
     const bots = (
@@ -947,7 +984,7 @@ test.group('Agent configuration', (group) => {
       bots.find((bot) => bot.name === feishuName)?.identifier,
       `updated-feishu-app-${marker}`
     )
-    assert.equal(bots.find((bot) => bot.name === dingtalkName)?.cardTemplateId, 'action-template')
+    assert.isNull(bots.find((bot) => bot.name === dingtalkName)?.cardTemplateId)
     assert.isTrue(bots.every((bot) => bot.secretConfigured))
     assert.notProperty(bots[0], 'secret')
   })
@@ -959,6 +996,82 @@ test.group('Agent configuration', (group) => {
       .bearerToken(token)
       .json({ service: 'unknown' } as never)
     response.assertStatus(422)
+
+    const updateInvalid = await client
+      .put('/api/v1/system/agent-config/llm')
+      .bearerToken(token)
+      .json({
+        service: 'unknown',
+        embeddingDimensions: 1024,
+      } as never)
+    updateInvalid.assertStatus(422)
+  })
+
+  test('clears stored API keys when baseUrl changes and prevents cross-origin key fallback', async ({
+    client,
+    assert,
+  }) => {
+    const token = await createActor(['agent-config:read', 'agent-config:update'])
+    const endpoint = '/api/v1/system/agent-config/llm'
+
+    const savedChat = await client.put(endpoint).bearerToken(token).json({
+      service: 'chat',
+      chatApiKey: 'chat-secret-1',
+      chatBaseUrl: 'https://chat.example.com/v1',
+      chatModel: 'chat-model',
+      chatContextWindow: 128000,
+      chatMaxTokens: 16384,
+    })
+    savedChat.assertStatus(200)
+    assert.isTrue(savedChat.body().data.chat.apiKeyConfigured)
+
+    const changedChatUrl = await client.put(endpoint).bearerToken(token).json({
+      service: 'chat',
+      chatBaseUrl: 'https://other-chat.example.com/v1',
+      chatModel: 'chat-model',
+      chatContextWindow: 128000,
+      chatMaxTokens: 16384,
+    })
+    changedChatUrl.assertStatus(200)
+    assert.isFalse(changedChatUrl.body().data.chat.apiKeyConfigured)
+
+    const rekeyedChat = await client.put(endpoint).bearerToken(token).json({
+      service: 'chat',
+      chatApiKey: 'chat-secret-2',
+      chatBaseUrl: 'https://chat.example.com/v1',
+      chatModel: 'chat-model',
+      chatContextWindow: 128000,
+      chatMaxTokens: 16384,
+    })
+    rekeyedChat.assertStatus(200)
+
+    const crossOriginEmbedding = await client.put(endpoint).bearerToken(token).json({
+      service: 'embedding',
+      embeddingBaseUrl: 'https://embedding.other.example.com/v1',
+      embeddingModel: 'embed-model',
+      embeddingDimensions: 1024,
+    })
+    crossOriginEmbedding.assertStatus(200)
+    assert.isFalse(crossOriginEmbedding.body().data.embedding.apiKeyConfigured)
+    const runtime = await readRuntimeLlmConfiguration()
+    assert.equal(runtime.embedding.apiKey, 'no-key')
+
+    const savedRerank = await client.put(endpoint).bearerToken(token).json({
+      service: 'rerank',
+      rerankApiKey: 'rerank-secret',
+      rerankBaseUrl: 'https://rerank.example.com/v1/rerank',
+      rerankModel: 'rerank-model',
+    })
+    savedRerank.assertStatus(200)
+    assert.isTrue(savedRerank.body().data.rerank.apiKeyConfigured)
+
+    const changedRerankUrl = await client.put(endpoint).bearerToken(token).json({
+      service: 'rerank',
+      rerankBaseUrl: 'https://other-rerank.example.com/v1/rerank',
+      rerankModel: 'rerank-model',
+    })
+    changedRerankUrl.assertStatus(200)
+    assert.isFalse(changedRerankUrl.body().data.rerank.apiKeyConfigured)
   })
 
   test('does not require or return configurable model request timeouts', async ({

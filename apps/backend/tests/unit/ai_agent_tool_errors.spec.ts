@@ -10,7 +10,7 @@ test.group('AI agent read tool errors', () => {
   test('sanitizes and bounds tool error messages for display', ({ assert }) => {
     assert.equal(
       sanitizeAiAgentToolErrorMessage('Request failed. Bearer abc token="secret-value"'),
-      'Request failed. Bearer [redacted] token=[redacted]'
+      'Request failed. Bearer [redacted] token="[redacted]"'
     )
     assert.lengthOf(sanitizeAiAgentToolErrorMessage('x'.repeat(300)) ?? '', 240)
     assert.isUndefined(sanitizeAiAgentToolErrorMessage('\nNo detail'))

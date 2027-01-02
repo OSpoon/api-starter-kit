@@ -82,7 +82,7 @@ function clearChat() {
             type="button"
             variant="ghost"
             size="icon-sm"
-            class="shrink-0 text-sidebar-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100"
+            class="ai-chat-sidebar-delete-btn shrink-0 text-sidebar-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100"
             :title="t('common.delete')"
             :aria-label="t('common.delete')"
             @click="emit('deleteConversation', conversation.id)"

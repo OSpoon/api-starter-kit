@@ -20,8 +20,8 @@ import {
   UserRound,
   X,
 } from '@lucide/vue'
-import { useTimeoutFn } from '@vueuse/core'
-import { computed, onBeforeUnmount, onMounted, ref, toRefs } from 'vue'
+import { useMediaQuery, useTimeoutFn } from '@vueuse/core'
+import { computed, onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue'
 
 import type { AiChatUsageSummary } from '../api'
 import AiChatUsageReceipt from './AiChatUsageReceipt.vue'
@@ -83,8 +83,16 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 const usagePopoverOpen = ref(false)
 const usageReceiptOpen = ref(false)
+const historyPopoverOpen = ref(false)
+const isDesktop = useMediaQuery('(min-width: 768px)')
 const usageCloseTimer = useTimeoutFn(() => (usagePopoverOpen.value = false), 180, {
   immediate: false,
+})
+
+watch([isDesktop, isStandalone], ([desktop, standalone]) => {
+  if (desktop && standalone) {
+    historyPopoverOpen.value = false
+  }
 })
 import { formatUsageCurrency, formatUsageTokenCount } from '../utils/usage-format'
 
@@ -100,12 +108,17 @@ function formatUsageCost(value: number) {
   })
 }
 
-function openUsagePopover() {
+function handleUsagePopoverOpenChange(open: boolean) {
   usageCloseTimer.stop()
-  if (!usagePopoverOpen.value) {
-    usagePopoverOpen.value = true
+  const wasOpen = usagePopoverOpen.value
+  usagePopoverOpen.value = open
+  if (open && !wasOpen) {
     emit('usageOpen')
   }
+}
+
+function openUsagePopover() {
+  handleUsagePopoverOpenChange(true)
 }
 
 function scheduleCloseUsagePopover() {
@@ -145,6 +158,7 @@ onBeforeUnmount(() => {
 })
 
 function selectConversation(id: string | number) {
+  historyPopoverOpen.value = false
   emit('selectConversation', id)
 }
 
@@ -164,7 +178,7 @@ function closeAssistant() {
 <template>
   <div class="flex items-center justify-between border-b bg-card px-4 py-3">
     <div class="flex min-w-0 items-center gap-2">
-      <Popover v-model:open="usagePopoverOpen">
+      <Popover :open="usagePopoverOpen" @update:open="handleUsagePopoverOpenChange">
         <PopoverTrigger as-child>
           <Button
             type="button"
@@ -330,53 +344,72 @@ function closeAssistant() {
         class="text-muted-foreground"
         size="icon-sm"
         :title="t('ai_chat.new_chat')"
+        :aria-label="t('ai_chat.new_chat')"
         :class="{ 'md:hidden': isStandalone }"
         @click="clearChat"
       >
-        <MessageCirclePlus class="size-4" />
+        <MessageCirclePlus class="size-4" aria-hidden="true" />
       </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger as-child>
+      <Popover :open="historyPopoverOpen" @update:open="historyPopoverOpen = $event">
+        <PopoverTrigger as-child>
           <Button
             variant="ghost"
             size="icon-sm"
             class="text-muted-foreground"
             :title="t('ai_chat.history')"
+            :aria-label="t('ai_chat.history')"
             :class="{ 'md:hidden': isStandalone }"
           >
-            <History class="size-4" />
+            <History class="size-4" aria-hidden="true" />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="max-h-80 w-64 overflow-y-auto">
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          class="z-70 max-h-80 w-64 overflow-y-auto p-1"
+          :class="{ 'md:hidden': isStandalone }"
+        >
           <div
             v-if="conversations.length === 0"
             class="p-3 text-center text-xs text-muted-foreground"
           >
             {{ t('ai_chat.no_history') }}
           </div>
-          <DropdownMenuItem
-            v-for="conversation in conversations"
-            :key="conversation.id"
-            class="group flex min-w-0 items-center justify-between gap-2"
-            @click="selectConversation(conversation.id)"
-          >
-            <span
-              class="min-w-0 flex-1 truncate"
-              :class="{ 'font-medium': conversation.id === currentConversationId }"
+          <ul v-else class="space-y-0.5" :aria-label="t('ai_chat.history')">
+            <li
+              v-for="conversation in conversations"
+              :key="conversation.id"
+              class="group flex min-w-0 items-center gap-1 rounded-sm hover:bg-accent hover:text-accent-foreground"
             >
-              {{ conversation.title }}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              class="shrink-0 text-muted-foreground"
-              :title="t('common.delete')"
-              @click.stop="emit('deleteConversation', conversation.id)"
-            >
-              <Trash2 class="size-3.5" />
-            </Button>
-          </DropdownMenuItem>
-          <div v-if="hasMoreConversations" class="p-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                class="min-w-0 flex-1 justify-start truncate px-2 font-normal hover:bg-transparent"
+                :aria-current="conversation.id === currentConversationId ? 'true' : undefined"
+                @click="selectConversation(conversation.id)"
+              >
+                <span
+                  class="min-w-0 flex-1 truncate text-left"
+                  :class="{ 'font-medium': conversation.id === currentConversationId }"
+                >
+                  {{ conversation.title }}
+                </span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                class="shrink-0 text-muted-foreground"
+                :title="t('common.delete')"
+                :aria-label="t('common.delete')"
+                :disabled="loading || loadingConversations"
+                @click.stop="emit('deleteConversation', conversation.id)"
+              >
+                <Trash2 class="size-3.5" aria-hidden="true" />
+              </Button>
+            </li>
+          </ul>
+          <div v-if="hasMoreConversations" class="p-1 pt-2">
             <Button
               type="button"
               variant="ghost"
@@ -392,8 +425,8 @@ function closeAssistant() {
               }}
             </Button>
           </div>
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </PopoverContent>
+      </Popover>
       <DropdownMenu v-if="isStandalone">
         <DropdownMenuTrigger as-child>
           <Button
@@ -419,9 +452,10 @@ function closeAssistant() {
         size="icon-sm"
         class="text-muted-foreground"
         :title="t('ai_chat.minimize')"
+        :aria-label="t('ai_chat.minimize')"
         @click="closeAssistant"
       >
-        <Minus class="size-4" />
+        <Minus class="size-4" aria-hidden="true" />
       </Button>
       <Button
         v-if="!isStandalone"
@@ -429,9 +463,10 @@ function closeAssistant() {
         size="icon-sm"
         class="text-muted-foreground"
         :title="t('common.cancel')"
+        :aria-label="t('common.cancel')"
         @click="closeAssistant"
       >
-        <X class="size-4" />
+        <X class="size-4" aria-hidden="true" />
       </Button>
     </div>
     <AiChatUsageReceipt

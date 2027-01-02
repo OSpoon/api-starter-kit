@@ -37,7 +37,7 @@ export function useAiChatVoiceRecorder(options: {
     audioAnalyser?.disconnect()
     audioSource = null
     audioAnalyser = null
-    void audioContext?.close()
+    void audioContext?.close().catch(() => {})
     audioContext = null
     lastWaveformSampleAt = 0
     waveformHeights.value = Array.from({ length: 56 }, () => 8)
@@ -93,11 +93,13 @@ export function useAiChatVoiceRecorder(options: {
   })
 
   async function toggleRecording() {
-    if (isPreparingRecording.value || options.disabled.value) return
+    if (isPreparingRecording.value) return
     if (isRecording.value) {
-      mediaRecorder?.stop()
+      if (options.disabled.value) discardRecording = true
+      if (mediaRecorder?.state === 'recording') mediaRecorder.stop()
       return
     }
+    if (options.disabled.value) return
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       toast.error(t('ai_chat.voice.unsupported'))
       return
@@ -137,7 +139,8 @@ export function useAiChatVoiceRecorder(options: {
             ? 'ogg'
             : 'webm'
         recordingChunks = []
-        if (!discardRecording && blob.size) options.send(blob, `voice-message.${extension}`)
+        if (!discardRecording && !options.disabled.value && blob.size)
+          options.send(blob, `voice-message.${extension}`)
         isRecording.value = false
         mediaRecorder = null
       }
@@ -145,6 +148,21 @@ export function useAiChatVoiceRecorder(options: {
       startLimit()
       isRecording.value = true
     } catch {
+      stopLimit()
+      if (mediaRecorder) {
+        mediaRecorder.ondataavailable = null
+        mediaRecorder.onstop = null
+        if (mediaRecorder.state !== 'inactive') {
+          try {
+            mediaRecorder.stop()
+          } catch {
+            // ignore cleanup errors from a recorder that failed to start
+          }
+        }
+        mediaRecorder = null
+      }
+      recordingChunks = []
+      isRecording.value = false
       activeRecordingStream?.getTracks().forEach((track) => track.stop())
       activeRecordingStream = null
       stopWaveform()

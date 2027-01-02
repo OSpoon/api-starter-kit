@@ -33,6 +33,43 @@ import { paginateItems } from '#support/pagination'
 const execFile = promisify(nodeExecFile)
 const skillScriptExtensions = new Set(['.js', '.mjs', '.cjs', '.py', '.sh', '.bash'])
 const supportedSkillCapabilities = new Set<AiAgentSkillCapability>(['system-status'])
+const maxSkillFileReadBytes = 512 * 1024
+
+const skillsCliEnvAllowlist = [
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'TMPDIR',
+  'TEMP',
+  'TMP',
+  'LANG',
+  'LC_ALL',
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'NO_PROXY',
+  'http_proxy',
+  'https_proxy',
+  'no_proxy',
+  'NODE_EXTRA_CA_CERTS',
+  'SSL_CERT_FILE',
+  'SSL_CERT_DIR',
+  'GIT_SSH_COMMAND',
+  'SSH_AUTH_SOCK',
+  'XDG_CACHE_HOME',
+  'XDG_CONFIG_HOME',
+] as const
+
+export function buildSkillsCliEnv(sourceEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    DISABLE_TELEMETRY: '1',
+    DO_NOT_TRACK: '1',
+  }
+  for (const key of skillsCliEnvAllowlist) {
+    if (sourceEnv[key] !== undefined) env[key] = sourceEnv[key]
+  }
+  return env
+}
 
 export type AiAgentSkill = {
   code: string
@@ -266,7 +303,7 @@ async function runSkillsCli(args: string[], workspace: string) {
   try {
     return await execFile(process.execPath, [cliPath, ...args], {
       cwd: workspace,
-      env: { ...process.env, DISABLE_TELEMETRY: '1', DO_NOT_TRACK: '1' },
+      env: buildSkillsCliEnv(),
       timeout: 180_000,
       maxBuffer: 5 * 1024 * 1024,
     })
@@ -346,8 +383,14 @@ export async function installAiAgentSkillZip(filePath: string, workspace?: strin
       } catch {
         throw new AiAgentSkillZipError('SKILL.md 的技能名称或能力声明无效')
       }
-      await getAiAgentSkillScriptPaths(directory).catch(() => {
-        throw new AiAgentSkillZipError('技能脚本超过运行限制')
+      await getAiAgentSkillScriptPaths(directory).catch((error) => {
+        const message =
+          error instanceof Error && error.message.includes('符号链接')
+            ? '技能目录不能包含符号链接'
+            : error instanceof Error && error.message
+              ? error.message
+              : '技能脚本校验失败'
+        throw new AiAgentSkillZipError(message)
       })
 
       const destination = join(skills, code)
@@ -439,9 +482,27 @@ export async function loadAiAgentSkill(
   const filePath = await resolveSkillFile(skillPath, resourcePath)
   const fileHandle = await open(filePath, 'r')
   try {
-    const realPath = await fileHandle.stat()
-    if (!realPath.isFile()) throw new Error('技能资源无效')
-    return await fileHandle.readFile({ encoding: 'utf8' })
+    const fileStat = await fileHandle.stat()
+    if (!fileStat.isFile()) throw new Error('技能资源无效')
+    if (fileStat.size > maxSkillFileReadBytes) {
+      throw new Error(`技能资源超过读取上限（最大 ${maxSkillFileReadBytes / 1024} KiB）`)
+    }
+    const buffer = Buffer.alloc(maxSkillFileReadBytes + 1)
+    let totalBytes = 0
+    while (totalBytes <= maxSkillFileReadBytes) {
+      const { bytesRead } = await fileHandle.read(
+        buffer,
+        totalBytes,
+        buffer.length - totalBytes,
+        null
+      )
+      if (bytesRead === 0) break
+      totalBytes += bytesRead
+    }
+    if (totalBytes > maxSkillFileReadBytes) {
+      throw new Error(`技能资源超过读取上限（最大 ${maxSkillFileReadBytes / 1024} KiB）`)
+    }
+    return buffer.subarray(0, totalBytes).toString('utf8')
   } finally {
     await fileHandle.close()
   }

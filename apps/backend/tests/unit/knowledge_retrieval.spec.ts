@@ -1,7 +1,11 @@
 import { test } from '@japa/runner'
 
 import type { KnowledgeProviderSearchResult } from '#services/knowledge_provider'
-import { fuseKnowledgeCandidates, rerankKnowledgeCandidates } from '#services/knowledge_retrieval'
+import {
+  fuseKnowledgeCandidates,
+  isAllowedRerankUrl,
+  rerankKnowledgeCandidates,
+} from '#services/knowledge_retrieval'
 
 function makeCandidate(chunkId: number, similarity: number, content = `chunk-${chunkId}`) {
   return {
@@ -81,6 +85,51 @@ test.group('knowledge retrieval', () => {
     })
     assert.deepEqual(
       failed.map((item) => item.chunkId),
+      [1, 2]
+    )
+  })
+
+  test('validates rerank URLs against metadata SSRF and enforces redirect error mode', async ({
+    assert,
+  }) => {
+    assert.isTrue(isAllowedRerankUrl('https://rerank.example.com/v1/rerank'))
+    assert.isTrue(isAllowedRerankUrl('http://127.0.0.1:11434/v1/rerank'))
+    assert.isFalse(isAllowedRerankUrl('file:///etc/passwd'))
+    assert.isFalse(isAllowedRerankUrl('https://user:pass@rerank.example.com/v1/rerank'))
+    assert.isFalse(isAllowedRerankUrl('http://169.254.169.254/latest/meta-data/'))
+    assert.isFalse(isAllowedRerankUrl('http://metadata.google.internal/computeMetadata/v1/'))
+    assert.isFalse(isAllowedRerankUrl('http://[fe80::1]/rerank'))
+    assert.isFalse(isAllowedRerankUrl('http://[fd00:ec2::254]/latest/meta-data/'))
+    assert.isFalse(isAllowedRerankUrl('http://[fd00:0ec2::254]/latest/meta-data/'))
+
+    let observedRedirect: string | undefined
+    const candidates = [makeCandidate(1, 0.9), makeCandidate(2, 0.8)]
+    await rerankKnowledgeCandidates({
+      query: 'test',
+      candidates,
+      topN: 2,
+      config: { url: 'https://rerank.example.com/v1/rerank' },
+      fetchImpl: (async (_url, init) => {
+        observedRedirect = init?.redirect
+        return new Response(JSON.stringify({ results: [] }), { status: 200 })
+      }) as typeof fetch,
+    })
+    assert.equal(observedRedirect, 'error')
+
+    let called = false
+    const blocked = await rerankKnowledgeCandidates({
+      query: 'test',
+      candidates,
+      topN: 2,
+      config: { url: 'http://169.254.169.254/latest/meta-data/' },
+      fetchImpl: (async () => {
+        called = true
+        return new Response('{}', { status: 200 })
+      }) as typeof fetch,
+    })
+    assert.isFalse(called)
+    assert.deepEqual(
+      blocked.map((item) => item.chunkId),
       [1, 2]
     )
   })

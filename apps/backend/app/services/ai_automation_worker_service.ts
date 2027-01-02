@@ -5,16 +5,18 @@ import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 
-import { getAiRequestTimeout } from '#ai/chat/ai_agent_service'
 import { getSafeAiErrorMessage } from '#ai/chat/turn/ai_chat_turn_recovery'
 import { runAiChatAssistantTurn } from '#ai/chat/turn/ai_chat_turn_service'
+import { getAiRequestTimeout } from '#ai/core/ai_agent_config'
 import AiAutomation from '#models/ai_automation'
 import AiAutomationRun from '#models/ai_automation_run'
 import AiChatConversation from '#models/ai_chat_conversation'
 import AiChatMessage from '#models/ai_chat_message'
+import User from '#models/user'
 import { deliverAiAutomationRun } from '#services/ai_automation_delivery_service'
 import { getNextAiAutomationRunAt } from '#services/ai_automation_schedule'
 import { automationRunConversationTitle } from '#services/ai_automation_service'
+import { checkUserMonthlyAiBudget } from '#services/ai_budget_service'
 import { logContext } from '#support/request_correlation'
 
 const heartbeatIntervalMs = 30_000
@@ -127,7 +129,7 @@ async function claimQueuedRun() {
   })
 }
 
-async function finishRun(
+export async function finishRun(
   run: AiAutomationRun,
   automation: AiAutomation,
   status: 'completed' | 'failed',
@@ -146,7 +148,7 @@ async function finishRun(
       heartbeatAt: null,
       updatedAt: completedAt,
     })
-  if (!updated) return
+  if (updated[0] !== 1) return
   await run.refresh()
   run.deliveryResults = await deliverAiAutomationRun({
     automation,
@@ -172,7 +174,9 @@ async function finishRun(
 
 async function deliverStaleRunFailure(runId: number) {
   const run = await AiAutomationRun.find(runId)
-  const automation = run?.automationId ? await AiAutomation.find(run.automationId) : null
+  const automation = run?.automationId
+    ? await AiAutomation.query().where('id', run.automationId).whereNull('deleted_at').first()
+    : null
   if (!run || !automation) return
   run.deliveryResults = await deliverAiAutomationRun({
     automation,
@@ -184,16 +188,38 @@ async function deliverStaleRunFailure(runId: number) {
   await run.save()
 }
 
-async function executeQueuedRun(runId: number) {
+async function executeQueuedRun(runId: number, workerSignal?: AbortSignal) {
   const run = await AiAutomationRun.find(runId)
   if (!run || run.status !== 'running') return
-  const automation = run.automationId ? await AiAutomation.find(run.automationId) : null
+  const automation = run.automationId
+    ? await AiAutomation.query().where('id', run.automationId).whereNull('deleted_at').first()
+    : null
   if (!automation) {
     run.status = 'failed'
     run.error = '自动化任务已不可用'
     run.completedAt = DateTime.now()
     run.heartbeatAt = null
     await run.save()
+    return
+  }
+
+  const owner = await User.query().where('id', run.userId).whereNull('disabled_at').first()
+  if (!owner) {
+    await finishRun(run, automation, 'failed', '', '任务所属用户不可用')
+    return
+  }
+  const budget = await checkUserMonthlyAiBudget(owner.id, {
+    tokenLimit:
+      owner.monthlyAiTokenLimit !== null && owner.monthlyAiTokenLimit !== undefined
+        ? Number(owner.monthlyAiTokenLimit)
+        : null,
+    costLimitUsd:
+      owner.monthlyAiBudgetUsd !== null && owner.monthlyAiBudgetUsd !== undefined
+        ? Number(owner.monthlyAiBudgetUsd)
+        : null,
+  })
+  if (!budget.allowed) {
+    await finishRun(run, automation, 'failed', '', budget.reason ?? '本月 AI 配额已用尽')
     return
   }
 
@@ -210,12 +236,18 @@ async function executeQueuedRun(runId: number) {
     content: automation.prompt,
   })
   const abort = new AbortController()
+  const onWorkerAbort = () => abort.abort()
+  if (workerSignal?.aborted) abort.abort()
+  else workerSignal?.addEventListener('abort', onWorkerAbort, { once: true })
   const timeout = setTimeout(() => abort.abort(), await getAiRequestTimeout())
   const heartbeat = setInterval(() => {
     void AiAutomationRun.query()
       .where('id', run.id)
       .where('status', 'running')
       .update({ heartbeatAt: DateTime.now() })
+      .catch((error) => {
+        logger.warn({ err: error, automationRunId: run.id }, 'Automation heartbeat update failed')
+      })
   }, heartbeatIntervalMs)
   try {
     const assistantMessage = await runAiChatAssistantTurn({
@@ -241,6 +273,7 @@ async function executeQueuedRun(runId: number) {
     logger.error({ err: error, automationRunId: runId }, 'Automation execution failed')
     await finishRun(run, automation, 'failed', '', getSafeAiErrorMessage(error))
   } finally {
+    workerSignal?.removeEventListener('abort', onWorkerAbort)
     clearTimeout(timeout)
     clearInterval(heartbeat)
   }
@@ -248,26 +281,37 @@ async function executeQueuedRun(runId: number) {
 
 export async function runAiAutomationWorker() {
   let stopping = false
+  const activeAbort = new AbortController()
   const stop = () => {
     stopping = true
+    activeAbort.abort()
   }
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
   try {
     while (!stopping) {
-      const staleRunId = await recoverStaleRun()
-      if (staleRunId) {
-        logger.warn({ automationRunId: staleRunId }, 'Automation heartbeat expired')
-        await deliverStaleRunFailure(staleRunId)
+      try {
+        const staleRunId = await recoverStaleRun()
+        if (staleRunId) {
+          logger.warn({ automationRunId: staleRunId }, 'Automation heartbeat expired')
+          await deliverStaleRunFailure(staleRunId)
+        }
+        await enqueueDueAutomations()
+        const runId = await claimQueuedRun()
+        if (runId) {
+          const traceId = randomUUID()
+          await logContext.run({ traceId, requestId: traceId, automationRunId: runId }, () =>
+            executeQueuedRun(runId, activeAbort.signal)
+          )
+        } else {
+          await sleep(1_000, undefined, { signal: activeAbort.signal }).catch(() => undefined)
+        }
+      } catch (error) {
+        logger.error({ err: error }, 'Automation worker loop iteration failed')
+        if (!stopping) {
+          await sleep(1_000, undefined, { signal: activeAbort.signal }).catch(() => undefined)
+        }
       }
-      await enqueueDueAutomations()
-      const runId = await claimQueuedRun()
-      if (runId) {
-        const traceId = randomUUID()
-        await logContext.run({ traceId, requestId: traceId, automationRunId: runId }, () =>
-          executeQueuedRun(runId)
-        )
-      } else await sleep(1_000)
     }
   } finally {
     process.off('SIGINT', stop)

@@ -1,12 +1,24 @@
 import crypto from 'node:crypto'
 
 import { Bouncer } from '@adonisjs/bouncer'
+import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 
 import { access } from '#abilities/main'
 import KnowledgeDocument from '#models/knowledge_document'
 import User from '#models/user'
 import { getKnowledgeProvider } from '#services/knowledge_provider'
+import PostgresKnowledgeProvider from '#services/postgres_knowledge_provider'
+
+export const MAX_KNOWLEDGE_SEARCH_LIMIT = 20
+export const MAX_KNOWLEDGE_CATALOG_LIMIT = 50
+const DEFAULT_KNOWLEDGE_SEARCH_LIMIT = 5
+const DEFAULT_KNOWLEDGE_CATALOG_LIMIT = 12
+
+function normalizeLimit(value: number | undefined, fallback: number, max: number) {
+  if (value === undefined || !Number.isFinite(value)) return fallback
+  return Math.min(Math.max(Math.trunc(value), 1), max)
+}
 
 export { splitKnowledgeContent } from '#services/knowledge_chunking'
 export { extractKnowledgeSearchTerms } from '#services/knowledge_chunking'
@@ -74,7 +86,14 @@ export async function createKnowledgeDocument(input: CreateKnowledgeDocumentInpu
       }),
     })
   } catch (error) {
-    await document.delete()
+    try {
+      await document.delete()
+    } catch (cleanupError) {
+      logger.warn(
+        { err: cleanupError, documentId: document.id },
+        'Failed to remove knowledge document after indexing failure'
+      )
+    }
     throw error
   }
   return document
@@ -84,17 +103,27 @@ export async function indexKnowledgeDocument(document: KnowledgeDocument) {
   const chunks = await prepareDocument(document.content)
   const contentHash = crypto.createHash('sha256').update(document.content).digest('hex')
   const provider = getKnowledgeProvider()
-
-  await provider.indexDocument({
+  const indexInput = {
     documentId: document.id,
     chunks,
     catalogText: buildKnowledgeCatalogText({
       title: document.title,
       metadata: document,
     }),
-  })
+  }
+
+  if (provider instanceof PostgresKnowledgeProvider) {
+    await provider.indexDocument(indexInput, contentHash)
+    document.contentHash = contentHash
+    return
+  }
+
+  await provider.indexDocument(indexInput)
   document.contentHash = contentHash
-  await document.save()
+  await db.transaction(async (trx) => {
+    document.useTransaction(trx)
+    await document.save()
+  })
 }
 
 export async function deleteKnowledgeDocument(document: KnowledgeDocument) {
@@ -125,7 +154,11 @@ export async function searchKnowledge(input: {
   const query = input.query.trim()
   if (!query) throw new Error('知识库检索内容不能为空')
 
-  const limit = input.limit ?? 5
+  const limit = normalizeLimit(
+    input.limit,
+    DEFAULT_KNOWLEDGE_SEARCH_LIMIT,
+    MAX_KNOWLEDGE_SEARCH_LIMIT
+  )
   const documentIds = [...new Set(input.documentIds)].filter((id) => Number.isInteger(id) && id > 0)
   if (!documentIds.length) throw new Error('文档精检索必须使用目录检索结果')
 
@@ -149,7 +182,11 @@ export async function searchKnowledgeCatalog(input: {
   const query = input.query.trim()
   if (!query) throw new Error('知识库目录检索内容不能为空')
 
-  const limit = input.limit ?? 12
+  const limit = normalizeLimit(
+    input.limit,
+    DEFAULT_KNOWLEDGE_CATALOG_LIMIT,
+    MAX_KNOWLEDGE_CATALOG_LIMIT
+  )
   const user = await User.findOrFail(input.userId)
   const providerAccess = await knowledgeProviderAccess(user, input.publicOnly ?? false)
 

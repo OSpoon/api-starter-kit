@@ -119,7 +119,14 @@ export class PostgresImConfigurationChangeListener implements ImConfigurationCha
       this.logger.info({}, 'IM configuration listener connected')
       // Reconcile after every successful connection so notifications missed
       // while disconnected cannot leave this worker on stale credentials.
-      await this.options.onChange()
+      try {
+        await this.options.onChange()
+      } catch (error) {
+        this.logger.error(
+          { err: error, operation: 'reload_after_connect' },
+          'IM configuration reload after connect failed'
+        )
+      }
     } catch (error) {
       handleConnectionLoss(error)
     }

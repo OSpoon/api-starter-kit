@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 
 import type { HttpContext } from '@adonisjs/core/http'
+import logger from '@adonisjs/core/services/logger'
 import type { AiChatPendingConfirmation } from '@api-starter-kit/ai-chat-contract'
 import { DateTime } from 'luxon'
 
@@ -10,13 +11,43 @@ import {
   getAiAgentAction,
   getAiAgentActionChangeSummary,
 } from '#ai/core/ai_agent_action_registry'
-import { AiAgentPermissionDeniedError } from '#ai/core/ai_agent_authorization'
+import {
+  AiAgentPermissionDeniedError,
+  ensureAiAgentPermission,
+} from '#ai/core/ai_agent_authorization'
 import { sanitizeAiAgentToolErrorMessage } from '#ai/core/ai_agent_tool_errors'
+import { isOpenApiAgentToolName } from '#ai/registry/ai_agent_openapi_tool_registry'
 import AiAgentConfirmation from '#models/ai_agent_confirmation'
 import AiChatMessage, { type AiChatRuntimeDetail } from '#models/ai_chat_message'
+import User from '#models/user'
 import { recordAuditEvent } from '#services/audit_log'
 
 const confirmationLifetimeMinutes = 5
+const knowledgeToolNames = new Set(['search_knowledge_catalog', 'search_knowledge'])
+
+async function ensureConfirmationActionPermission(
+  userId: number,
+  actionName: string,
+  toolName?: unknown
+) {
+  if (actionName === 'call_builtin_tool') {
+    if (typeof toolName === 'string' && knowledgeToolNames.has(toolName)) {
+      await ensureAiAgentPermission(userId, 'knowledge:read')
+      return
+    }
+    if (toolName === 'read_pdf_attachment') {
+      await User.findOrFail(userId)
+      return
+    }
+    if (typeof toolName === 'string' && isOpenApiAgentToolName(toolName)) {
+      await User.findOrFail(userId)
+      return
+    }
+    await ensureAiAgentPermission(userId, 'agent-config:read')
+    return
+  }
+  await ensureAiAgentActionPermission(userId, actionName)
+}
 
 export function findPendingConfirmationTool(
   runtimeDetails: AiChatRuntimeDetail[],
@@ -185,9 +216,6 @@ const actionTitles: Record<string, string> = {
   create_role: '确认创建角色',
   update_role: '确认更新角色',
   delete_role: '确认删除角色',
-  create_permission: '确认创建权限',
-  update_permission: '确认更新权限',
-  delete_permission: '确认删除权限',
   call_builtin_tool: '确认调用工具',
   call_mcp_tool: '确认调用 MCP 工具',
 }
@@ -253,7 +281,7 @@ export async function proposeAiAgentAction(input: {
 
   let preparation
   try {
-    await ensureAiAgentActionPermission(input.userId, input.action)
+    await ensureConfirmationActionPermission(input.userId, input.action, input.actionInput.toolName)
     preparation = await action.prepare(input.actionInput, input.userId)
   } catch (error) {
     throw new AiAgentConfirmationError(
@@ -496,8 +524,15 @@ export async function confirmAiAgentAction(
     throw new AiAgentConfirmationError('确认请求已处理', 409)
   }
   if (confirmation.expiresAt <= now) {
+    const expiredUpdated = await AiAgentConfirmation.query()
+      .where('id', confirmation.id)
+      .where('status', 'pending')
+      .whereNull('execution_token')
+      .update({ status: 'expired', updatedAt: now })
+    if (expiredUpdated[0] !== 1) {
+      throw new AiAgentConfirmationError('确认请求已被处理或已过期', 409)
+    }
     confirmation.status = 'expired'
-    await confirmation.save()
     await appendConfirmationRuntimeDetail(confirmation, 'expired', '确认请求已过期，请重新发起')
     await recordAuditEvent(ctx, {
       actorUserId: input.userId,
@@ -532,26 +567,70 @@ export async function confirmAiAgentAction(
 
   const action = getAiAgentAction(confirmation.action)
   if (!action) {
+    const failed = await AiAgentConfirmation.query()
+      .where('id', confirmation.id)
+      .where('status', 'pending')
+      .where('execution_token', executionToken)
+      .update({ status: 'failed', updatedAt: DateTime.now() })
+    if (failed[0] !== 1) {
+      throw new AiAgentConfirmationError('确认请求已被处理或已失效', 409)
+    }
     confirmation.status = 'failed'
-    await confirmation.save()
     await appendConfirmationRuntimeDetail(confirmation, 'failed', '不支持的确认操作')
     throw new AiAgentConfirmationError('不支持的确认操作', 422)
   }
 
   let executionResult: Record<string, unknown> | void
   try {
-    await ensureAiAgentActionPermission(input.userId, confirmation.action)
+    await ensureConfirmationActionPermission(
+      input.userId,
+      confirmation.action,
+      confirmation.payload?.toolName
+    )
     executionResult = await action.execute({ confirmation, ctx, signal: input.signal })
   } catch (error) {
     if (error instanceof AiAgentPermissionDeniedError) {
       await AiAgentConfirmation.query()
         .where('id', confirmation.id)
+        .where('status', 'pending')
         .where('execution_token', executionToken)
         .update({ executionToken: null, executionStartedAt: null })
       throw new AiAgentConfirmationError(error.message, 403)
     }
+    const isAbortError =
+      input.signal?.aborted === true || (error instanceof Error && error.name === 'AbortError')
+    const isSafeReadOnlyTool =
+      confirmation.action === 'call_builtin_tool' &&
+      (knowledgeToolNames.has(String(confirmation.payload?.toolName ?? '')) ||
+        confirmation.payload?.toolName === 'read_pdf_attachment' ||
+        confirmation.targetSummary?.method === 'GET')
+    if (isAbortError && isSafeReadOnlyTool) {
+      await AiAgentConfirmation.query()
+        .where('id', confirmation.id)
+        .where('status', 'pending')
+        .where('execution_token', executionToken)
+        .update({ executionToken: null, executionStartedAt: null })
+      logger.warn(
+        { confirmationId: confirmation.id, action: confirmation.action },
+        'Released execution lock after client abort on read-only confirmation'
+      )
+      throw new AiAgentConfirmationError('请求已中断，请重新确认', 409)
+    }
+    if (isAbortError) {
+      logger.warn(
+        { confirmationId: confirmation.id, action: confirmation.action },
+        'Confirmation execution aborted before completion; marking failed to prevent duplicate execution'
+      )
+    }
+    const failed = await AiAgentConfirmation.query()
+      .where('id', confirmation.id)
+      .where('status', 'pending')
+      .where('execution_token', executionToken)
+      .update({ status: 'failed', updatedAt: DateTime.now() })
+    if (failed[0] !== 1) {
+      throw new AiAgentConfirmationError('确认请求已被处理或已失效', 409)
+    }
     confirmation.status = 'failed'
-    await confirmation.save()
     const errorMessage = error instanceof Error ? error.message : '受控操作执行失败'
     await appendConfirmationRuntimeDetail(confirmation, 'failed', errorMessage)
     if (confirmation.action === 'call_builtin_tool' || confirmation.action === 'call_mcp_tool') {
@@ -566,10 +645,42 @@ export async function confirmAiAgentAction(
     throw new AiAgentConfirmationError(errorMessage, 409)
   }
 
+  const confirmedAt = DateTime.now()
+  const confirmed = await AiAgentConfirmation.query()
+    .where('id', confirmation.id)
+    .where('status', 'pending')
+    .where('execution_token', executionToken)
+    .update({
+      status: 'confirmed',
+      confirmedAt,
+      confirmedByUserId: input.userId,
+      updatedAt: confirmedAt,
+    })
+  if (confirmed[0] !== 1) {
+    logger.error(
+      {
+        confirmationId: confirmation.id,
+        action: confirmation.action,
+        userId: input.userId,
+      },
+      'Confirmation action executed but failed to transition confirmation row to confirmed'
+    )
+    await recordAuditEvent(ctx, {
+      actorUserId: input.userId,
+      action: 'agent.action_terminal_conflict',
+      targetType: confirmation.targetType ?? 'agent_action',
+      targetId: confirmation.targetId,
+      metadata: {
+        action: confirmation.action,
+        confirmationId: confirmation.id,
+        source: 'ai_agent',
+      },
+    })
+    throw new AiAgentConfirmationError('操作已执行，但确认状态更新冲突，请刷新检查操作记录', 409)
+  }
   confirmation.status = 'confirmed'
-  confirmation.confirmedAt = DateTime.now()
+  confirmation.confirmedAt = confirmedAt
   confirmation.confirmedByUserId = input.userId
-  await confirmation.save()
   await appendConfirmationRuntimeDetail(confirmation, 'confirmed')
 
   await recordAuditEvent(ctx, {

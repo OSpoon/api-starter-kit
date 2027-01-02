@@ -1,3 +1,6 @@
+import { lstat } from 'node:fs/promises'
+import { join } from 'node:path'
+
 import type { CallToolResult } from '@earendil-works/pi-mcp'
 import { createMcpToolName } from '@earendil-works/pi-mcp'
 
@@ -5,11 +8,14 @@ import type { AgentTool, AgentToolParameters } from '#ai/agent'
 import { acquireAiAgentMcpClient } from '#ai/agent/mcp/mcp_client'
 import { readAiAgentMcpOutput, saveAiAgentMcpOutput } from '#ai/agent/mcp/mcp_output_store'
 import { toAiAgentMcpLlmContent } from '#ai/agent/mcp/mcp_result_content'
+import { getPiAgentPath } from '#ai/agent/pi/paths'
 import { redactAiAgentSensitiveText } from '#ai/core/ai_agent_sensitive_data'
 import type { AiAgentToolContext } from '#ai/core/ai_agent_tool_context'
 import { sanitizeAiAgentToolErrorMessage } from '#ai/core/ai_agent_tool_errors'
 import type { AiAgentMcpServer } from '#services/ai_agent_mcp_configuration_service'
 import { recordAuditEvent } from '#services/audit_log'
+
+export const MAX_SAVED_OUTPUT_READ_BYTES = 2 * 1024 * 1024
 
 export type AiAgentMcpProtocolCapabilities = {
   tools: boolean
@@ -232,31 +238,60 @@ export function createAiAgentMcpSavedOutputTool(
           ? (args as Record<string, unknown>)
           : {}
       const outputId = typeof input.outputId === 'string' ? input.outputId : ''
-      const { data, extension } = await readAiAgentMcpOutput(context.conversationId, outputId)
-      const textualExtensions = new Set([
-        '.txt',
-        '.json',
-        '.xml',
-        '.csv',
-        '.md',
-        '.html',
-        '.yaml',
-        '.yml',
-      ])
-      const content = textualExtensions.has(extension)
-        ? redactAiAgentSensitiveText(data.toString('utf8'))
-        : `Base64 output (${data.byteLength} bytes):\n${data.toString('base64')}`
-      await recordAuditEvent(context.auditContext, {
-        actorUserId: context.userId,
-        source: 'ai_agent',
-        action: 'agent.mcp_saved_output_read',
-        targetType: 'mcp_output',
-        targetId: outputId,
-        metadata: { conversationId: context.conversationId, byteLength: data.byteLength },
-      })
-      return {
-        content: [{ type: 'text', text: content }],
-        details: { kind: 'mcp_saved_output', byteLength: data.byteLength },
+      try {
+        const match = /^mcp-output:\/\/([0-9a-f-]{36})(\.[a-z0-9]{1,8})?$/i.exec(outputId)
+        if (!match) throw new Error('MCP 输出引用无效')
+        const [, id, parsedExtension = '.bin'] = match
+        const filePath = join(
+          getPiAgentPath('mcp', 'outputs', String(context.conversationId)),
+          `${id}${parsedExtension}`
+        )
+        const fileStat = await lstat(filePath)
+        if (!fileStat.isFile()) throw new Error('MCP 输出引用无效')
+        if (fileStat.size > MAX_SAVED_OUTPUT_READ_BYTES) {
+          throw new Error(
+            `保存的 MCP 输出文件超过读取上限（最大 ${MAX_SAVED_OUTPUT_READ_BYTES / (1024 * 1024)} MiB）`
+          )
+        }
+        const { data, extension } = await readAiAgentMcpOutput(context.conversationId, outputId)
+        if (data.byteLength > MAX_SAVED_OUTPUT_READ_BYTES) {
+          throw new Error(
+            `保存的 MCP 输出文件超过读取上限（最大 ${MAX_SAVED_OUTPUT_READ_BYTES / (1024 * 1024)} MiB）`
+          )
+        }
+        const textualExtensions = new Set([
+          '.txt',
+          '.json',
+          '.xml',
+          '.csv',
+          '.md',
+          '.html',
+          '.yaml',
+          '.yml',
+        ])
+        const content = textualExtensions.has(extension)
+          ? redactAiAgentSensitiveText(data.toString('utf8'))
+          : `Base64 output (${data.byteLength} bytes):\n${data.toString('base64')}`
+        await recordAuditEvent(context.auditContext, {
+          actorUserId: context.userId,
+          source: 'ai_agent',
+          action: 'agent.mcp_saved_output_read',
+          targetType: 'mcp_output',
+          targetId: outputId,
+          metadata: { conversationId: context.conversationId, byteLength: data.byteLength },
+        })
+        return {
+          content: [{ type: 'text', text: content }],
+          details: { kind: 'mcp_saved_output', byteLength: data.byteLength },
+        }
+      } catch (error) {
+        const message =
+          sanitizeAiAgentToolErrorMessage(error instanceof Error ? error.message : undefined) ??
+          '读取保存的 MCP 输出失败'
+        return {
+          content: [{ type: 'text', text: message }],
+          details: { kind: 'action_error', code: 'failed', message },
+        }
       }
     },
   }

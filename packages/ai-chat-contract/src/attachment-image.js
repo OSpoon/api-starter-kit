@@ -29,16 +29,16 @@ export function resolveAiChatAttachmentImageNodes(nodes, imageSource) {
     const [tag, attrs] = node
     if (tag === 'img' && attrs?.src === 'attachment:image') {
       if (imageSource) {
-        attrs.src = imageSource
-        result.push(node)
+        result.push([tag, { ...attrs, src: imageSource }, ...node.slice(2)])
       }
       continue
     }
     if (!skippedTags.has(tag) && node.length > 2) {
       const next = resolveAiChatAttachmentImageNodes(node.slice(2), imageSource)
-      node.splice(2, node.length - 2, ...next)
+      result.push([tag, attrs, ...next])
+    } else {
+      result.push(node)
     }
-    result.push(node)
   }
   return result
 }

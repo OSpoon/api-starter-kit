@@ -1,5 +1,7 @@
 import vine from '@vinejs/vine'
 
+import { OutboundUrlError, validateOutboundUrl } from '#security/outbound_url_guard'
+
 const channel = vine.enum(['wecom', 'feishu', 'dingtalk'] as const)
 const channels = vine
   .string()
@@ -8,6 +10,22 @@ const channels = vine
   .regex(/^(?:wecom|feishu|dingtalk)(?:,(?:wecom|feishu|dingtalk))*$/)
 const optionalString = (maxLength: number) =>
   vine.string().trim().maxLength(maxLength).optional().nullable()
+
+const validEndpointUrl = vine.createRule((value: unknown, _options, field) => {
+  if (typeof value !== 'string' || !value.trim()) return
+  try {
+    validateOutboundUrl(value.trim(), { allowHttp: true, allowPrivate: true })
+  } catch (error) {
+    field.report(
+      error instanceof OutboundUrlError ? error.message : '端点地址必须是有效的 HTTP/HTTPS URL',
+      'im_configuration.invalid_endpoint',
+      field
+    )
+  }
+})
+
+const optionalEndpoint = () =>
+  vine.string().trim().maxLength(500).use(validEndpointUrl()).optional().nullable()
 
 export const listImBotsValidator = vine.compile(
   vine.object({
@@ -24,7 +42,7 @@ export const createImBotValidator = vine.compile(
     channel,
     identifier: vine.string().trim().minLength(1).maxLength(160),
     secret: vine.string().trim().minLength(1).maxLength(500),
-    endpoint: optionalString(500),
+    endpoint: optionalEndpoint(),
     cardTemplateId: optionalString(200),
     streamingCardTemplateId: optionalString(200),
     enabled: vine.boolean().optional(),
@@ -36,7 +54,7 @@ export const updateImBotValidator = vine.compile(
     name: vine.string().trim().maxLength(160).optional(),
     identifier: vine.string().trim().maxLength(160).optional().nullable(),
     secret: vine.string().trim().maxLength(500).optional().nullable(),
-    endpoint: optionalString(500),
+    endpoint: optionalEndpoint(),
     cardTemplateId: optionalString(200),
     streamingCardTemplateId: optionalString(200),
     enabled: vine.boolean().optional(),

@@ -2,6 +2,7 @@ import { CronExpressionParser } from 'cron-parser'
 import { DateTime } from 'luxon'
 
 import type { AiAutomationScheduleKind } from '#models/ai_automation'
+import { OutboundUrlError, validateOutboundUrl } from '#security/outbound_url_guard'
 
 export type AiAutomationScheduleInput = {
   scheduleKind: AiAutomationScheduleKind
@@ -81,14 +82,12 @@ export function getNextAiAutomationRunAt(input: AiAutomationScheduleInput, after
 }
 
 export function validateAiAutomationWebhookUrl(value: string) {
-  let url: URL
   try {
-    url = new URL(value)
-  } catch {
+    return validateOutboundUrl(value, { requireHttps: true, rejectHash: true }).toString()
+  } catch (error) {
+    if (error instanceof OutboundUrlError) {
+      throw new Error(error.message)
+    }
     throw new Error('Webhook 地址无效')
   }
-  if (url.protocol !== 'https:' || url.username || url.password || url.hash) {
-    throw new Error('Webhook 必须使用 HTTPS 地址，不支持凭据或片段')
-  }
-  return url.toString()
 }

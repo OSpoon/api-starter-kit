@@ -1,10 +1,13 @@
 import crypto from 'node:crypto'
 
+import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 
 import ChannelBindingChallenge from '#models/channel_binding_challenge'
-import type { ChannelName } from '#models/channel_identity'
-import { bindChannelIdentity } from '#services/channel_identity_service'
+import ChannelIdentity, {
+  type ChannelIdentityStatus,
+  type ChannelName,
+} from '#models/channel_identity'
 
 const CHALLENGE_TTL_MINUTES = 10
 
@@ -58,28 +61,69 @@ export async function createChannelBindingChallenge(input: {
 }
 
 export async function consumeChannelBindingChallenge(input: { code: string; userId: number }) {
-  const challenge = await ChannelBindingChallenge.query()
-    .where('code_hash', hashCode(input.code))
-    .whereNull('used_at')
-    .where('expires_at', '>', DateTime.utc().toSQL()!)
-    .first()
-  if (!challenge) throw new ChannelBindingError('绑定码无效或已过期', 404)
+  return db.transaction(async (trx) => {
+    const now = DateTime.utc().toSQL()!
+    const challenge = await ChannelBindingChallenge.query({ client: trx })
+      .where('code_hash', hashCode(input.code))
+      .whereNull('used_at')
+      .where('expires_at', '>', now)
+      .forUpdate()
+      .first()
+    if (!challenge) throw new ChannelBindingError('绑定码无效或已过期', 404)
 
-  const claimed = await ChannelBindingChallenge.query()
-    .where('id', challenge.id)
-    .whereNull('used_at')
-    .where('expires_at', '>', DateTime.utc().toSQL()!)
-    .update({ usedAt: DateTime.utc() })
-  if (claimed[0] !== 1) throw new ChannelBindingError('绑定码已被使用', 409)
+    const claimed = await ChannelBindingChallenge.query({ client: trx })
+      .where('id', challenge.id)
+      .whereNull('used_at')
+      .where('expires_at', '>', now)
+      .update({ usedAt: DateTime.utc() })
+    if (claimed[0] !== 1) throw new ChannelBindingError('绑定码已被使用', 409)
 
-  try {
-    return await bindChannelIdentity({
-      channel: challenge.channel,
-      externalTenantId: challenge.externalTenantId,
-      externalUserId: challenge.externalUserId,
-      userId: input.userId,
-    })
-  } catch (error) {
-    throw new ChannelBindingError(error instanceof Error ? error.message : '无法完成渠道绑定', 409)
-  }
+    const externalTenantId = challenge.externalTenantId.trim()
+    const externalUserId = challenge.externalUserId.trim()
+    if (!externalTenantId || !externalUserId) {
+      throw new ChannelBindingError('无法完成渠道绑定', 409)
+    }
+
+    const existing = await ChannelIdentity.query({ client: trx })
+      .where('channel', challenge.channel)
+      .where('external_tenant_id', externalTenantId)
+      .where('external_user_id', externalUserId)
+      .forUpdate()
+      .first()
+
+    if (existing && existing.userId !== input.userId && existing.status === 'active') {
+      throw new ChannelBindingError('This channel identity is already bound to another user', 409)
+    }
+
+    if (existing) {
+      existing.useTransaction(trx)
+      existing.merge({
+        userId: input.userId,
+        status: 'active' satisfies ChannelIdentityStatus,
+        boundAt: DateTime.utc(),
+        revokedAt: null,
+      })
+      await existing.save()
+      return existing
+    }
+
+    try {
+      return await ChannelIdentity.create(
+        {
+          channel: challenge.channel,
+          externalTenantId,
+          externalUserId,
+          userId: input.userId,
+          status: 'active',
+          boundAt: DateTime.utc(),
+        },
+        { client: trx }
+      )
+    } catch (error) {
+      if ((error as { code?: string }).code === '23505') {
+        throw new ChannelBindingError('This channel identity is already bound to another user', 409)
+      }
+      throw error
+    }
+  })
 }

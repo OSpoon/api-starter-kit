@@ -28,11 +28,16 @@ function withSmallWindowBudget(
         if (isRecord(payload)) {
           const field = 'max_tokens' in payload ? 'max_tokens' : 'max_completion_tokens'
           if (payload[field] === 1) {
-            // Estimate prompt tokens with Pi's estimator instead of raw UTF-8 bytes.
-            const estimatedPromptTokens = context.messages.reduce(
-              (sum, message) => sum + estimateTokens(message),
-              0
-            )
+            // Estimate prompt tokens (including system prompt) with Pi's estimator instead of raw UTF-8 bytes.
+            const systemPrompt = (context as { systemPrompt?: unknown }).systemPrompt
+            const systemPromptTokens =
+              typeof systemPrompt === 'string' &&
+              !context.messages.some((message) => message.role === 'system')
+                ? estimateTokens({ role: 'user', content: systemPrompt, timestamp: 0 })
+                : 0
+            const estimatedPromptTokens =
+              systemPromptTokens +
+              context.messages.reduce((sum, message) => sum + estimateTokens(message), 0)
             const room = requestModel.contextWindow - estimatedPromptTokens - 256
             if (room > 1) payload[field] = Math.min(requested, room)
           }

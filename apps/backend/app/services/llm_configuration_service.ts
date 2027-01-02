@@ -3,6 +3,7 @@ import db from '@adonisjs/lucid/services/db'
 
 import type { AiAgentThinkingLevel } from '#ai/core/ai_agent_config'
 import LlmConfiguration from '#models/llm_configuration'
+import { isSameOrigin } from '#security/outbound_url_guard'
 import { reconfigureEmbeddingVectorColumns } from '#services/postgres_knowledge_provider'
 
 export const LLM_REQUEST_TIMEOUT_MS = 180_000
@@ -123,8 +124,21 @@ export async function getTtsReferenceAudio() {
   }
 }
 
+function canFallbackChatApiKey(
+  serviceBaseUrl: string | null | undefined,
+  chatBaseUrl: string | null | undefined
+) {
+  return !serviceBaseUrl?.trim() || isSameOrigin(serviceBaseUrl, chatBaseUrl)
+}
+
 export async function readRuntimeLlmConfiguration() {
   const config = await getLlmConfiguration()
+  const embeddingApiKey =
+    decryptSecret(config.embeddingApiKey) ??
+    (canFallbackChatApiKey(config.embeddingBaseUrl, config.chatBaseUrl)
+      ? decryptSecret(config.chatApiKey)
+      : null) ??
+    'no-key'
   return {
     chat: {
       api: 'openai-completions' as const,
@@ -137,7 +151,7 @@ export async function readRuntimeLlmConfiguration() {
       reasoningLevel: config.chatReasoningLevel,
     },
     embedding: {
-      apiKey: decryptSecret(config.embeddingApiKey) ?? decryptSecret(config.chatApiKey) ?? 'no-key',
+      apiKey: embeddingApiKey,
       baseURL: config.embeddingBaseUrl ?? config.chatBaseUrl,
       model: config.embeddingModel ?? '',
       dimensions: Number(config.embeddingDimensions || 1024),
@@ -168,7 +182,11 @@ export async function readRuntimeLlmConfiguration() {
 export async function updateLlmConfiguration(input: LlmConfigInput) {
   const config = await getLlmConfiguration()
   if (input.service === 'chat') {
-    if (input.chatBaseUrl !== undefined) config.chatBaseUrl = input.chatBaseUrl?.trim() || null
+    if (input.chatBaseUrl !== undefined) {
+      const next = input.chatBaseUrl?.trim() || null
+      if (next !== config.chatBaseUrl) config.chatApiKey = null
+      config.chatBaseUrl = next
+    }
     config.chatModel = input.chatModel.trim()
     config.chatContextWindow = input.chatContextWindow
     config.chatMaxTokens = input.chatMaxTokens
@@ -184,7 +202,9 @@ export async function updateLlmConfiguration(input: LlmConfigInput) {
     if (input.asrApiKey?.trim()) config.asrApiKey = encryptSecret(input.asrApiKey)
   } else if (input.service === 'lightweight') {
     if (input.lightweightBaseUrl !== undefined) {
-      config.lightweightBaseUrl = input.lightweightBaseUrl?.trim() || null
+      const next = input.lightweightBaseUrl?.trim() || null
+      if (next !== config.lightweightBaseUrl) config.lightweightApiKey = null
+      config.lightweightBaseUrl = next
     }
     if (input.lightweightModel !== undefined) {
       config.lightweightModel = input.lightweightModel?.trim() || null
@@ -196,7 +216,9 @@ export async function updateLlmConfiguration(input: LlmConfigInput) {
     }
   } else if (input.service === 'rerank') {
     if (input.rerankBaseUrl !== undefined) {
-      config.rerankBaseUrl = input.rerankBaseUrl?.trim() || null
+      const next = input.rerankBaseUrl?.trim() || null
+      if (next !== config.rerankBaseUrl) config.rerankApiKey = null
+      config.rerankBaseUrl = next
     }
     if (input.rerankModel !== undefined) {
       config.rerankModel = input.rerankModel?.trim() || null
@@ -214,11 +236,13 @@ export async function updateLlmConfiguration(input: LlmConfigInput) {
       config.monthlyUserBudgetUsd =
         input.monthlyUserBudgetUsd === null ? null : input.monthlyUserBudgetUsd.toFixed(4)
     }
-  } else {
+  } else if (input.service === 'embedding') {
     const previousDimensions = Number(config.embeddingDimensions || 1024)
     const nextDimensions = Number(input.embeddingDimensions)
     if (input.embeddingBaseUrl !== undefined) {
-      config.embeddingBaseUrl = input.embeddingBaseUrl?.trim() || null
+      const next = input.embeddingBaseUrl?.trim() || null
+      if (next !== config.embeddingBaseUrl) config.embeddingApiKey = null
+      config.embeddingBaseUrl = next
     }
     if (input.embeddingModel !== undefined) {
       config.embeddingModel = input.embeddingModel?.trim() || null
@@ -305,7 +329,10 @@ export function serializeLlmConfiguration(config: LlmConfiguration) {
       baseUrl: config.embeddingBaseUrl,
       model: config.embeddingModel ?? '',
       dimensions: Number(config.embeddingDimensions || 1024),
-      apiKeyConfigured: Boolean(config.embeddingApiKey || config.chatApiKey),
+      apiKeyConfigured: Boolean(
+        config.embeddingApiKey ||
+        (canFallbackChatApiKey(config.embeddingBaseUrl, config.chatBaseUrl) && config.chatApiKey)
+      ),
     },
     lightweight: {
       baseUrl: config.lightweightBaseUrl,

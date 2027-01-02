@@ -1,4 +1,5 @@
 import { ApiError } from '@api-starter-kit/api-client/api'
+import { tryOnScopeDispose } from '@vueuse/core'
 import type { Ref } from 'vue'
 import { toast } from 'vue-sonner'
 
@@ -46,6 +47,14 @@ export function useAiChatConversations(
 ) {
   const getToken = () => (typeof token === 'function' ? token() : token.value)
   let creatingConversation = false
+  let selectionVersion = 0
+  let selectController: AbortController | null = null
+
+  tryOnScopeDispose(() => {
+    selectionVersion += 1
+    selectController?.abort()
+    selectController = null
+  })
 
   function applyConversationPage(result: AiChatConversationPage, append: boolean) {
     state.conversations.value = append
@@ -119,9 +128,12 @@ export function useAiChatConversations(
   async function ensure() {
     if (state.conversation.value) return state.conversation.value
 
+    const version = selectionVersion
     const conversation = await createAiChatConversation(getToken())
-    state.conversation.value = conversation
-    await refresh()
+    if (selectionVersion === version && !state.conversation.value) {
+      state.conversation.value = conversation
+    }
+    await refresh().catch(() => undefined)
     return conversation
   }
 
@@ -133,11 +145,16 @@ export function useAiChatConversations(
     state.confirmations.value = []
     state.approvalDismissed.value = false
     state.runMeta.value = null
+    state.loading.value = Boolean(state.stopPromise.value)
   }
 
   async function createNew() {
     if (creatingConversation) return
     creatingConversation = true
+    const version = ++selectionVersion
+    selectController?.abort()
+    selectController = null
+    state.loading.value = true
     try {
       const shouldReuseEmptyConversation =
         state.conversation.value &&
@@ -147,9 +164,13 @@ export function useAiChatConversations(
       resetCurrentConversation()
       if (shouldReuseEmptyConversation) return
 
-      state.conversation.value = await createAiChatConversation(getToken())
-      await refresh()
+      state.loading.value = true
+      const created = await createAiChatConversation(getToken())
+      if (selectionVersion !== version) return
+      state.conversation.value = created
+      await refresh().catch(() => undefined)
     } catch (error) {
+      if (selectionVersion !== version) return
       toast.error(
         error instanceof ApiError && error.status === 429
           ? translate('ai_chat.rate_limited')
@@ -159,19 +180,49 @@ export function useAiChatConversations(
       )
     } finally {
       creatingConversation = false
+      if (
+        selectionVersion === version &&
+        !state.abortController.value &&
+        !state.stopPromise.value
+      ) {
+        state.loading.value = false
+      }
     }
   }
 
   async function select(id: string | number) {
+    const version = ++selectionVersion
+    selectController?.abort()
+    const controller = new AbortController()
+    selectController = controller
     state.loading.value = true
     try {
+      const nextConversation = await getAiChatConversation(
+        getToken(),
+        Number(id),
+        1,
+        controller.signal
+      )
+      if (controller.signal.aborted || selectionVersion !== version) return
       resetCurrentConversation()
-      state.conversation.value = await getAiChatConversation(getToken(), Number(id))
+      state.conversation.value = nextConversation
       presentLatestConfirmation(state.confirmations.value)
     } catch (error) {
+      if (
+        controller.signal.aborted ||
+        selectionVersion !== version ||
+        (error instanceof DOMException && error.name === 'AbortError')
+      ) {
+        return
+      }
       toast.error(error instanceof Error ? error.message : translate('common.error'))
     } finally {
-      state.loading.value = false
+      if (selectController === controller) {
+        selectController = null
+        if (!state.abortController.value && !state.stopPromise.value) {
+          state.loading.value = false
+        }
+      }
     }
   }
 
@@ -191,11 +242,14 @@ export function useAiChatConversations(
   }
 
   async function remove(id: string | number) {
+    const targetId = Number(id)
     state.loading.value = true
     try {
-      const removingCurrent = state.conversation.value?.id === Number(id)
-      await deleteAiChatConversation(getToken(), Number(id))
-      if (removingCurrent) {
+      await deleteAiChatConversation(getToken(), targetId)
+      if (state.conversation.value?.id === targetId) {
+        selectionVersion += 1
+        selectController?.abort()
+        selectController = null
         resetCurrentConversation()
         state.conversation.value = null
       }
@@ -204,7 +258,9 @@ export function useAiChatConversations(
     } catch (error) {
       toast.error(error instanceof Error ? error.message : translate('common.error'))
     } finally {
-      state.loading.value = false
+      if (!selectController && !state.abortController.value && !state.stopPromise.value) {
+        state.loading.value = false
+      }
     }
   }
 

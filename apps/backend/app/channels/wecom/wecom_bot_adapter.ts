@@ -16,7 +16,12 @@ import type {
   OutboundMessage,
 } from '#channels/channel_types'
 import { LatestContentStream } from '#channels/latest_content_stream'
-import { getAiChatImageValidationMessage } from '#services/ai_chat_image_service'
+import { assertOutboundUrlAllowed } from '#security/outbound_url_guard'
+import {
+  AiChatImageValidationError,
+  getAiChatImageValidationMessage,
+  MAX_AI_CHAT_IMAGE_BYTES,
+} from '#services/ai_chat_image_service'
 
 export interface WecomBotAdapterOptions {
   botId: string
@@ -80,12 +85,17 @@ export function createWecomConfirmationCard(
  * assistant service.
  */
 export class WecomBotAdapter implements ChannelAdapter {
+  private static readonly MAX_HANDLED_MESSAGE_IDS = 10_000
+  private static readonly HANDLED_MESSAGE_TTL_MS = 10 * 60 * 1000
+  private static readonly IMAGE_DOWNLOAD_TIMEOUT_MS = 15_000
+
   readonly channel = 'wecom' as const
   readonly identityScopeId: string
   private readonly log = logger.child({ channel: this.channel })
   private readonly sdkLog = this.log.child({ component: 'wecom_sdk' })
   private readonly client: InstanceType<typeof AiBot.WSClient>
   private readonly logger: NonNullable<WSClientOptions['logger']>
+  private readonly handledMessageIds = new Map<string, number>()
   private started = false
   private rejectStartup: ((error: Error) => void) | null = null
 
@@ -194,6 +204,7 @@ export class WecomBotAdapter implements ChannelAdapter {
     this.started = false
     this.rejectStartup?.(new Error('WebSocket startup cancelled'))
     this.rejectStartup = null
+    this.handledMessageIds.clear()
     this.client.disconnect()
   }
 
@@ -226,6 +237,7 @@ export class WecomBotAdapter implements ChannelAdapter {
   private async handleText(frame: WsFrame) {
     const body = frame.body
     if (!body?.from?.userid || !body.text?.content) return
+    if (body.msgid && !this.markMessageHandled(body.msgid)) return
 
     await this.handleNormalizedMessage(
       frame,
@@ -236,6 +248,7 @@ export class WecomBotAdapter implements ChannelAdapter {
   private async handleImage(frame: WsFrame) {
     const body = frame.body
     if (!body?.from?.userid) return
+    if (body.msgid && !this.markMessageHandled(body.msgid)) return
     const image = body.image
     if (typeof image?.url !== 'string' || !image.url) {
       await this.sendImageError(
@@ -247,7 +260,7 @@ export class WecomBotAdapter implements ChannelAdapter {
     }
 
     try {
-      const { buffer } = await this.client.downloadFile(image.url, image.aeskey)
+      const buffer = await this.downloadImageWithLimits(image.url, image.aeskey)
       await this.handleNormalizedMessage(frame, this.normalizeMessage(frame, 'image', '', buffer))
     } catch (error) {
       this.log.warn(
@@ -261,6 +274,7 @@ export class WecomBotAdapter implements ChannelAdapter {
   private async handleMixed(frame: WsFrame) {
     const body = frame.body
     if (!body?.from?.userid) return
+    if (body.msgid && !this.markMessageHandled(body.msgid)) return
     const mixed = body.mixed as { msg_item?: unknown[] } | undefined
     const items = Array.isArray(mixed?.msg_item) ? mixed.msg_item : []
     const textParts: string[] = []
@@ -309,7 +323,7 @@ export class WecomBotAdapter implements ChannelAdapter {
     }
 
     try {
-      const { buffer } = await this.client.downloadFile(images[0].url, images[0].aeskey)
+      const buffer = await this.downloadImageWithLimits(images[0].url, images[0].aeskey)
       await this.handleNormalizedMessage(
         frame,
         this.normalizeMessage(frame, 'image', textParts.join('\n'), buffer)
@@ -554,32 +568,50 @@ export class WecomBotAdapter implements ChannelAdapter {
   private async handleVoice(frame: WsFrame) {
     const body = frame.body
     if (!body?.from?.userid || !body.voice?.content) return
+    if (body.msgid && !this.markMessageHandled(body.msgid)) return
+    const conversationKey = body.chatid ?? body.from.userid
 
-    const reply = await this.options.onMessage({
-      channel: this.channel,
-      conversationType: body.chatid ? 'group' : 'direct',
-      externalTenantId: this.identityScopeId,
-      externalUserId: body.from.userid,
-      conversationKey: body.chatid ?? body.from.userid,
-      messageId: body.msgid,
-      messageType: 'voice',
-      content: body.voice.content,
-      receivedAt: new Date(),
-      raw: frame,
-    })
-    if (reply) {
-      if (reply.kind === 'confirmation') {
-        await this.client.replyTemplateCard(frame, this.toTemplateCard(reply))
-        return
+    try {
+      const reply = await this.options.onMessage({
+        channel: this.channel,
+        conversationType: body.chatid ? 'group' : 'direct',
+        externalTenantId: this.identityScopeId,
+        externalUserId: body.from.userid,
+        conversationKey,
+        messageId: body.msgid,
+        messageType: 'voice',
+        content: body.voice.content,
+        receivedAt: new Date(),
+        raw: frame,
+      })
+      if (reply) {
+        if (reply.kind === 'confirmation') {
+          await this.client.replyTemplateCard(frame, this.toTemplateCard(reply))
+          return
+        }
+        await this.send(
+          {
+            channel: this.channel,
+            externalTenantId: this.identityScopeId,
+            conversationKey,
+          },
+          reply
+        )
       }
+    } catch (error) {
+      this.logHandlerError(error, {
+        operation: 'handle_voice_message',
+        messageId: body.msgid ?? null,
+        conversationKey,
+      })
       await this.send(
         {
           channel: this.channel,
           externalTenantId: this.identityScopeId,
-          conversationKey: body.chatid ?? body.from.userid,
+          conversationKey,
         },
-        reply
-      )
+        { kind: 'text', content: '语音消息处理失败，请稍后重试。' }
+      ).catch(() => undefined)
     }
   }
 
@@ -595,34 +627,92 @@ export class WecomBotAdapter implements ChannelAdapter {
       return
     }
     if (!event.event_key || !event.task_id || !this.options.onTemplateCardEvent) return
+    const conversationKey = body.chatid ?? body.from.userid
 
     this.log.info(
       {
         eventKey: event.event_key,
         taskId: event.task_id,
-        conversationKey: body.chatid ?? body.from.userid,
+        conversationKey,
       },
       'WeCom template card action received'
     )
 
-    const reply = await this.options.onTemplateCardEvent({
-      externalUserId: body.from.userid,
-      conversationKey: body.chatid ?? body.from.userid,
-      actionKey: event.event_key,
-      taskId: event.task_id,
-      channel: this.channel,
-      externalTenantId: this.identityScopeId,
-    })
-    if (reply) {
+    try {
+      const reply = await this.options.onTemplateCardEvent({
+        externalUserId: body.from.userid,
+        conversationKey,
+        actionKey: event.event_key,
+        taskId: event.task_id,
+        channel: this.channel,
+        externalTenantId: this.identityScopeId,
+      })
+      if (reply) {
+        await this.send(
+          {
+            channel: this.channel,
+            externalTenantId: this.identityScopeId,
+            conversationKey,
+          },
+          reply
+        )
+      }
+    } catch (error) {
+      this.logHandlerError(error, {
+        operation: 'handle_template_card_event',
+        eventKey: event.event_key,
+        taskId: event.task_id,
+        conversationKey,
+      })
       await this.send(
         {
           channel: this.channel,
           externalTenantId: this.identityScopeId,
-          conversationKey: body.chatid ?? body.from.userid,
+          conversationKey,
         },
-        reply
-      )
+        { kind: 'text', content: '确认操作未完成，请稍后重试。' }
+      ).catch(() => undefined)
     }
+  }
+
+  private async downloadImageWithLimits(url: string, aeskey?: string) {
+    await assertOutboundUrlAllowed(url, { requireHttps: true })
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    try {
+      // @wecom/aibot-node-sdk downloadFile(url, aesKey) does not accept an AbortSignal,
+      // so we bound wait time with Promise.race and clear the timer in finally.
+      const { buffer } = await Promise.race([
+        this.client.downloadFile(url, aeskey),
+        new Promise<never>((_resolve, reject) => {
+          timeout = setTimeout(
+            () => reject(new Error('WeCom image download timed out')),
+            WecomBotAdapter.IMAGE_DOWNLOAD_TIMEOUT_MS
+          )
+        }),
+      ])
+      if (buffer.length > MAX_AI_CHAT_IMAGE_BYTES) {
+        throw new AiChatImageValidationError('too_large')
+      }
+      return buffer
+    } finally {
+      if (timeout) clearTimeout(timeout)
+    }
+  }
+
+  private markMessageHandled(messageId: string) {
+    const now = Date.now()
+    for (const [id, expiresAt] of this.handledMessageIds) {
+      if (expiresAt > now) break
+      this.handledMessageIds.delete(id)
+    }
+    if (this.handledMessageIds.has(messageId)) return false
+    while (this.handledMessageIds.size >= WecomBotAdapter.MAX_HANDLED_MESSAGE_IDS) {
+      const oldestId = this.handledMessageIds.keys().next().value
+      if (oldestId === undefined) break
+      this.handledMessageIds.delete(oldestId)
+    }
+    this.handledMessageIds.set(messageId, now + WecomBotAdapter.HANDLED_MESSAGE_TTL_MS)
+    return true
   }
 
   private logHandlerError(error: unknown, context: Record<string, unknown>) {

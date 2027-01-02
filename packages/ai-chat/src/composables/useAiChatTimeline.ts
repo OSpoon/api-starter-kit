@@ -108,7 +108,7 @@ export function useAiChatTimeline(
   )
 
   function getPlanStepLabel(step: AiChatPlanStep) {
-    return step.label ?? t(`ai_chat.plan.${step.key}.${step.state}`)
+    return step.label ?? localizedOrFallback(`ai_chat.plan.${step.key}.${step.state}`, step.key)
   }
 
   function getDurationText(state: string, startedAt?: number, durationMs?: number) {
@@ -268,7 +268,7 @@ export function useAiChatTimeline(
             ? 'pending'
             : undefined
         result.push({
-          key: `plan-${item.turn ?? 0}-${item.planType ?? 'task'}-${i}`,
+          key: `plan-${item.turn ?? 0}-${item.planType ?? 'confirmation'}-${i}`,
           kind: 'plan',
           item,
           status,

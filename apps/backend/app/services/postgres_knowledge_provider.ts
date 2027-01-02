@@ -180,13 +180,30 @@ async function embedQuery(
   return vectorLiteral(response.data[0]?.embedding ?? [], config.dimensions)
 }
 
+function parseTopics(topics: KnowledgeCatalogSearchRow['topics']): string[] {
+  if (Array.isArray(topics))
+    return topics.filter((item): item is string => typeof item === 'string')
+  if (typeof topics !== 'string') return []
+  try {
+    const parsed: unknown = JSON.parse(topics)
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
+
 export default class PostgresKnowledgeProvider implements KnowledgeProvider {
   async prepareDocument(content: string) {
     const { maxLength, overlap } = knowledgeChunkingOptions()
     return splitKnowledgeContent(content, maxLength, overlap)
   }
 
-  async indexDocument(input: { documentId: number; chunks: string[]; catalogText: string }) {
+  async indexDocument(
+    input: { documentId: number; chunks: string[]; catalogText: string },
+    contentHash?: string
+  ) {
     const { config, client } = await createEmbeddings()
     const embeddings = await embedTexts(input.chunks, config, client)
     const catalogEmbedding = await embedQuery(input.catalogText, config, client)
@@ -194,14 +211,26 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
     const vectorCast = config.vectorType
     await db.transaction(async (trx) => {
       await trx.from('knowledge_chunks').where('document_id', input.documentId).delete()
-      await trx.rawQuery(
-        `UPDATE knowledge_documents
-         SET catalog_embedding = ?::${vectorCast},
-             catalog_embedding_model = ?,
-             catalog_indexed_at = CURRENT_TIMESTAMP
-         WHERE id = ?`,
-        [catalogEmbedding, embeddingModel, input.documentId]
-      )
+      if (contentHash !== undefined) {
+        await trx.rawQuery(
+          `UPDATE knowledge_documents
+           SET catalog_embedding = ?::${vectorCast},
+               catalog_embedding_model = ?,
+               catalog_indexed_at = CURRENT_TIMESTAMP,
+               content_hash = ?
+           WHERE id = ?`,
+          [catalogEmbedding, embeddingModel, contentHash, input.documentId]
+        )
+      } else {
+        await trx.rawQuery(
+          `UPDATE knowledge_documents
+           SET catalog_embedding = ?::${vectorCast},
+               catalog_embedding_model = ?,
+               catalog_indexed_at = CURRENT_TIMESTAMP
+           WHERE id = ?`,
+          [catalogEmbedding, embeddingModel, input.documentId]
+        )
+      }
       for (const [chunkIndex, content] of input.chunks.entries()) {
         await trx.rawQuery(
           `INSERT INTO knowledge_chunks (document_id, chunk_index, content, embedding, embedding_model)
@@ -228,14 +257,14 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
          d.summary,
          d.topics,
          COALESCE(
-           CASE WHEN d.catalog_embedding IS NOT NULL
+           CASE WHEN d.catalog_embedding IS NOT NULL AND d.catalog_embedding_model = ?
              THEN 1 - (d.catalog_embedding <=> ?::${vectorCast})
            END,
            MAX(1 - (c.embedding <=> ?::${vectorCast})) * 0.85,
            0
          ) AS similarity
        FROM knowledge_documents d
-       LEFT JOIN knowledge_chunks c ON c.document_id = d.id
+       LEFT JOIN knowledge_chunks c ON c.document_id = d.id AND c.embedding_model = ?
        WHERE d.enabled = TRUE AND (
            ?::boolean
            OR NOT EXISTS (
@@ -249,7 +278,15 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
        GROUP BY d.id
        ORDER BY similarity DESC, d.updated_at DESC
        LIMIT ?`,
-        [embedding, embedding, input.access.isSuperAdmin, input.access.roleIds, input.limit]
+        [
+          config.model,
+          embedding,
+          embedding,
+          config.model,
+          input.access.isSuperAdmin,
+          input.access.roleIds,
+          input.limit,
+        ]
       )
       .exec()
 
@@ -257,11 +294,7 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
       documentId: Number(row.document_id),
       title: row.document_title,
       summary: row.summary,
-      topics: Array.isArray(row.topics)
-        ? row.topics
-        : typeof row.topics === 'string'
-          ? JSON.parse(row.topics)
-          : [],
+      topics: parseTopics(row.topics),
       similarity: Number(row.similarity),
     }))
   }
@@ -297,7 +330,7 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
          1 - (c.embedding <=> ?::${vectorCast}) AS similarity
        FROM knowledge_chunks c
        INNER JOIN knowledge_documents d ON d.id = c.document_id
-       WHERE d.id = ANY(?::bigint[]) AND d.enabled = TRUE AND (
+       WHERE d.id = ANY(?::bigint[]) AND d.enabled = TRUE AND c.embedding_model = ? AND (
            ?::boolean
            OR NOT EXISTS (
              SELECT 1 FROM knowledge_document_roles restricted WHERE restricted.document_id = d.id
@@ -312,6 +345,7 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
         [
           embedding,
           input.documentIds,
+          config.model,
           input.access.isSuperAdmin,
           input.access.roleIds,
           embedding,
@@ -339,7 +373,7 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
            ) AS term_hits
          FROM knowledge_chunks c
          INNER JOIN knowledge_documents d ON d.id = c.document_id
-         WHERE d.id = ANY(?::bigint[]) AND d.enabled = TRUE AND (
+         WHERE d.id = ANY(?::bigint[]) AND d.enabled = TRUE AND c.embedding_model = ? AND (
              ?::boolean
              OR NOT EXISTS (
                SELECT 1 FROM knowledge_document_roles restricted WHERE restricted.document_id = d.id
@@ -360,6 +394,7 @@ export default class PostgresKnowledgeProvider implements KnowledgeProvider {
             embedding,
             searchTerms,
             input.documentIds,
+            config.model,
             input.access.isSuperAdmin,
             input.access.roleIds,
             searchTerms,

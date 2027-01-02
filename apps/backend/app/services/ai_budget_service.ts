@@ -1,6 +1,8 @@
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 
+import { readRuntimeLlmConfiguration } from '#services/llm_configuration_service'
+
 export type AiBudgetQuotaResult = {
   allowed: boolean
   reason?: string
@@ -57,12 +59,26 @@ export function evaluateBudgetQuota(input: {
   }
 }
 
+export function resolveEffectiveBudgetLimits(
+  userLimits: { tokenLimit?: number | null; costLimitUsd?: number | null } | undefined,
+  globalDefaults: { tokenLimit?: number | null; costLimitUsd?: number | null }
+) {
+  return {
+    tokenLimit: userLimits?.tokenLimit ?? globalDefaults.tokenLimit ?? null,
+    costLimitUsd: userLimits?.costLimitUsd ?? globalDefaults.costLimitUsd ?? null,
+  }
+}
+
 export async function checkUserMonthlyAiBudget(
   userId: number,
   limits?: { tokenLimit?: number | null; costLimitUsd?: number | null }
 ): Promise<AiBudgetQuotaResult> {
-  const tokenLimit = limits?.tokenLimit ?? null
-  const costLimitUsd = limits?.costLimitUsd ?? null
+  let tokenLimit = limits?.tokenLimit ?? null
+  let costLimitUsd = limits?.costLimitUsd ?? null
+  if (tokenLimit === null || costLimitUsd === null) {
+    const { quota } = await readRuntimeLlmConfiguration()
+    ;({ tokenLimit, costLimitUsd } = resolveEffectiveBudgetLimits(limits, quota))
+  }
   if (tokenLimit === null && costLimitUsd === null) {
     return {
       allowed: true,
@@ -74,6 +90,8 @@ export async function checkUserMonthlyAiBudget(
   }
 
   const periodStart = DateTime.utc().startOf('month').toSQL()
+  // COALESCE treats unpriced/local models (NULL estimated_cost_usd) as $0 so
+  // free models do not falsely trigger monthly cost caps.
   const row = await db
     .from('ai_usage_events')
     .where('user_id', userId)

@@ -25,7 +25,28 @@ import {
   aiChatRuntimeContextValidator,
 } from '#validators/ai_chat'
 
-import { dataEnvelope, errorResponseSchema } from '../../openapi/response_schemas.js'
+import {
+  type ApiSchema,
+  dataEnvelope,
+  errorResponseSchema,
+} from '../../openapi/response_schemas.js'
+
+const confirmAiAgentActionResponseSchema: ApiSchema = {
+  ...confirmationSchemas.confirmAiAgentAction,
+  properties: {
+    ...confirmationSchemas.confirmAiAgentAction.properties,
+    credential: {
+      type: 'object',
+      description: '仅在本次操作创建或重置凭证时一次性返回，不会持久化到对话或审计记录。',
+      required: ['kind', 'value', 'label'],
+      properties: {
+        kind: { type: 'string', enum: ['api_key', 'password'] },
+        value: { type: 'string' },
+        label: { type: 'string' },
+      },
+    },
+  },
+} as ApiSchema
 
 @ApiSecurity('bearerAuth')
 @ApiSecurity('integrationApiKey')
@@ -39,13 +60,13 @@ export default class AiChatConfirmationController {
   @ApiOperation({
     summary: '确认 AI 代理受控操作',
     description:
-      '执行当前用户在 AI 对话中创建且尚未过期的受控操作确认。首次手动批准普通操作成功后，会话可自动批准普通查询、新增和编辑。删除及敏感操作需人工批准。',
+      '执行当前用户在 AI 对话中创建且尚未过期的受控操作确认。首次手动批准普通操作成功后，会话可自动批准普通查询、新增和编辑。删除及敏感操作需人工批准。创建或重置凭证时，响应会通过 credential 字段一次性返回新凭证，不写入对话或审计记录。',
   })
   @ApiBody({ type: () => aiChatConfirmationRequestValidator, required: false })
   @ApiResponse({
     status: 200,
     description: '已执行受控操作并返回操作状态及助手消息',
-    schema: dataEnvelope(confirmationSchemas.confirmAiAgentAction),
+    schema: dataEnvelope(confirmAiAgentActionResponseSchema),
   })
   @ApiResponse({ status: 403, description: '当前用户无权执行该操作', schema: errorResponseSchema })
   @ApiResponse({ status: 404, description: '待确认操作不存在', schema: errorResponseSchema })
@@ -224,10 +245,17 @@ export default class AiChatConfirmationController {
 
       if (!streaming) {
         const confirmationSummary = { ...result.confirmation }
-        if (result.isToolAction) delete confirmationSummary.result
+        if (result.isToolAction) {
+          delete confirmationSummary.result
+        } else if (confirmationSummary.result && 'credential' in confirmationSummary.result) {
+          const safeResult = { ...confirmationSummary.result }
+          delete safeResult.credential
+          confirmationSummary.result = safeResult
+        }
         return ctx.serialize({
           ...confirmationSummary,
           message: serializeAiChatMessage(result.message),
+          ...(result.credential ? { credential: result.credential } : {}),
         })
       }
     } catch (error) {

@@ -100,6 +100,9 @@ const { t } = useI18n()
 const standalone = computed(() => props.standalone)
 const isStandalone = standalone
 const {
+  inputId,
+  skillMenuId,
+  getSkillOptionId,
   attachmentInputRef,
   attachedFile,
   pendingPdf,
@@ -264,13 +267,13 @@ async function attachNativePhoto(pick: typeof takeAiChatPhoto) {
       </div>
       <div
         v-else
-        class="flex min-w-0 flex-1 items-center justify-center gap-0.5 px-2"
+        class="flex min-w-0 flex-1 items-center justify-center gap-px overflow-hidden px-2 sm:gap-0.5"
         aria-hidden="true"
       >
         <span
           v-for="index in 56"
           :key="index"
-          class="h-9 w-1 origin-center rounded-full bg-muted-foreground/25 transition-transform duration-75"
+          class="h-9 max-w-1 min-w-0 flex-1 origin-center rounded-full bg-muted-foreground/25 transition-transform duration-75"
           :style="{ transform: `scaleY(${(waveformHeights[index - 1] ?? 8) / 36})` }"
         />
       </div>
@@ -293,6 +296,7 @@ async function attachNativePhoto(pick: typeof takeAiChatPhoto) {
         :disabled="voiceTranscribing"
         :title="voiceTranscribing ? t('ai_chat.voice.transcribing') : t('ai_chat.voice.send')"
         :aria-label="voiceTranscribing ? t('ai_chat.voice.transcribing') : t('ai_chat.voice.send')"
+        @click="isRecording && !voiceTranscribing ? toggleRecording() : undefined"
       >
         <LoaderCircle v-if="voiceTranscribing" class="size-3.5 animate-spin" />
         <ArrowUpIcon v-else class="size-3.5" />
@@ -309,7 +313,7 @@ async function attachNativePhoto(pick: typeof takeAiChatPhoto) {
       />
       <div
         v-if="skillMention && !disabled"
-        id="ai-chat-skill-menu"
+        :id="skillMenuId"
         class="assistant-skill-mention-menu"
         role="listbox"
         :aria-label="t('ai_chat.skill_picker_label')"
@@ -326,7 +330,7 @@ async function attachNativePhoto(pick: typeof takeAiChatPhoto) {
         </p>
         <button
           v-for="(skill, index) in matchingAiChatSkills"
-          :id="`ai-chat-skill-option-${index}`"
+          :id="getSkillOptionId(index)"
           :key="skill.code"
           type="button"
           role="option"
@@ -345,7 +349,7 @@ async function attachNativePhoto(pick: typeof takeAiChatPhoto) {
       </div>
       <InputGroup class="min-h-12 rounded-xl">
         <InputGroupTextarea
-          id="ai-chat-composer-input"
+          :id="inputId"
           v-model="input"
           rows="1"
           :placeholder="inputPlaceholder"
@@ -354,10 +358,10 @@ async function attachNativePhoto(pick: typeof takeAiChatPhoto) {
           aria-autocomplete="list"
           :aria-multiline="skillMention && !disabled ? true : undefined"
           :aria-expanded="Boolean(skillMention && !disabled)"
-          :aria-controls="skillMention && !disabled ? 'ai-chat-skill-menu' : undefined"
+          :aria-controls="skillMention && !disabled ? skillMenuId : undefined"
           :aria-activedescendant="
-            skillMention && matchingAiChatSkills.length
-              ? `ai-chat-skill-option-${activeAiChatSkillIndex}`
+            skillMention && !disabled && matchingAiChatSkills.length
+              ? getSkillOptionId(activeAiChatSkillIndex)
               : undefined
           "
           class="ai-chat-composer-input min-h-12 p-3"

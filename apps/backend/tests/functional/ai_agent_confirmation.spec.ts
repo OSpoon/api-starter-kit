@@ -21,8 +21,14 @@ import {
   listConversationConfirmations,
   proposeAiAgentAction,
 } from '#ai/core/ai_agent_confirmation'
-import { getOpenApiAgentOperations } from '#ai/registry/ai_agent_openapi_tool_registry'
-import { createAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
+import {
+  getOpenApiAgentOperations,
+  validateOpenApiAgentInput,
+} from '#ai/registry/ai_agent_openapi_tool_registry'
+import {
+  createAiAgentTools,
+  createConfiguredAiAgentTools,
+} from '#ai/registry/ai_agent_tool_registry'
 import {
   claimAiAgentConversation,
   releaseAiAgentConversation,
@@ -1499,5 +1505,306 @@ test.group('AI agent confirmations', (group) => {
         .where('target_id', String(target.id))
         .first()
     )
+  })
+
+  test('enforces underlying tool permissions for call_builtin_tool without requiring agent-config:read', async ({
+    cleanup,
+    client,
+    assert,
+  }) => {
+    cleanup(resetKnowledgeProviderForTests)
+    getKnowledgeProvider().searchCatalog = async () => []
+    const settings = await getAiAgentToolSettings()
+    await updateAiAgentToolSettings(
+      settings.map((item) =>
+        item.code === 'search_knowledge_catalog'
+          ? { ...item, enabled: true, mode: 'confirm' }
+          : item
+      )
+    )
+
+    const knowledgeReadPermission = await Permission.findByOrFail('code', 'knowledge:read')
+    const knowledgeRole = await Role.create({
+      code: `knowledge-only-confirm-${Date.now()}`,
+      name: 'Knowledge Reader',
+    })
+    await knowledgeRole.related('permissions').sync([knowledgeReadPermission.id])
+    const reader = await User.create({
+      fullName: 'Knowledge Reader User',
+      email: `knowledge-reader-${Date.now()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    await reader.related('roles').sync([knowledgeRole.id])
+    const readerToken = await User.accessTokens.create(reader)
+    const conversation = await AiChatConversation.create({
+      userId: reader.id,
+      title: 'Knowledge confirm permission',
+    })
+    const agentRunId = crypto.randomUUID()
+    const { confirmation: sibling } = await createConfirmation(reader, conversation)
+    const proposal = await proposeAiAgentAction({
+      action: 'call_builtin_tool',
+      actionInput: { toolName: 'search_knowledge_catalog', arguments: { query: 'guide' } },
+      conversationId: conversation.id,
+      userId: reader.id,
+      agentRunId,
+    })
+    await attachAgentRunConfirmations({
+      conversationId: conversation.id,
+      userId: reader.id,
+      agentRunId,
+      assistantMessageId: sibling.assistantMessageId!,
+    })
+    const allowed = await client
+      .post(`/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${proposal.id}/confirm`)
+      .bearerToken(readerToken.value!.release())
+    allowed.assertStatus(200)
+
+    const noPermUser = await User.create({
+      fullName: 'No Knowledge User',
+      email: `no-knowledge-${Date.now()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    await assert.rejects(
+      () =>
+        proposeAiAgentAction({
+          action: 'call_builtin_tool',
+          actionInput: { toolName: 'search_knowledge_catalog', arguments: { query: 'guide' } },
+          conversationId: conversation.id,
+          userId: noPermUser.id,
+          agentRunId: crypto.randomUUID(),
+        }),
+      /权限/
+    )
+  })
+
+  test('shares catalog document IDs and preserves capabilityMode and hasPdfAttachments on confirmation', async ({
+    cleanup,
+    client,
+    assert,
+  }) => {
+    cleanup(resetKnowledgeProviderForTests)
+    const observedPublicOnly: boolean[] = []
+    getKnowledgeProvider().searchCatalog = async (input) => {
+      observedPublicOnly.push(input.access.roleIds.length === 0 && !input.access.isSuperAdmin)
+      return [
+        { documentId: 77, title: 'Public Guide', summary: 'Summary', topics: [], similarity: 0.9 },
+      ]
+    }
+    getKnowledgeProvider().search = async (input) => {
+      observedPublicOnly.push(input.access.roleIds.length === 0 && !input.access.isSuperAdmin)
+      return [
+        {
+          documentId: 77,
+          title: 'Public Guide',
+          chunkId: 101,
+          content: 'Public chunk',
+          similarity: 0.9,
+        },
+      ]
+    }
+    const settings = await getAiAgentToolSettings()
+    await updateAiAgentToolSettings(
+      settings.map((item) =>
+        item.code === 'search_knowledge' || item.code === 'read_pdf_attachment'
+          ? { ...item, enabled: true, mode: 'confirm' }
+          : item.code === 'search_knowledge_catalog'
+            ? { ...item, enabled: true, mode: 'direct' }
+            : item
+      )
+    )
+
+    const superAdminRole = await Role.findByOrFail('code', 'super-admin')
+    const user = await User.create({
+      fullName: 'Catalog Confirm Admin',
+      email: `catalog-confirm-${Date.now()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    await user.related('roles').sync([superAdminRole.id])
+    const token = await User.accessTokens.create(user)
+    const conversation = await AiChatConversation.create({
+      userId: user.id,
+      title: 'Shared catalog confirmation',
+    })
+    const agentRunId = crypto.randomUUID()
+    const tools = await createConfiguredAiAgentTools({
+      userId: user.id,
+      conversationId: conversation.id,
+      agentRunId,
+      capabilityMode: 'knowledge-only',
+    })
+    const catalogTool = tools.find((tool) => tool.name === 'search_knowledge_catalog')!
+    const detailTool = tools.find(
+      (tool) => tool.name === 'search_knowledge'
+    ) as typeof catalogTool & {
+      prepareConfirmation: (args: unknown) => Promise<{ id: number }>
+    }
+    await catalogTool.execute('call-catalog', { query: 'public guide' })
+    const detailProposal = (await detailTool.prepareConfirmation({
+      query: 'public guide',
+      documentIds: [77],
+    })) as { id: number }
+    const { confirmation: sibling } = await createConfirmation(user, conversation)
+    await attachAgentRunConfirmations({
+      conversationId: conversation.id,
+      userId: user.id,
+      agentRunId,
+      assistantMessageId: sibling.assistantMessageId!,
+    })
+    const confirmResponse = await client
+      .post(
+        `/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${detailProposal.id}/confirm`
+      )
+      .bearerToken(token.value!.release())
+    confirmResponse.assertStatus(200)
+    assert.deepEqual(observedPublicOnly, [true, true])
+
+    const pdfAgentRunId = crypto.randomUUID()
+    const pdfProposal = await proposeAiAgentAction({
+      action: 'call_builtin_tool',
+      actionInput: {
+        toolName: 'read_pdf_attachment',
+        arguments: { messageId: sibling.assistantMessageId! },
+        hasPdfAttachments: true,
+        capabilityMode: 'full',
+      },
+      conversationId: conversation.id,
+      userId: user.id,
+      agentRunId: pdfAgentRunId,
+    })
+    await attachAgentRunConfirmations({
+      conversationId: conversation.id,
+      userId: user.id,
+      agentRunId: pdfAgentRunId,
+      assistantMessageId: sibling.assistantMessageId!,
+    })
+    const pdfRecord = await AiAgentConfirmation.findOrFail(pdfProposal.id)
+    assert.equal(pdfRecord.status, 'pending')
+  })
+
+  test('rejects confirming a proposal that already holds an execution_token lock', async ({
+    client,
+    assert,
+  }) => {
+    const superAdminRole = await Role.findByOrFail('code', 'super-admin')
+    const user = await User.create({
+      fullName: 'Locked proposal admin',
+      email: `locked-proposal-${Date.now()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    await user.related('roles').sync([superAdminRole.id])
+    const token = await User.accessTokens.create(user)
+    const { target, confirmation, conversation } = await createConfirmation(user)
+    await AiAgentConfirmation.query()
+      .where('id', confirmation.id)
+      .update({
+        executionToken: crypto.randomUUID(),
+        executionStartedAt: DateTime.now().minus({ minutes: 6 }),
+      })
+
+    const response = await client
+      .post(
+        `/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${confirmation.id}/confirm`
+      )
+      .bearerToken(token.value!.release())
+
+    response.assertStatus(409)
+    const untouchedUser = await User.findOrFail(target.id)
+    assert.isNull(untouchedUser.disabledAt)
+  })
+
+  test('fences terminal confirmation updates on execution_token', async ({
+    cleanup,
+    client,
+    assert,
+  }) => {
+    cleanup(resetKnowledgeProviderForTests)
+    const settings = await getAiAgentToolSettings()
+    await updateAiAgentToolSettings(
+      settings.map((item) =>
+        item.code === 'search_knowledge_catalog'
+          ? { ...item, enabled: true, mode: 'confirm' }
+          : item
+      )
+    )
+    const knowledgeReadPermission = await Permission.findByOrFail('code', 'knowledge:read')
+    const role = await Role.create({
+      code: `fencing-confirm-${Date.now()}`,
+      name: 'Fencing Reader',
+    })
+    await role.related('permissions').sync([knowledgeReadPermission.id])
+    const user = await User.create({
+      fullName: 'Fencing User',
+      email: `fencing-user-${Date.now()}@example.com`,
+      password: generateInitialPassword(),
+    })
+    await user.related('roles').sync([role.id])
+    const token = await User.accessTokens.create(user)
+    const conversation = await AiChatConversation.create({
+      userId: user.id,
+      title: 'Execution token fencing',
+    })
+    const { confirmation: sibling } = await createConfirmation(user, conversation)
+    const agentRunId = crypto.randomUUID()
+    const proposal = await proposeAiAgentAction({
+      action: 'call_builtin_tool',
+      actionInput: { toolName: 'search_knowledge_catalog', arguments: { query: 'fence' } },
+      conversationId: conversation.id,
+      userId: user.id,
+      agentRunId,
+    })
+    await attachAgentRunConfirmations({
+      conversationId: conversation.id,
+      userId: user.id,
+      agentRunId,
+      assistantMessageId: sibling.assistantMessageId!,
+    })
+    const stolenToken = crypto.randomUUID()
+    getKnowledgeProvider().searchCatalog = async () => {
+      await AiAgentConfirmation.query()
+        .where('id', proposal.id)
+        .update({ executionToken: stolenToken })
+      return []
+    }
+
+    const response = await client
+      .post(`/api/v1/ai-chat/conversations/${conversation.id}/confirmations/${proposal.id}/confirm`)
+      .bearerToken(token.value!.release())
+
+    response.assertStatus(409)
+    const record = await AiAgentConfirmation.findOrFail(proposal.id)
+    assert.equal(record.status, 'pending')
+    assert.equal(record.executionToken, stolenToken)
+  })
+
+  test('excludes legacy llm-config aliases and handles omitted optional OpenAPI request bodies', async ({
+    assert,
+  }) => {
+    const operations = await getOpenApiAgentOperations()
+    assert.isUndefined(operations.find((op) => op.path === '/api/v1/system/llm-config'))
+    assert.isUndefined(operations.find((op) => op.path === '/api/v1/system/llm-config/test'))
+
+    const validated = validateOpenApiAgentInput(
+      {
+        name: 'openapi_post_optional_body',
+        method: 'POST',
+        path: '/api/v1/example',
+        aiRisk: 'standard',
+        operationId: 'optionalBody',
+        summary: 'Optional body',
+        description: '',
+        parameters: [],
+        requestBody: {
+          required: false,
+          schema: {
+            type: 'object',
+            properties: { note: { type: 'string' } },
+            required: ['note'],
+          },
+        },
+      },
+      {}
+    )
+    assert.deepEqual(validated, { path: {}, query: {} })
   })
 })

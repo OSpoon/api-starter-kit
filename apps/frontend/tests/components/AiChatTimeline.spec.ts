@@ -115,4 +115,55 @@ describe('useAiChatTimeline OpenAPI tool labels', () => {
 
     expect(stepKinds).toEqual(['tool'])
   })
+
+  it('hides legacy plans with missing planType as confirmation plans', () => {
+    let stepKinds: string[] = []
+    const timeline: AiChatTimelineItem[] = [
+      {
+        kind: 'plan',
+        steps: [{ key: 'custom_unknown_step', state: 'pending' }],
+      },
+    ]
+    const Harness = defineComponent({
+      setup() {
+        const message = ref({ role: 'assistant' as const, status: 'done' as const, timeline })
+        const now = ref<number | undefined>(undefined)
+        const { steps } = useAiChatTimeline(message, now)
+        stepKinds = steps.value.map((s) => s.kind)
+        return () => null
+      },
+    })
+    mount(Harness, { global: { plugins: [i18n] } })
+
+    expect(stepKinds).toEqual([])
+  })
+
+  it('falls back safely for unknown task plan step keys', () => {
+    let stepKinds: string[] = []
+    let planStepLabel = ''
+    const timeline: AiChatTimelineItem[] = [
+      {
+        kind: 'plan',
+        planType: 'task',
+        steps: [{ key: 'custom_unknown_step', state: 'pending' }],
+      },
+    ]
+    const Harness = defineComponent({
+      setup() {
+        const message = ref({ role: 'assistant' as const, status: 'done' as const, timeline })
+        const now = ref<number | undefined>(undefined)
+        const { steps } = useAiChatTimeline(message, now)
+        stepKinds = steps.value.map((s) => s.kind)
+        const plan = steps.value[0]
+        if (plan?.kind === 'plan') {
+          planStepLabel = plan.steps[0]?.label ?? ''
+        }
+        return () => null
+      },
+    })
+    mount(Harness, { global: { plugins: [i18n] } })
+
+    expect(stepKinds).toEqual(['plan'])
+    expect(planStepLabel).toBe('custom_unknown_step')
+  })
 })

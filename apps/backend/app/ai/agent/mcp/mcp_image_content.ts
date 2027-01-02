@@ -65,10 +65,20 @@ export async function attachAiAgentMcpResultImage(
       content.push(block)
       continue
     }
+    let data: Buffer
+    let mimeType: string
     try {
-      const data = await readLocalImage(server, path, signal)
+      data = await readLocalImage(server, path, signal)
       signal?.throwIfAborted()
-      const mimeType = validateAiChatImage(data)
+      mimeType = validateAiChatImage(data)
+    } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {
+        throw error
+      }
+      content.push(block)
+      continue
+    }
+    try {
       const attached = await attach({ data, mimeType })
       content.push({
         type: 'text',

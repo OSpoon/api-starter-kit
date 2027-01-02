@@ -7,6 +7,8 @@ import { getAiRequestTimeout } from '#ai/core/ai_agent_config'
 import { listConversationConfirmations } from '#ai/core/ai_agent_confirmation'
 import type AiChatConversation from '#models/ai_chat_conversation'
 import AiChatMessage, { isCitation } from '#models/ai_chat_message'
+import User from '#models/user'
+import { checkUserMonthlyAiBudget } from '#services/ai_budget_service'
 import {
   serializeAiChatConversation,
   serializeAiChatMessage,
@@ -87,82 +89,95 @@ export async function summarizeConfirmedToolResult(input: {
   } else if (!input.confirmationBatchResolved) {
     reply = '操作已完成，但暂时没有可展示的结果。'
   } else {
-    if (paragraphBreak) {
-      message.content = `${contentBeforeSummary}${paragraphBreak}`
-      await message.save()
-    }
-    const abortController = new AbortController()
-    const abortSummary = () => abortController.abort(input.signal?.reason)
-    if (input.signal?.aborted) abortSummary()
-    else input.signal?.addEventListener('abort', abortSummary, { once: true })
-    const requestTimeout = setTimeout(() => abortController.abort(), await getAiRequestTimeout())
-    try {
-      message = await runAiChatAssistantTurn({
-        conversation: input.conversation,
-        userId: input.userId,
-        assistantMessage: message,
-        userMessage: createToolResultUserMessage(
-          input.conversation.id,
-          createConfirmationBatchPrompt(
-            input.continueWithConfiguredTools === true && resolutions.length === 0,
-            resolutions
-          )
-        ),
-        regeneration: null,
-        ...(input.continueWithConfiguredTools ? {} : { enabledToolNames: [] }),
-        hasPriorToolExecution: input.continueWithConfiguredTools === true,
-        timeZone: input.timeZone,
-        emitUserMessage: false,
-        signal: abortController.signal,
-        ctx: input.ctx,
-        response: undefined,
-        onEvent: async ({ event, data }) => {
-          if (event === 'delta' && data && typeof data === 'object') {
-            const content = (data as Record<string, unknown>).content
-            if (typeof content === 'string') {
-              reply += content
-              if (separatorPending && content) {
-                const separator = { content: paragraphBreak }
-                if (input.response) writeAiChatSse(input.response, event, separator)
-                await input.onEvent?.(event, separator)
-                separatorPending = false
+    const user = await User.find(input.userId)
+    const budget = await checkUserMonthlyAiBudget(input.userId, {
+      tokenLimit:
+        user?.monthlyAiTokenLimit !== null && user?.monthlyAiTokenLimit !== undefined
+          ? Number(user.monthlyAiTokenLimit)
+          : null,
+      costLimitUsd:
+        user?.monthlyAiBudgetUsd !== null && user?.monthlyAiBudgetUsd !== undefined
+          ? Number(user.monthlyAiBudgetUsd)
+          : null,
+    })
+    if (!budget.allowed) {
+      reply = budget.reason ?? '本月 AI 配额已用尽'
+      needsFallback = true
+    } else {
+      if (paragraphBreak) {
+        message.content = `${contentBeforeSummary}${paragraphBreak}`
+        await message.save()
+      }
+      const abortController = new AbortController()
+      const abortSummary = () => abortController.abort(input.signal?.reason)
+      if (input.signal?.aborted) abortSummary()
+      else input.signal?.addEventListener('abort', abortSummary, { once: true })
+      const requestTimeout = setTimeout(() => abortController.abort(), getAiRequestTimeout())
+      try {
+        message = await runAiChatAssistantTurn({
+          conversation: input.conversation,
+          userId: input.userId,
+          assistantMessage: message,
+          userMessage: createToolResultUserMessage(
+            input.conversation.id,
+            createConfirmationBatchPrompt(input.continueWithConfiguredTools === true, resolutions)
+          ),
+          regeneration: null,
+          ...(input.continueWithConfiguredTools ? {} : { enabledToolNames: [] }),
+          hasPriorToolExecution: input.continueWithConfiguredTools === true,
+          timeZone: input.timeZone,
+          emitUserMessage: false,
+          signal: abortController.signal,
+          ctx: input.ctx,
+          response: undefined,
+          onEvent: async ({ event, data }) => {
+            if (event === 'delta' && data && typeof data === 'object') {
+              const content = (data as Record<string, unknown>).content
+              if (typeof content === 'string') {
+                reply += content
+                if (separatorPending && content) {
+                  const separator = { content: paragraphBreak }
+                  if (input.response) writeAiChatSse(input.response, event, separator)
+                  await input.onEvent?.(event, separator)
+                  separatorPending = false
+                }
+                if (input.response) writeAiChatSse(input.response, event, data)
+                await input.onEvent?.(event, data)
               }
+              return
+            }
+            if (event === 'done' && data && typeof data === 'object') {
+              const resultConfirmations = (data as { confirmations?: unknown }).confirmations
+              if (Array.isArray(resultConfirmations)) confirmations = resultConfirmations
+            }
+            if (event !== 'delta' && event !== 'done' && event !== 'error') {
               if (input.response) writeAiChatSse(input.response, event, data)
               await input.onEvent?.(event, data)
             }
-            return
-          }
-          if (event === 'done' && data && typeof data === 'object') {
-            const resultConfirmations = (data as { confirmations?: unknown }).confirmations
-            if (Array.isArray(resultConfirmations)) confirmations = resultConfirmations
-          }
-          if (event !== 'delta' && event !== 'done' && event !== 'error') {
-            if (input.response) writeAiChatSse(input.response, event, data)
-            await input.onEvent?.(event, data)
-          }
-        },
-      })
-      const sources = input.result?.agentToolSources
-      if (Array.isArray(sources)) {
-        message.citations = [
-          ...new Map(
-            [...message.citations, ...sources.filter(isCitation)].map(
-              (citation) => [`${citation.documentId}:${citation.chunkId}`, citation] as const
-            )
-          ).values(),
-        ]
-        await message.save()
+          },
+        })
+        const sources = input.result?.agentToolSources
+        if (Array.isArray(sources)) {
+          message.citations = [
+            ...new Map(
+              [...message.citations, ...sources.filter(isCitation)].map(
+                (citation) => [`${citation.documentId}:${citation.chunkId}`, citation] as const
+              )
+            ).values(),
+          ]
+          await message.save()
+        }
+        if (!reply.trim() && resolutions.length > 0) {
+          reply = '所需工具操作已取消，未执行。'
+          needsFallback = true
+        } else if (!reply.trim() && input.confirmationBatchResolved) {
+          reply = input.signal?.aborted ? '本次回复已停止' : '本次回复未能生成，请稍后重试。'
+          needsFallback = true
+        }
+      } finally {
+        clearTimeout(requestTimeout)
+        input.signal?.removeEventListener('abort', abortSummary)
       }
-      if (!reply.trim() && resolutions.length > 0) {
-        reply = '所需工具操作已取消，未执行。'
-        needsFallback = true
-      } else if (!reply.trim() && input.confirmationBatchResolved) {
-        reply = input.signal?.aborted ? '本次回复已停止' : '本次回复未能生成，请稍后重试。'
-        needsFallback = true
-      }
-    } finally {
-      clearTimeout(requestTimeout)
-      input.signal?.removeEventListener('abort', abortSummary)
     }
   }
 

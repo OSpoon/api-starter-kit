@@ -59,6 +59,44 @@ test.group('channel binding challenges', (group) => {
     )
   })
 
+  test('does not consume a valid binding code when identity conflicts with another user', async ({
+    assert,
+  }) => {
+    const owner = await User.create({
+      email: `channel-bind-owner-${Date.now()}@example.com`,
+      password: 'Harbor-Violet-Quartz-9821!',
+    })
+    const other = await User.create({
+      email: `channel-bind-other-${Date.now()}@example.com`,
+      password: 'Harbor-Violet-Quartz-9821!',
+    })
+    await ChannelIdentity.create({
+      channel: 'dingtalk',
+      externalTenantId: 'corp-conflict',
+      externalUserId: 'user-conflict',
+      userId: owner.id,
+      status: 'active',
+      boundAt: DateTime.utc(),
+    })
+    const challenge = await createChannelBindingChallenge({
+      channel: 'dingtalk',
+      externalTenantId: 'corp-conflict',
+      externalUserId: 'user-conflict',
+    })
+
+    await assert.rejects(
+      () => consumeChannelBindingChallenge({ code: challenge.code, userId: other.id }),
+      /already bound to another user/
+    )
+
+    // The same code must still work for the rightful owner after rollback.
+    const identity = await consumeChannelBindingChallenge({
+      code: challenge.code,
+      userId: owner.id,
+    })
+    assert.equal(identity.userId, owner.id)
+  })
+
   test('rotates an active code when the user requests another one', async ({ assert }) => {
     const input = {
       channel: 'feishu' as const,

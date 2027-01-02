@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto'
+import { createHmac, randomBytes } from 'node:crypto'
 
 import {
   type Api,
@@ -9,7 +9,7 @@ import {
   type ProviderStreams,
 } from '@earendil-works/pi-ai'
 
-import { SENSITIVE_KEY_VALUE_PATTERN } from '#ai/core/ai_agent_sensitive_data'
+import { isSensitiveAiAgentKey, redactAiAgentSensitiveText } from '#ai/core/ai_agent_sensitive_data'
 import env from '#start/env'
 import { isRecord } from '#support/is_record'
 
@@ -18,9 +18,8 @@ const placeholderPattern =
 const emailPattern =
   /(?<![\w.+-])[\w.!#$%&'*+/=?^`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+/gi
 const phonePattern = /(?<!\d)\+?\d[\d ().-]{8,}\d(?!\d)/g
-const credentialPattern = SENSITIVE_KEY_VALUE_PATTERN
 const envCredentialPattern =
-  /\b(?:[A-Z0-9]*_(?:PASSWORD|PASSWD|PASS|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY)|PGPASSWORD|PASSWORD|PASSWD|PASS|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY)(\s*=\s*)(?:"[^"]*"|'[^']*'|[^\s#;,]+)/gi
+  /\b((?:[A-Z0-9]*_(?:PASSWORD|PASSWD|PASS|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY|WEBHOOK)|PGPASSWORD|PASSWORD|PASSWD|PASS|SECRET|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY|WEBHOOK))\s*=\s*(?:"[^"]*"|'[^']*'|[^\s#;,]+)/gi
 const commonCredentialPattern =
   /\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b/g
 const privateKeyPattern =
@@ -45,11 +44,7 @@ function normalizedKey(key: string) {
 function isSensitiveKey(key: string) {
   const normalized = normalizedKey(key)
   return (
-    /password|passwd|secret|token|authorization|cookie|credential|privatekey|recoverycode|encrypted/.test(
-      normalized
-    ) ||
-    normalized.endsWith('pass') ||
-    ['apikey', 'accesskey', 'clientkey', 'keyhash'].includes(normalized)
+    isSensitiveAiAgentKey(key) || normalized.includes('encrypted') || normalized.endsWith('pass')
   )
 }
 
@@ -93,6 +88,10 @@ function isValidIpv4(value: string) {
 function isCreditCardNumber(value: string) {
   const digits = value.replace(/\D/g, '')
   if (digits.length < 13 || digits.length > 19) return false
+  const hasSeparator = /[ -]/.test(value)
+  // Exclude bare 13-digit Unix millisecond timestamps (e.g. 17xxxxxxxxxxx) and
+  // require legacy 13-digit bare numbers to match Visa's leading digit (4).
+  if (digits.length === 13 && !hasSeparator && !digits.startsWith('4')) return false
   let sum = 0
   let double = false
   for (let index = digits.length - 1; index >= 0; index -= 1) {
@@ -139,7 +138,7 @@ export class AiPrivacySession {
   }
 
   restoreText(value: string) {
-    if (!this.valuesByPlaceholder.size) return value
+    if (!this.valuesByPlaceholder.size || !value.includes('{{')) return value
     return value.replace(
       placeholderPattern,
       (placeholder) => this.valuesByPlaceholder.get(placeholder) ?? placeholder
@@ -175,9 +174,46 @@ export class AiPrivacySession {
   ): AssistantMessageEventStream {
     const result = createAssistantMessageEventStream()
     const textBuffers = new Map<number, string>()
+    const emittedRawLength = new Map<number, number>()
+    const emittedRestoredText = new Map<number, string>()
+    const restorePartial = (
+      message: AssistantMessage,
+      activeIndex?: number,
+      pendingTail?: string
+    ): AssistantMessage => {
+      if (!this.valuesByPlaceholder.size) return message
+      return {
+        ...message,
+        content: message.content.map((part, index) => {
+          if (part.type === 'text') {
+            if (index === activeIndex && pendingTail !== undefined) {
+              const rawLen = emittedRawLength.get(index) ?? 0
+              if (rawLen + pendingTail.length === part.text.length) {
+                return {
+                  ...part,
+                  text: (emittedRestoredText.get(index) ?? '') + this.restoreText(pendingTail),
+                }
+              }
+            }
+            return { ...part, text: this.restoreText(part.text) }
+          }
+          if (part.type === 'thinking')
+            return { ...part, thinking: this.restoreText(part.thinking) }
+          if (part.type === 'toolCall') {
+            return {
+              ...part,
+              arguments: this.restoreValue(part.arguments) as typeof part.arguments,
+            }
+          }
+          return part
+        }),
+      }
+    }
     const flushText = (contentIndex: number) => {
       const buffered = textBuffers.get(contentIndex) ?? ''
       textBuffers.delete(contentIndex)
+      emittedRawLength.delete(contentIndex)
+      emittedRestoredText.delete(contentIndex)
       return this.restoreText(buffered)
     }
 
@@ -189,9 +225,23 @@ export class AiPrivacySession {
             const lastOpen = buffer.lastIndexOf('{{')
             const tailLength = lastOpen >= 0 && buffer.length - lastOpen <= 64 ? lastOpen : -1
             const cut = tailLength >= 0 ? tailLength : Math.max(buffer.length - 64, 0)
-            const delta = this.restoreText(buffer.slice(0, cut))
-            textBuffers.set(event.contentIndex, buffer.slice(cut))
-            result.push({ ...event, delta, partial: this.restoreAssistantMessage(event.partial) })
+            const chunk = buffer.slice(0, cut)
+            const tail = buffer.slice(cut)
+            const delta = this.restoreText(chunk)
+            textBuffers.set(event.contentIndex, tail)
+            emittedRawLength.set(
+              event.contentIndex,
+              (emittedRawLength.get(event.contentIndex) ?? 0) + chunk.length
+            )
+            emittedRestoredText.set(
+              event.contentIndex,
+              (emittedRestoredText.get(event.contentIndex) ?? '') + delta
+            )
+            result.push({
+              ...event,
+              delta,
+              partial: restorePartial(event.partial, event.contentIndex, tail),
+            })
             continue
           }
 
@@ -282,10 +332,24 @@ export class AiPrivacySession {
   }
 
   private prepareText(value: string): string {
+    // Use letters-only prefix so regexes (phone/IP/credit-card) can never corrupt internal sentinels.
+    let sentinelPrefix: string | undefined
+    const makeSentinel = (index: number) => {
+      if (sentinelPrefix === undefined) {
+        const randomAlphaPrefix = () =>
+          `\u0000${Array.from(randomBytes(12), (byte) => String.fromCharCode(97 + (byte % 26))).join('')}:`
+        sentinelPrefix = randomAlphaPrefix()
+        while (value.includes(sentinelPrefix)) {
+          sentinelPrefix = randomAlphaPrefix()
+        }
+      }
+      return `${sentinelPrefix}${index}\u0000`
+    }
+
     const protectedPlaceholders: string[] = []
     let protectedText = value.replace(placeholderPattern, (placeholder) => {
       const index = protectedPlaceholders.push(placeholder) - 1
-      return `\u0000${index}\u0000`
+      return makeSentinel(index)
     })
 
     const knownValues = [...this.valuesByPlaceholder].sort(
@@ -294,7 +358,7 @@ export class AiPrivacySession {
     for (const [placeholder, original] of knownValues) {
       if (!original || (placeholder.startsWith('{{PERSON_') && original.length === 1)) continue
       const tokenIndex = protectedPlaceholders.length
-      const token = `\u0000${tokenIndex}\u0000`
+      const token = makeSentinel(tokenIndex)
       if (placeholder.startsWith('{{PERSON_') && !/\p{Script=Han}/u.test(original)) {
         const escaped = original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
         const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'gu')
@@ -308,30 +372,32 @@ export class AiPrivacySession {
       protectedPlaceholders.push(placeholder)
     }
 
-    let result = protectedText
-      .replace(privateKeyPattern, '[REDACTED]')
-      .replace(/\bBearer\s+\S+/gi, 'Bearer [REDACTED]')
-      .replace(credentialPattern, '$1$2[REDACTED]')
-      .replace(envCredentialPattern, '=[REDACTED]')
+    const result = redactAiAgentSensitiveText(
+      protectedText.replace(privateKeyPattern, '[REDACTED]'),
+      '[REDACTED]'
+    )
+      .replace(envCredentialPattern, '$1=[REDACTED]')
       .replace(commonCredentialPattern, '[REDACTED]')
       .replace(urlCredentialPattern, '$1[REDACTED]@')
       .replace(emailPattern, (email) => this.maskPii(email, 'EMAIL'))
       .replace(phonePattern, (phone) => {
-        if (isValidIpv4(phone) || /^\d+\.\d+$/.test(phone)) return phone
+        if (isValidIpv4(phone) || /^\d+\.\d+$/.test(phone) || /^1\d{12}$/.test(phone)) return phone
         const digitCount = phone.replace(/\D/g, '').length
         return digitCount >= 10 && digitCount <= 15 ? this.maskPii(phone, 'PHONE') : phone
       })
       .replace(/(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/g, (ip) =>
         isValidIpv4(ip) ? this.maskPii(ip, 'IP_ADDRESS') : ip
       )
-      .replace(/(?<!\d)(?:\d[ -]?){13,19}(?!\d)/g, (number) =>
+      .replace(/(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/g, (number) =>
         isCreditCardNumber(number) ? '[REDACTED]' : number
       )
 
-    protectedPlaceholders.forEach((placeholder, index) => {
-      result = result.replace(`\u0000${index}\u0000`, placeholder)
-    })
-    return result
+    if (!protectedPlaceholders.length || sentinelPrefix === undefined) return result
+    const restoreSentinelPattern = new RegExp(`${sentinelPrefix}(\\d+)\u0000`, 'g')
+    return result.replace(
+      restoreSentinelPattern,
+      (match, index) => protectedPlaceholders[Number(index)] ?? match
+    )
   }
 
   private prepareValue(value: unknown, key?: string): unknown {

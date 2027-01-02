@@ -5,7 +5,8 @@ import { createPiAgentSession } from '#ai/agent/pi'
 import { getPiAgentPath } from '#ai/agent/pi/paths'
 import { AiPrivacySession } from '#ai/agent/pi/privacy_boundary'
 import { createPiModels } from '#ai/agent/pi/provider'
-import { getAiAgentSummarizationOptions } from '#ai/core/ai_agent_config'
+import { restoreAgentSessionState } from '#ai/agent/session_state'
+import { type AiAgentThinkingLevel, getAiAgentSummarizationOptions } from '#ai/core/ai_agent_config'
 import type { AiAgentToolRequestContext } from '#ai/core/ai_agent_tool_context'
 import type { AiAgentMessage } from '#ai/core/ai_agent_types'
 import type { AiAgentPageContext } from '#ai/policy/ai_agent_prompt_policy'
@@ -17,9 +18,11 @@ import {
 import { listEnabledOpenApiToolDomains } from '#ai/registry/ai_agent_openapi_tool_registry'
 import { createConfiguredAiAgentTools } from '#ai/registry/ai_agent_tool_registry'
 import { isAiTelemetryEnabled } from '#ai/runtime/ai_agent_telemetry_exporter'
+import { isSameOrigin } from '#security/outbound_url_guard'
 import { listEnabledAiAgentMcpServers } from '#services/ai_agent_mcp_configuration_service'
 import { listEnabledAiAgentSkills } from '#services/ai_agent_skill_service'
 import {
+  type AiModelCandidate,
   type AiModelTaskTier,
   resolveTaskModelCandidates,
   withModelFallback,
@@ -33,6 +36,72 @@ import { resolveModelsDevPricing } from '#services/models_dev_pricing_service'
 import { isSuperAdminUserId } from '#services/super_admin_access'
 import env from '#start/env'
 
+const MAX_SEEDED_CATALOG_DOCUMENT_IDS = 50
+
+/**
+ * Seed the per-turn catalog allow-set with document IDs returned by prior
+ * `search_knowledge_catalog` calls in the current conversation so follow-up
+ * turns do not fail before re-checking the catalog. Every read still enforces
+ * full user RBAC and `publicOnly` filtering in `searchKnowledge()`.
+ */
+export function extractCatalogDocumentIdsFromSessionState(agentContext: unknown): Set<number> {
+  const ids = new Set<number>()
+  const state = restoreAgentSessionState(agentContext)
+  for (
+    let i = state.messages.length - 1;
+    i >= 0 && ids.size < MAX_SEEDED_CATALOG_DOCUMENT_IDS;
+    i--
+  ) {
+    const message = state.messages[i]
+    if (
+      !message ||
+      message.role !== 'toolResult' ||
+      message.toolName !== 'search_knowledge_catalog'
+    )
+      continue
+    if ('isError' in message && message.isError) continue
+
+    const sources: unknown[] = []
+    const details = 'details' in message ? message.details : undefined
+    if (
+      details &&
+      typeof details === 'object' &&
+      'sources' in details &&
+      Array.isArray((details as { sources?: unknown }).sources)
+    ) {
+      sources.push(...(details as { sources: unknown[] }).sources)
+    } else if (Array.isArray(message.content)) {
+      for (const part of message.content) {
+        if (
+          part &&
+          typeof part === 'object' &&
+          part.type === 'text' &&
+          typeof part.text === 'string'
+        ) {
+          try {
+            const parsed = JSON.parse(part.text) as { sources?: unknown }
+            if (Array.isArray(parsed?.sources)) sources.push(...parsed.sources)
+          } catch {
+            // Ignore non-JSON tool result text.
+          }
+        }
+      }
+    }
+
+    for (const source of sources) {
+      const docId =
+        source && typeof source === 'object' && 'documentId' in source
+          ? Number((source as { documentId?: unknown }).documentId)
+          : Number.NaN
+      if (Number.isSafeInteger(docId) && docId > 0) {
+        ids.add(docId)
+        if (ids.size >= MAX_SEEDED_CATALOG_DOCUMENT_IDS) break
+      }
+    }
+  }
+  return ids
+}
+
 export function getAiAgentMentionedSkills(
   content: string,
   availableSkills: AiAgentAvailableSkill[]
@@ -43,15 +112,39 @@ export function getAiAgentMentionedSkills(
   return availableSkills.filter((skill) => mentionedCodes.has(skill.code))
 }
 
+export function matchesPrimaryModelConfig(
+  candidate: AiModelCandidate,
+  primary: Pick<AgentModelConfig, 'modelId' | 'baseUrl' | 'apiKey'>
+): boolean {
+  const candidateBaseUrl = candidate.baseURL?.trim() || primary.baseUrl
+  const candidateApiKey = candidate.apiKey?.trim() || undefined
+  return (
+    candidate.model === primary.modelId &&
+    candidateBaseUrl === primary.baseUrl &&
+    candidateApiKey === primary.apiKey
+  )
+}
+
 export async function getAiAgentModelConfig(overrides?: {
   modelId?: string
   baseUrl?: string | null
   apiKey?: string | null
+  contextWindow?: number
+  maxTokens?: number
+  reasoningLevel?: AiAgentThinkingLevel
 }): Promise<AgentModelConfig> {
   const config = await readRuntimeLlmConfiguration()
   const modelId = overrides?.modelId?.trim() || config.chat.model
-  const baseUrl = overrides?.baseUrl?.trim() || config.chat.baseURL || 'https://api.openai.com/v1'
-  const apiKey = overrides?.apiKey?.trim() || config.chat.apiKey || undefined
+  const primaryBaseUrl = config.chat.baseURL || 'https://api.openai.com/v1'
+  const overrideBaseUrl = overrides?.baseUrl?.trim()
+  const baseUrl = overrideBaseUrl || primaryBaseUrl
+  const canReusePrimaryApiKey = !overrideBaseUrl || isSameOrigin(baseUrl, primaryBaseUrl)
+  const apiKey =
+    overrides?.apiKey?.trim() ||
+    (canReusePrimaryApiKey ? config.chat.apiKey || undefined : undefined)
+  const contextWindow = overrides?.contextWindow ?? config.chat.contextWindow
+  const maxTokens = overrides?.maxTokens ?? config.chat.maxTokens
+  const reasoningLevel = overrides?.reasoningLevel ?? config.chat.reasoningLevel
   const pricing = await resolveModelsDevPricing(modelId, baseUrl)
   return {
     providerId: config.chat.providerId,
@@ -59,10 +152,10 @@ export async function getAiAgentModelConfig(overrides?: {
     modelId,
     baseUrl,
     apiKey,
-    contextWindow: config.chat.contextWindow,
-    maxTokens: config.chat.maxTokens,
-    reasoning: config.chat.reasoningLevel !== 'off',
-    reasoningLevel: config.chat.reasoningLevel,
+    contextWindow,
+    maxTokens,
+    reasoning: reasoningLevel !== 'off',
+    reasoningLevel,
     cost: pricing?.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   }
 }
@@ -107,14 +200,16 @@ export async function completeConfiguredAiChat(input: {
         ]
 
   const { result: response } = await withModelFallback(candidates, async (candidate) => {
-    const modelConfig =
-      candidate.model === primaryConfig.modelId
-        ? primaryConfig
-        : await getAiAgentModelConfig({
-            modelId: candidate.model,
-            baseUrl: candidate.baseURL,
-            apiKey: candidate.apiKey,
-          })
+    const modelConfig = matchesPrimaryModelConfig(candidate, primaryConfig)
+      ? primaryConfig
+      : await getAiAgentModelConfig({
+          modelId: candidate.model,
+          baseUrl: candidate.baseURL,
+          apiKey: candidate.apiKey,
+          reasoningLevel: 'off',
+          contextWindow: Math.min(primaryConfig.contextWindow, 32_768),
+          maxTokens: input.maxTokens ?? Math.min(primaryConfig.maxTokens || 2048, 4096),
+        })
     const models = await createPiModels(
       modelConfig,
       new AiPrivacySession(`${input.sessionScope}:${randomUUID()}`, env.get('APP_KEY').release())
@@ -124,7 +219,7 @@ export async function completeConfiguredAiChat(input: {
       throw new Error(`Configured chat model is unavailable: ${modelConfig.modelId}`)
     }
 
-    return models.completeSimple(
+    const result = await models.completeSimple(
       model,
       {
         ...(input.systemPrompt?.trim() ? { systemPrompt: input.systemPrompt.trim() } : {}),
@@ -144,14 +239,14 @@ export async function completeConfiguredAiChat(input: {
         ...(input.signal ? { signal: input.signal } : {}),
       }
     )
+    if (result.stopReason === 'aborted') {
+      throw new DOMException('AI request was cancelled', 'AbortError')
+    }
+    if (result.stopReason === 'error') {
+      throw new Error(result.errorMessage ?? 'LLM 调用失败')
+    }
+    return result
   })
-
-  if (response.stopReason === 'aborted') {
-    throw new DOMException('AI request was cancelled', 'AbortError')
-  }
-  if (response.stopReason === 'error') {
-    throw new Error(response.errorMessage ?? 'LLM 调用失败')
-  }
 
   const content = response.content
     .filter((part): part is { type: 'text'; text: string } => part.type === 'text')
@@ -227,12 +322,18 @@ export async function createAiAgentRuntime(
       userMemoriesContext,
       availableOpenApiDomains
     ),
-    tools: async (emit: (event: AgentEvent) => void) =>
-      createConfiguredAiAgentTools({
+    tools: async (emit: (event: AgentEvent) => void) => {
+      const knowledgeCatalogDocumentIds = new Set<number>([
+        ...extractCatalogDocumentIdsFromSessionState(input.agentContext),
+        ...(input.knowledgeCatalogDocumentIds ?? []),
+      ])
+      return createConfiguredAiAgentTools({
         ...input,
+        knowledgeCatalogDocumentIds,
         agentRunId: input.agentRunId,
         onTaskPlanUpdate: (steps) => emit({ type: 'task_plan_updated', steps }),
-      }),
+      })
+    },
     messages: history,
     sessionState: input.agentContext,
     enableNativeSkills: allowSuperAdminTools,
