@@ -74,22 +74,35 @@ function handleCalendarUpdate(date: DateValue | undefined) {
         variant="outline"
         :disabled="props.disabled"
         :class="
-          cn('h-10 w-[280px] max-w-full justify-start gap-2 text-left font-normal', props.class)
+          cn('h-9 w-[280px] max-w-full justify-start gap-2 text-left font-normal', props.class)
         "
       >
         <CalendarIcon class="size-4 shrink-0" />
-        <span :class="!selectedDate && 'text-muted-foreground'">{{ displayValue }}</span>
+        <span :class="cn('truncate', !selectedDate && 'text-muted-foreground')">
+          {{ displayValue }}
+        </span>
       </Button>
     </PopoverTrigger>
 
-    <PopoverContent align="start" class="w-auto gap-0 p-0">
+    <PopoverContent
+      align="start"
+      class="w-[280px] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
+    >
       <Calendar
+        class="w-full"
+        :locale="locale"
         :model-value="selectedCalendarDate"
         :disabled="props.disabled"
         @update:model-value="handleCalendarUpdate"
       />
-      <div class="border-border border-t p-3">
-        <TimePicker v-model:date="timeValue" with-seconds with-labels :disabled="props.disabled" />
+      <div class="border-border border-t px-3 py-3">
+        <TimePicker
+          v-model:date="timeValue"
+          class="w-full justify-center"
+          with-seconds
+          with-labels
+          :disabled="props.disabled"
+        />
       </div>
     </PopoverContent>
   </Popover>

@@ -89,10 +89,25 @@ function focusPart(index: number) {
     :class="cn('flex gap-2', props.withLabels ? 'items-end' : 'items-center', props.class)"
   >
     <template v-for="(part, index) in parts" :key="part">
-      <span v-if="!props.withLabels && index > 0 && part !== 'period'" aria-hidden="true">:</span>
+      <span
+        v-if="index > 0 && part !== 'period'"
+        aria-hidden="true"
+        :class="
+          cn(
+            'text-muted-foreground select-none font-medium',
+            props.withLabels ? 'flex h-9 items-center text-sm' : 'text-sm'
+          )
+        "
+      >
+        :
+      </span>
 
-      <div v-if="part !== 'period'" class="grid gap-1 text-center">
-        <Label v-if="props.withLabels" :for="`${id}-${part}`" class="text-xs">
+      <div v-if="part !== 'period'" class="grid gap-1.5 text-center">
+        <Label
+          v-if="props.withLabels"
+          :for="`${id}-${part}`"
+          class="text-muted-foreground justify-center text-xs font-normal"
+        >
           {{ t(`time_picker.${labels[part]}`) }}
         </Label>
         <TimePickerInput
@@ -109,17 +124,21 @@ function focusPart(index: number) {
         />
       </div>
 
-      <div v-else class="grid gap-1 text-center">
-        <Label v-if="props.withLabels" :for="`${id}-period`" class="text-xs">
+      <div v-else class="grid gap-1.5 text-center">
+        <Label
+          v-if="props.withLabels"
+          :for="`${id}-period`"
+          class="text-muted-foreground justify-center text-xs font-normal"
+        >
           {{ t('time_picker.period') }}
         </Label>
-        <div class="flex h-10 items-center">
+        <div class="flex h-9 items-center">
           <Select v-model="period" :disabled="props.disabled || props.readonly">
             <SelectTrigger
               :id="`${id}-period`"
               data-time-picker-part="period"
               :aria-label="t('time_picker.period')"
-              class="h-10 w-[65px] gap-0 px-2 focus:bg-accent focus:text-accent-foreground"
+              class="h-9 w-[68px] gap-0 px-2 focus:bg-accent focus:text-accent-foreground"
               @keydown.left.prevent="focusPart(index - 1)"
             >
               <SelectValue />
