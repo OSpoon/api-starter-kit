@@ -177,14 +177,14 @@ test.group('AI chat messages', (group) => {
     const referenceAudio = Buffer.from('synthetic-reference-audio')
     await updateTtsConfiguration({
       apiKey: 'synthetic-tts-secret',
-      baseUrl: 'http://tts.example.test/v1',
+      baseUrl: 'http://127.0.0.1/v1',
       model: 'Breeze-TTS-2-mlx-4bit',
       referenceAudio: { data: referenceAudio, extension: 'wav' },
       referenceText: 'reference transcript',
     })
     const originalFetch = globalThis.fetch
     globalThis.fetch = async (input, init) => {
-      assert.equal(String(input), 'http://tts.example.test/v1/audio/speech')
+      assert.equal(String(input), 'http://127.0.0.1/v1/audio/speech')
       assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer synthetic-tts-secret')
       const { ref_audio: referenceAudioBase64, ...body } = JSON.parse(String(init?.body)) as Record<
         string,

@@ -232,6 +232,24 @@ export async function callConfiguredAiAgentMcpTool(input: {
   }
 }
 
+async function recordBestEffortToolLoadAudit(
+  auditContext: AiAgentToolContext['auditContext'],
+  event: Parameters<typeof recordAuditEvent>[1]
+) {
+  try {
+    await recordAuditEvent(auditContext, event)
+  } catch (error) {
+    logger.warn(
+      {
+        action: event.action,
+        targetId: event.targetId,
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+      'Unable to persist MCP tool loading audit event'
+    )
+  }
+}
+
 export async function createConfiguredMcpAgentTools(
   servers: AiAgentMcpServer[],
   context: AiAgentToolContext
@@ -248,7 +266,7 @@ export async function createConfiguredMcpAgentTools(
         { serverId: server.id, errorName: error instanceof Error ? error.name : 'UnknownError' },
         'Unable to load configured MCP tools; skipping server'
       )
-      await recordAuditEvent(context.auditContext, {
+      await recordBestEffortToolLoadAudit(context.auditContext, {
         actorUserId: context.userId,
         source: 'ai_agent',
         outcome: 'failure',
@@ -274,7 +292,7 @@ export async function createConfiguredMcpAgentTools(
           },
           'Skipping MCP tool with an invalid input schema'
         )
-        await recordAuditEvent(context.auditContext, {
+        await recordBestEffortToolLoadAudit(context.auditContext, {
           actorUserId: context.userId,
           source: 'ai_agent',
           outcome: 'failure',
@@ -291,7 +309,7 @@ export async function createConfiguredMcpAgentTools(
           { serverId: server.id, toolName: tool.name },
           'Skipping MCP tool whose input schema cannot be declared to LLM tools'
         )
-        await recordAuditEvent(context.auditContext, {
+        await recordBestEffortToolLoadAudit(context.auditContext, {
           actorUserId: context.userId,
           source: 'ai_agent',
           outcome: 'failure',
