@@ -143,7 +143,6 @@ async function saveAutomation(input: AiAutomationInput & { enabled: boolean }) {
       const createInput: AiAutomationInput = {
         name: input.name,
         prompt: input.prompt,
-        workflowId: input.workflowId,
         schedule: input.schedule,
         webhookType: input.webhookType,
         webhookUrl: input.webhookUrl,

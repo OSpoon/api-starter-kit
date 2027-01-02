@@ -31,7 +31,6 @@ export const controllers = {
     Schemas: () => import('#controllers/ai_chat/schemas'),
     Support: () => import('#controllers/ai_chat/support_controller'),
   },
-  AiWorkflows: () => import('#controllers/ai_workflows_controller'),
   apiKeys: {
     ApiKeys: () => import('#controllers/api_keys/api_keys_controller'),
     Schemas: () => import('#controllers/api_keys/schemas'),
@@ -86,9 +85,6 @@ export const controllers = {
   },
   newAccount: {
     NewAccount: () => import('#controllers/new_account/new_account_controller'),
-  },
-  nl2Sql: {
-    DataSources: () => import('#controllers/nl2sql/data_sources_controller'),
   },
   permissions: {
     Permissions: () => import('#controllers/permissions/permissions_controller'),

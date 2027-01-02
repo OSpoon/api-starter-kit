@@ -809,17 +809,7 @@ test.group('AI agent confirmations', (group) => {
   test('session approval follows generated operation risk and defaults to manual writes', async ({
     assert,
   }) => {
-    const document = await openapi.buildDocument()
     const operations = await getOpenApiAgentOperations()
-    const workflows = '/api/v1/system/ai-workflows'
-    for (const [path, risk] of [
-      [workflows + '/{id}/run', 'standard'],
-      [workflows + '/runs/{runId}/resume', 'sensitive'],
-    ] as const) {
-      assert.propertyVal(document.paths[path]!.post!, 'x-ai-risk', risk)
-      const operation = operations.find((item) => item.method === 'POST' && item.path === path)
-      assert.equal(operation?.aiRisk, risk)
-    }
     assert.equal(
       operations.find((item) => item.method === 'POST' && item.path === '/api/v1/system/users')
         ?.aiRisk,

@@ -1,4 +1,3 @@
-import { Bouncer } from '@adonisjs/bouncer'
 import type { HttpContext } from '@adonisjs/core/http'
 import { getAiChatSpeechText } from '@api-starter-kit/ai-chat-contract/speech-text'
 import {
@@ -9,7 +8,6 @@ import {
   ApiSecurity,
 } from '@foadonis/openapi/decorators'
 
-import { access } from '#abilities/main'
 import { conversationsFor, currentUser } from '#controllers/ai_chat/helpers'
 import {
   aiChatAudioTranscriptionSchema,
@@ -19,7 +17,6 @@ import {
   supportSchemas,
 } from '#controllers/ai_chat/schemas'
 import AiChatMessage from '#models/ai_chat_message'
-import AiWorkflow from '#models/ai_workflow'
 import { listEnabledAiAgentSkills } from '#services/ai_agent_skill_service'
 import {
   AiSpeechConfigurationError,
@@ -86,25 +83,7 @@ export default class AiChatSupportController {
     const pagination = await paginationSearchQueryValidator.validate(request.qs())
     const search = pagination.search?.toLowerCase()
     const enabledSkills = await listEnabledAiAgentSkills()
-    const user = ctx.auth?.user ?? null
-    let workflowEntries: Array<{ code: string; name: string; description: string }> = []
-    if (user) {
-      const bouncer = new Bouncer(() => user, { access })
-      if (await bouncer.allows('access', 'ai-workflows:run')) {
-        const workflows = await AiWorkflow.query()
-          .where('status', 'enabled')
-          .whereNull('deleted_at')
-          .orderBy('updated_at', 'desc')
-          .limit(50)
-        workflowEntries = workflows.map((wf) => ({
-          code: wf.code,
-          name: `[流程] ${wf.name}`,
-          description: wf.description ?? '可视化编排工作流',
-        }))
-      }
-    }
-    const merged = [...enabledSkills, ...workflowEntries]
-    const skills = merged.filter(
+    const skills = enabledSkills.filter(
       (skill) =>
         !search ||
         skill.code.toLowerCase().includes(search) ||

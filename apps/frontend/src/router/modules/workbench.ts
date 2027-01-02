@@ -1,4 +1,3 @@
-import { nl2sqlRoutes } from '@api-starter-kit/nl2sql/routes'
 import { workbenchExampleHelpRoutes } from '@api-starter-kit/workbench-examples/routes'
 import {
   BookOpen,
@@ -14,7 +13,6 @@ import {
   Server,
   ShieldCheck,
   UsersRound,
-  Workflow,
 } from '@lucide/vue'
 import type { RouteRecordRaw } from 'vue-router'
 
@@ -219,33 +217,6 @@ const workbenchRootRoute = {
         },
       },
     },
-    {
-      path: 'system/ai-workflows',
-      name: 'ai-workflows',
-      component: () => import('@/features/ai-workflows/AiWorkflowsPage.vue'),
-      meta: {
-        title: 'sidebar.ai_workflows',
-        pageKind: 'list',
-        permission: 'ai-workflows:read',
-        nav: {
-          group: 'sidebar.agent_management',
-          groupOrder: 29,
-          icon: Workflow,
-          order: 36,
-        },
-      },
-    },
-    {
-      path: 'system/ai-workflows/:id',
-      name: 'ai-workflow-canvas',
-      component: () => import('@/features/ai-workflows/AiWorkflowCanvasPage.vue'),
-      meta: {
-        title: 'sidebar.ai_workflows',
-        pageKind: 'workflow',
-        permission: 'ai-workflows:read',
-      },
-    },
-    ...nl2sqlRoutes,
     ...workbenchExampleHelpRoutes,
     {
       path: 'profile',

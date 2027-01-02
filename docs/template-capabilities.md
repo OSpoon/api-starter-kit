@@ -13,18 +13,17 @@ Reusable UI, client, and domain capabilities live in `packages/`; backend route 
 
 ## Optional capabilities
 
-| Capability                | Main location                                               | Backend routes / app                                                            |
-| ------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Workbench examples        | `packages/workbench-examples`                               | Frontend example routes                                                         |
-| AI chat                   | `packages/ai-chat`, `packages/ai-chat-contract`             | `ai_chat.ts`                                                                    |
-| Assistant clients         | `packages/assistant-shell`                                  | `assistant-web`, `assistant-desktop`, `assistant-mobile`, `assistant-extension` |
-| Agent configuration       | `apps/frontend/src/features/agent-config`                   | `ai_agent_config.ts`                                                            |
-| Knowledge base            | `apps/frontend/src/features/knowledge`                      | `ai_knowledge.ts`                                                               |
-| Automations and workflows | `apps/frontend/src/features/ai-automations`, `ai-workflows` | `ai_orchestration.ts`                                                           |
-| IM channels               | `apps/frontend/src/features/im-config`                      | `im_channels.ts`                                                                |
-| NL2SQL data sources       | `packages/nl2sql`                                           | `nl2sql.ts`                                                                     |
-| OpenAPI docs UI           | —                                                           | `openapi_docs.ts`                                                               |
-| TOTP authenticator        | `apps/authenticator-mobile`                                 | Standalone app                                                                  |
+| Capability          | Main location                                   | Backend routes / app                                                            |
+| ------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| Workbench examples  | `packages/workbench-examples`                   | Frontend example routes                                                         |
+| AI chat             | `packages/ai-chat`, `packages/ai-chat-contract` | `ai_chat.ts`                                                                    |
+| Assistant clients   | `packages/assistant-shell`                      | `assistant-web`, `assistant-desktop`, `assistant-mobile`, `assistant-extension` |
+| Agent configuration | `apps/frontend/src/features/agent-config`       | `ai_agent_config.ts`                                                            |
+| Knowledge base      | `apps/frontend/src/features/knowledge`          | `ai_knowledge.ts`                                                               |
+| Automations         | `apps/frontend/src/features/ai-automations`     | `ai_orchestration.ts`                                                           |
+| IM channels         | `apps/frontend/src/features/im-config`          | `im_channels.ts`                                                                |
+| OpenAPI docs UI     | —                                               | `openapi_docs.ts`                                                               |
+| TOTP authenticator  | `apps/authenticator-mobile`                     | Standalone app                                                                  |
 
 ## Removing an optional capability
 

@@ -20,9 +20,6 @@ export default class AiAutomation extends BaseModel {
   declare prompt: string
 
   @column()
-  declare workflowId: number | null
-
-  @column()
   declare scheduleKind: AiAutomationScheduleKind
 
   @column.dateTime()
