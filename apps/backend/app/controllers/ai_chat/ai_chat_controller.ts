@@ -9,7 +9,6 @@ import {
 } from '@foadonis/openapi/decorators'
 
 import { releaseAiPrivacySession } from '#ai/agent/pi/privacy_boundary'
-import { resetAiConversationState } from '#ai/chat/ai_conversation_state'
 import { listConversationConfirmations } from '#ai/core/ai_agent_confirmation'
 import {
   claimAiAgentConversation,
@@ -257,7 +256,6 @@ export default class AiChatController {
     const conversation = await conversationsFor(ctx, user.id).where('id', params.id).firstOrFail()
 
     await stopAiAgentConversation(conversation.id, user.id)
-    await resetAiConversationState({ conversationId: conversation.id, userId: user.id })
     await conversation.delete()
     // Re-stop after delete to close the await window for concurrent requests.
     await stopAiAgentConversation(conversation.id, user.id)

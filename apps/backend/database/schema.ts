@@ -94,45 +94,6 @@ export class AiAgentConfirmationSchema extends BaseModel {
   declare updatedAt: DateTime
 }
 
-export class AiAgentPendingQuerySchema extends BaseModel {
-  static $columns = [
-    'completedAt',
-    'conversationId',
-    'createdAt',
-    'expiresAt',
-    'id',
-    'params',
-    'requestedByUserId',
-    'status',
-    'templateCode',
-    'templateVersion',
-    'updatedAt',
-  ] as const
-  $columns = AiAgentPendingQuerySchema.$columns
-  @column.dateTime()
-  declare completedAt: DateTime | null
-  @column()
-  declare conversationId: number
-  @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime
-  @column.dateTime()
-  declare expiresAt: DateTime
-  @column({ isPrimary: true })
-  declare id: number
-  @column()
-  declare params: any
-  @column()
-  declare requestedByUserId: number
-  @column()
-  declare status: string
-  @column()
-  declare templateCode: string
-  @column()
-  declare templateVersion: number
-  @column.dateTime({ autoCreate: true, autoUpdate: true })
-  declare updatedAt: DateTime
-}
-
 export class AiAutomationRunSchema extends BaseModel {
   static $columns = [
     'attemptCount',
@@ -1233,40 +1194,4 @@ export class UserSchema extends BaseModel {
   declare twoFactorSecret: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
-}
-
-export class WecomMessageTemplateSchema extends BaseModel {
-  static $columns = [
-    'createdAt',
-    'description',
-    'enabled',
-    'id',
-    'msgtype',
-    'name',
-    'parameters',
-    'payload',
-    'updatedAt',
-    'webhookUrl',
-  ] as const
-  $columns = WecomMessageTemplateSchema.$columns
-  @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime
-  @column()
-  declare description: string | null
-  @column()
-  declare enabled: boolean
-  @column({ isPrimary: true })
-  declare id: number
-  @column()
-  declare msgtype: string
-  @column()
-  declare name: string
-  @column()
-  declare parameters: any
-  @column()
-  declare payload: any
-  @column.dateTime({ autoCreate: true, autoUpdate: true })
-  declare updatedAt: DateTime
-  @column()
-  declare webhookUrl: string
 }

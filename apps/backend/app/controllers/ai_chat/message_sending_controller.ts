@@ -11,7 +11,6 @@ import {
 } from '#ai/chat/ai_chat_conversation_title'
 import { resolveAiChatRegeneration } from '#ai/chat/ai_chat_regeneration'
 import { startAiChatSseKeepalive } from '#ai/chat/ai_chat_sse_adapter'
-import { resetAiConversationState } from '#ai/chat/ai_conversation_state'
 import { runAiChatAssistantTurn } from '#ai/chat/turn/ai_chat_turn_service'
 import { getAiRequestTimeout } from '#ai/core/ai_agent_config'
 import {
@@ -177,7 +176,6 @@ export default class AiChatMessageSendingController {
           .where('id', regeneration.assistantMessage.id)
           .where('conversation_id', conversation.id)
           .delete()
-        await resetAiConversationState({ conversationId: conversation.id, userId: user.id })
       }
 
       const userMessage =
